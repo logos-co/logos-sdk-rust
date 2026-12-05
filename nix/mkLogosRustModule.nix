@@ -3,6 +3,11 @@
 # With a `target` (mobile plan M1.8) it builds the module for a phone instead (nix/mobile.nix): an
 # Android triple gives a derivation, on x86_64 Linux; an iOS triple gives an app that builds the
 # library with the host's Xcode when it runs, on a Mac.
+#
+# `profile` names the Cargo profile, `release` or one of the crate's own; a phone's must unwind
+# (mobile plan M2.3). `cargoLock` vendors the crates the lock names, so a module with dependencies
+# from crates.io builds offline. With a phone `target`, `tests` also builds the crate's tests for it
+# (`passthru.tests`). The defaults leave a host build's derivation as it was.
 {
   pkgs,
   toolchain,
@@ -24,6 +29,7 @@
   asyncApiSymbol ? null,
   placement ? "direct",
   sharedRuntime ? false,
+  # As buildRustPackage's: `{ lockFile; outputHashes ? { }; }`, given to `importCargoLock`.
   cargoLock ? null,
   cargoExtraArgs ? "",
   lintSrcDir ? null,
@@ -31,6 +37,11 @@
   runConform ? (descFile != null),
   # A phone's Rust target triple (`mobile.targets`), or null for this host.
   target ? null,
+  # The Cargo profile. A phone's library must unwind under it (nix/mobile.nix checks rustc's own
+  # `panic`): the process is the app's [G784].
+  profile ? "release",
+  # With a phone `target`: also build the crate's tests for it, `passthru.tests`.
+  tests ? false,
 }:
 let
   inherit (pkgs) lib;
@@ -76,6 +87,17 @@ let
   sharedFlag = lib.optionalString sharedRuntime "--shared-runtime";
   floorFlag = lib.optionalString (glibcFloor != null) "--glibc-floor ${glibcFloor}";
   allowFlags = lib.concatMapStringsSep " " (f: "--allow-file ${lib.escapeShellArg f}") allowLintFiles;
+  # Cargo's flag and its output directory for `profile`: `release` is spelled as before, so a host
+  # build's derivation does not change.
+  profileFlag = if profile == "release" then "--release" else "--profile ${profile}";
+  profileDir = if profile == "dev" then "debug" else profile;
+  # The crates `cargoLock` names, vendored, and a Cargo configuration that reads them in place of
+  # crates.io (and of any git source it names), for `$CARGO_HOME/config.toml`.
+  vendorConfig = mobile.vendorConfig cargoLock;
+  vendorSetup = lib.optionalString (cargoLock != null) ''
+
+    mkdir -p "$CARGO_HOME"
+    cp ${vendorConfig} "$CARGO_HOME/config.toml"'';
 
   modulePkg = pkgs.stdenv.mkDerivation {
     inherit pname version src;
@@ -86,18 +108,18 @@ let
 
     buildPhase = ''
       runHook preBuild
-      export CARGO_HOME=$TMPDIR/cargo-home
+      export CARGO_HOME=$TMPDIR/cargo-home${vendorSetup}
       export CARGO_BUILD_JOBS=$NIX_BUILD_CORES
       export CARGO_TARGET_DIR=target
       export RUSTFLAGS="-D warnings ${linkZDefs} ${linkerFlag} ${darwinExportFlag}"
-      cargo build --release --offline --locked ${cargoExtraArgs}
+      cargo build ${profileFlag} --offline --locked ${cargoExtraArgs}
       runHook postBuild
     '';
 
     doCheck = true;
     checkPhase = ''
       runHook preCheck
-      libfile="target/release/lib${libName}${dylib}"
+      libfile="target/${profileDir}/lib${libName}${dylib}"
       test -e "$libfile" || { echo "missing built library $libfile"; exit 1; }
       ${logosModuleCheck}/bin/logos-module-check "$libfile" \
         --exports ${exportsFile} \
@@ -113,7 +135,7 @@ let
     installPhase = ''
       runHook preInstall
       mkdir -p $out/lib
-      cp "target/release/lib${libName}${dylib}" "$out/lib/"
+      cp "target/${profileDir}/lib${libName}${dylib}" "$out/lib/"
       runHook postInstall
     '';
 
@@ -152,5 +174,8 @@ else
       cargoExtraArgs
       lintSrcDir
       allowLintFiles
+      profile
+      tests
       ;
+    vendorConfig = if cargoLock == null then null else vendorConfig;
   }

@@ -75,6 +75,44 @@ let
 
   # Cargo's name for a target in an environment variable.
   envName = target: lib.toUpper (builtins.replaceStrings [ "-" ] [ "_" ] target);
+  # The cc crate's: a C compiler for the target, which a dependency's build script calls (zstd-sys
+  # under rln's sled, mobile plan M2.3).
+  ccName = target: builtins.replaceStrings [ "-" ] [ "_" ] target;
+
+  # The output directory of a Cargo profile.
+  profileDir = profile: if profile == "dev" then "debug" else profile;
+
+  # [G784; mobile plan M2.3] A phone's process is the app's, so a module's library must unwind: a
+  # panic it does not catch would end the app. The profile is read from rustc itself, `--print=cfg`
+  # under the same profile, target and flags as the build: a profile Cargo does not apply, or one that
+  # inherits `panic = "abort"`, fails here and not in silence. The cfg goes to `panic.txt`.
+  panicCheck = ''
+    panic_check() { # panic_check PROFILE FILE CARGO-ARG...
+      local profile=$1 file=$2
+      shift 2
+      cargo rustc --lib --profile "$profile" --offline --locked "$@" -- --print=cfg >"$file.cfg"
+      if ! grep -qx 'panic="unwind"' "$file.cfg"; then
+        echo "mobile: under the profile $profile rustc says $(grep '^panic=' "$file.cfg" || echo 'no panic'):" \
+          "a phone's library must unwind (G784), so its profile sets panic = \"unwind\"" >&2
+        return 1
+      fi
+      grep '^panic=' "$file.cfg" >"$file"
+      rm "$file.cfg"
+      echo "mobile: profile $profile, rustc's $(cat "$file")"
+    }
+  '';
+
+  # [IMPL] The crates a lock names, vendored, and the Cargo configuration that reads them in place of
+  # their sources: importCargoLock's own, with its directory made absolute, for `$CARGO_HOME`.
+  vendorConfig =
+    cargoLock:
+    let
+      vendor = pkgs.rustPlatform.importCargoLock cargoLock;
+    in
+    pkgs.runCommand "cargo-vendor-config.toml" { } ''
+      sed 's|"cargo-vendor-dir"|"${vendor}"|' ${vendor}/.cargo/config.toml >$out
+      grep -q '"${vendor}"' $out
+    '';
 
   lint =
     {
@@ -99,6 +137,9 @@ let
       cargoExtraArgs,
       lintSrcDir,
       allowLintFiles,
+      profile,
+      tests,
+      vendorConfig,
     }:
     let
       inherit (android.${target}) abi;
@@ -115,7 +156,59 @@ let
         done
         exec ${ndkLlvm}/bin/clang --target=${target}${minApi} "''${args[@]}"
       '';
+      # The same clang for a dependency's C sources (the cc crate), with its archiver. [IMPL]
+      cc = pkgs.writeShellScript "logos-cc-${target}" ''
+        exec ${ndkLlvm}/bin/clang --target=${target}${minApi} "$@"
+      '';
       lib' = "lib${libName}.so";
+      out' = "target/${target}/${profileDir profile}";
+      # What the library's build and its tests' share: the toolchain, the vendored crates, the linker
+      # and the C compiler.
+      setup = ''
+        set -o pipefail
+        export CARGO_HOME=$TMPDIR/cargo-home
+        export CARGO_BUILD_JOBS=$NIX_BUILD_CORES
+        export CARGO_TARGET_DIR=target
+        export CARGO_TARGET_${envName target}_LINKER=${linker}
+        export CC_${ccName target}=${cc} AR_${ccName target}=${ndkLlvm}/bin/llvm-ar
+      ''
+      + lib.optionalString (vendorConfig != null) ''
+        mkdir -p "$CARGO_HOME"
+        cp ${vendorConfig} "$CARGO_HOME/config.toml"
+      '';
+      testBuild = pkgs.stdenv.mkDerivation {
+        pname = "${pname}-${target}-tests";
+        inherit version src;
+        nativeBuildInputs = [
+          toolchain
+          pkgs.jq
+        ];
+        buildPhase = ''
+          runHook preBuild
+          ${setup}
+          # A test is a program, so the library's link arguments (its list and SONAME) stay out.
+          export RUSTFLAGS="-D warnings -C link-arg=-Wl,-z,max-page-size=16384"
+          cargo test --no-run --profile ${profile} --offline --locked --target ${target} \
+            --message-format=json-render-diagnostics ${cargoExtraArgs} >tests.json
+          runHook postBuild
+        '';
+        installPhase = ''
+          runHook preInstall
+          mkdir -p $out/bin
+          jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable != null)
+            | "\(.target.name) \(.executable)"' tests.json | while read -r name exe; do
+            if [ -e "$out/bin/$name" ]; then
+              echo "mobile: two tests named $name" >&2
+              exit 1
+            fi
+            install -Dm755 "$exe" "$out/bin/$name"
+          done
+          [ -n "$(ls $out/bin)" ] || { echo "mobile: the crate has no test" >&2; exit 1; }
+          runHook postInstall
+        '';
+        dontFixup = true;
+        passthru = { inherit target profile; };
+      };
     in
     pkgs.stdenv.mkDerivation {
       pname = "${pname}-${target}";
@@ -123,17 +216,17 @@ let
       nativeBuildInputs = [ toolchain ];
       buildPhase = ''
         runHook preBuild
-        set -o pipefail
-        export CARGO_HOME=$TMPDIR/cargo-home
-        export CARGO_BUILD_JOBS=$NIX_BUILD_CORES
-        export CARGO_TARGET_DIR=target
-        export CARGO_TARGET_${envName target}_LINKER=${linker}
+        ${setup}
+        export RUSTFLAGS="-D warnings"
         # [IMPL] As on Linux (-z defs), with the module's own list and SONAME, and 16 KiB pages, which
-        # an Android 15 device with 16 KiB pages needs; the NDK's own default since r28.
-        export RUSTFLAGS="-D warnings --print=link-args \
-          -C link-arg=-Wl,-z,defs -C link-arg=-Wl,--version-script=${exportsFile} \
-          -C link-arg=-Wl,-soname,${lib'} -C link-arg=-Wl,-z,max-page-size=16384"
-        cargo build --release --offline --locked --target ${target} ${cargoExtraArgs} 2>&1 | tee build.log
+        # an Android 15 device with 16 KiB pages needs; the NDK's own default since r28. Given to the
+        # module's crate alone (`cargo rustc`): a dependency that is a `cdylib` too (zerokit's `rln`
+        # under rln_module) links its own library, which has none of the module's symbols.
+        cargo rustc --lib --profile ${profile} --offline --locked --target ${target} ${cargoExtraArgs} -- \
+          --print=link-args -C link-arg=-Wl,-z,defs -C link-arg=-Wl,--version-script=${exportsFile} \
+          -C link-arg=-Wl,-soname,${lib'} -C link-arg=-Wl,-z,max-page-size=16384 2>&1 | tee build.log
+        ${panicCheck}
+        panic_check ${profile} panic.txt --target ${target} ${cargoExtraArgs}
         runHook postBuild
       '';
       doCheck = true;
@@ -143,22 +236,23 @@ let
         ${lib.getExe mobileAudit} --platform android-${abi} \
           --platform-libs ${ndkLlvm}/sysroot/usr/lib/${target}/${minApi} \
           ${lib.escapeShellArgs (refuse ++ allowExport asyncApiSymbol)} --exports ${exportsFile} \
-          target/${target}/release/${lib'} | tee audit.txt
+          ${out'}/${lib'} | tee audit.txt
         ${lint { inherit lintSrcDir allowLintFiles; }}
         runHook postCheck
       '';
       installPhase = ''
         runHook preInstall
-        install -Dm755 -t $out/lib target/${target}/release/${lib'}
-        cp build.log audit.txt $out/
+        install -Dm755 -t $out/lib ${out'}/${lib'}
+        cp build.log audit.txt panic.txt $out/
         runHook postInstall
       '';
       # The host's strip and patchelf have no business with Android libraries.
       dontFixup = true;
       passthru = {
-        inherit target;
+        inherit target profile;
         conformCheck = { };
-      };
+      }
+      // lib.optionalAttrs tests { tests = testBuild; };
     };
 
   # Xcode's clang (the app finds it when it runs) without rustc's own export list, which rustc passes
@@ -182,12 +276,11 @@ let
     exec "$LOGOS_RUST_IOS_CLANG" "''${args[@]}"
   '';
 
-  # The app's body is nix/build-ios-module.sh; the app writes DIR/lib<libName>.dylib.
-  iosModule =
+  # The app's body is nix/build-ios-module.sh; the app writes DIR/lib<libName>.dylib, or with
+  # `mode = "tests"` the crate's tests, DIR/<test>.
+  iosApp =
     {
       pname,
-      # The app has no version of its own.
-      version,
       src,
       libName,
       exportsFile,
@@ -196,40 +289,61 @@ let
       cargoExtraArgs,
       lintSrcDir,
       allowLintFiles,
+      profile,
+      vendorConfig,
+      mode,
+      extraPassthru,
     }:
     pkgs.writeShellApplication {
-      name = "build-ios-${pname}-${target}";
+      name = "build-ios-${pname}-${target}${lib.optionalString (mode == "tests") "-tests"}";
       runtimeInputs = [
         toolchain
         mobileAudit
         pkgs.coreutils
+        pkgs.gnugrep
+        pkgs.jq
       ];
       text = ''
+        mode=${mode}
         src=${src}
         target=${target}
         envName=${envName target}
+        ccName=${ccName target}
         sdk=${ios.${target}.sdk}
         platform=${ios.${target}.platform}
         minIos=${minIos}
         linker=${iosLinker}
         libName=${libName}
         exportsFile=${exportsFile}
+        profile=${profile}
+        profileDir=${profileDir profile}
+        vendorConfig=${if vendorConfig == null then "" else vendorConfig}
         auditArgs=(${lib.escapeShellArgs (refuse ++ allowExport asyncApiSymbol)})
         cargoArgs=(${cargoExtraArgs})
         # The script runs it before the build: it reads sources alone. Its status is the lint's.
         lintSources() {
           ${if lintSrcDir == null then ":" else lint { inherit lintSrcDir allowLintFiles; }}
         }
+        ${panicCheck}
         ${builtins.readFile ./build-ios-module.sh}
       '';
       passthru = {
-        inherit target;
+        inherit target profile;
         conformCheck = { };
-      };
+      }
+      // extraPassthru;
     };
+  iosModule =
+    args@{ tests, ... }:
+    let
+      app =
+        mode: extraPassthru:
+        iosApp ((builtins.removeAttrs args [ "tests" "version" ]) // { inherit mode extraPassthru; });
+    in
+    app "library" (lib.optionalAttrs tests { tests = app "tests" { }; });
 in
 {
-  inherit targets toolchain;
+  inherit targets toolchain vendorConfig;
   androidTargets = lib.attrNames android;
   iosTargets = lib.attrNames ios;
   module =
