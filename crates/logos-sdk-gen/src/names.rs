@@ -17,6 +17,21 @@ const KEYWORDS: &[&str] = &[
     "typeof", "unsafe", "unsized", "use", "virtual", "where", "while", "yield",
 ];
 
+/// [IMPL] The names the generated `Provider` and `ConfinedProvider` traits own beside a module's
+/// methods: the lifecycle hooks, `apply_configuration` (last) only with live configuration.
+pub const PROVIDER_OWN: &[&str] = &["init", "destroy", "apply_configuration"];
+
+/// [IMPL] The names the generated `Client` owns beside a contract's methods.
+pub const CLIENT_OWN: &[&str] = &["new", "route"];
+
+/// A contract method's identifier on a generated type that owns the names `own`: `.` becomes
+/// `_`, as for [`ident`]; a method with one of those names takes a trailing `_`, which no schema
+/// name has, so a contract method `init` is `init_` beside the provider's lifecycle `init`.
+pub fn method_ident(bare: &str, own: &[&str]) -> String {
+    let base = bare.replace('.', "_");
+    if own.contains(&base.as_str()) { format!("{base}_") } else { ident(&base) }
+}
+
 /// A value, field or module identifier: raw for a keyword, with a trailing `_` for the four a
 /// raw identifier cannot spell (a schema name never ends with `_`).
 pub fn ident(s: &str) -> String {
@@ -91,5 +106,14 @@ mod tests {
         assert_eq!(camel("self"), "Self_");
         assert_eq!(split("lcn.description.node"), Ok(("lcn.description", "node")));
         assert_eq!(lit("a\"b\\"), "\"a\\\"b\\\\\"");
+        assert_eq!(method_ident("init", PROVIDER_OWN), "init_");
+        assert_eq!(method_ident("destroy", PROVIDER_OWN), "destroy_");
+        assert_eq!(method_ident("apply_configuration", PROVIDER_OWN), "apply_configuration_");
+        assert_eq!(method_ident("send_message", PROVIDER_OWN), "send_message");
+        assert_eq!(method_ident("type", PROVIDER_OWN), "r#type");
+        assert_eq!(method_ident("new", CLIENT_OWN), "new_");
+        assert_eq!(method_ident("route", CLIENT_OWN), "route_");
+        assert_eq!(method_ident("init", CLIENT_OWN), "init");
+        assert_eq!(method_ident("a.b", CLIENT_OWN), "a_b");
     }
 }

@@ -4,7 +4,8 @@
 //! For a module binding, `<stem>_provider.rs` writes:
 //! - `pub trait Provider: Send + Sync + 'static`: `init`, optional `destroy`, optional
 //!   `apply_configuration`, and one method per exposed method of `surface.methods` (wrapping
-//!   marked requests/responses in `logos_sdk::wipe::Sensitive`);
+//!   marked requests/responses in `logos_sdk::wipe::Sensitive`; a method named as one of the
+//!   trait's lifecycle hooks takes a trailing `_`, `names::method_ident`);
 //! - iterative C-mirror ↔ `Value` converters (`c_in_*`, `c_out_*`) for every struct/choice in
 //!   `c.defs` using `logos_sdk::convert::{InFrame, OutFrame, run_in, run_out}` (O(1) native stack
 //!   even at depth 1024);
@@ -18,7 +19,7 @@
 //! ```
 
 use crate::model::*;
-use crate::names::{camel, ident, lit, modules, split};
+use crate::names::{PROVIDER_OWN, camel, ident, lit, method_ident, modules, split};
 use crate::rust::ALLOWS;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -146,8 +147,14 @@ impl<'a> Gen<'a> {
         Ok(s)
     }
 
-    fn method_ident(bare: &str) -> String {
-        ident(&bare.replace('.', "_"))
+    /// A module method's identifier on the generated traits, which own the lifecycle hooks:
+    /// `init` and `destroy`, and `apply_configuration` with live configuration.
+    fn method_ident(&self, bare: &str) -> String {
+        let live = matches!(
+            (&self.d.configuration, &self.ctx.config_root_ty),
+            (Some(cfg), Some(_)) if cfg.live
+        );
+        method_ident(bare, if live { PROVIDER_OWN } else { &PROVIDER_OWN[..2] })
     }
 
     fn emit_trait(&self, o: &mut String) -> R<()> {
@@ -187,7 +194,7 @@ impl<'a> Gen<'a> {
             }
         }
         for m in &self.d.surface.methods {
-            let fn_name = Self::method_ident(&m.bare);
+            let fn_name = self.method_ident(&m.bare);
             let req_ty = self.decl_rust_path(m.doc as usize, &m.request)?;
             let resp_ty = self.decl_rust_path(m.doc as usize, &m.response)?;
             let req_arg = if m.sensitive_request {
@@ -254,7 +261,7 @@ impl<'a> Gen<'a> {
             }
         }
         for m in &self.d.surface.methods {
-            let fn_name = Self::method_ident(&m.bare);
+            let fn_name = self.method_ident(&m.bare);
             let req_ty = self.decl_rust_path(m.doc as usize, &m.request)?;
             let resp_ty = self.decl_rust_path(m.doc as usize, &m.response)?;
             let req_arg = if m.sensitive_request {
@@ -1290,7 +1297,7 @@ impl<'a> Gen<'a> {
         );
         for m in &self.d.surface.methods {
             let bare_lit = lit(&m.bare);
-            let fn_name = Self::method_ident(&m.bare);
+            let fn_name = self.method_ident(&m.bare);
             let req_ty = self.decl_rust_path(m.doc as usize, &m.request)?;
             let resp_ty = self.decl_rust_path(m.doc as usize, &m.response)?;
             let sreq = m.sensitive_request;
@@ -1402,7 +1409,7 @@ impl<'a> Gen<'a> {
         );
         for m in &self.d.surface.methods {
             let bare_lit = lit(&m.bare);
-            let fn_name = Self::method_ident(&m.bare);
+            let fn_name = self.method_ident(&m.bare);
             let req_ty = self.decl_rust_path(m.doc as usize, &m.request)?;
             let resp_ty = self.decl_rust_path(m.doc as usize, &m.response)?;
             let sreq = m.sensitive_request;
@@ -1455,7 +1462,7 @@ impl<'a> Gen<'a> {
         sc: &SurfaceCall,
         confined: bool,
     ) -> R<()> {
-        let fn_name = Self::method_ident(&sc.bare);
+        let fn_name = self.method_ident(&sc.bare);
         let req_ty = self.decl_rust_path(sc.doc as usize, &sc.request)?;
         let resp_ty = self.decl_rust_path(sc.doc as usize, &sc.response)?;
         let sreq = sc.sensitive_request;

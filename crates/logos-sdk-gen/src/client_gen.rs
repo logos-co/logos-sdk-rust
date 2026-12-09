@@ -34,7 +34,7 @@ fn decl_rust_path(ctx: &ProviderContext<'_>, doc: usize, qname: &str) -> R<Strin
 }
 
 fn method_ident(bare: &str) -> String {
-    ident(&bare.replace('.', "_"))
+    crate::names::method_ident(bare, crate::names::CLIENT_OWN)
 }
 
 /// Renders `<stem>_client.rs` for a module binding; `None` if the description has no binding.
