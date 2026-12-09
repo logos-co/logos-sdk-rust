@@ -93,9 +93,76 @@ fn is_in_route_handler(route_id: u64) -> bool {
     ACTIVE_ROUTES.with(|c| c.has(route_id))
 }
 
+/// [DECISIONS G339] A fresh `request_key` (R l.3072): 128 random bits from the operating system,
+/// as hex, as the Nim kit's `freshKey`. A module that restarts in a new process is the same
+/// authenticated consumer, so a key its old process used would replay that process's retained,
+/// closed route (R l.3072-3082). Without system randomness (a sandbox that refuses the call): a
+/// counter and the wall clock, unique within this process and, unless the clock goes back, across
+/// its restarts.
 fn fresh_request_key() -> BoundedText<1, 128> {
-    let n = NEXT_REQ_KEY.fetch_add(1, Ordering::Relaxed);
-    BoundedText::<1, 128>::new(format!("rs-{n}")).expect("short ASCII request key")
+    let mut b = [0u8; 16];
+    if !system_random(&mut b) {
+        let n = NEXT_REQ_KEY.fetch_add(1, Ordering::Relaxed);
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| {
+            d.as_secs().wrapping_mul(1_000_000_000).wrapping_add(u64::from(d.subsec_nanos()))
+        });
+        b[..8].copy_from_slice(&n.to_le_bytes());
+        b[8..].copy_from_slice(&t.to_le_bytes());
+    }
+    BoundedText::<1, 128>::new(request_key_text(&b)).expect("35 ASCII bytes")
+}
+
+/// `rs-` and the 16 bytes as lower-case hex.
+fn request_key_text(b: &[u8; 16]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut s = String::with_capacity(3 + 32);
+    s.push_str("rs-");
+    for x in b {
+        s.push(char::from(HEX[usize::from(x >> 4)]));
+        s.push(char::from(HEX[usize::from(x & 0xf)]));
+    }
+    s
+}
+
+/// Fills `buf` from the operating system's random source (`arc4random_buf`, which cannot fail).
+#[cfg(any(
+    target_vendor = "apple",
+    target_os = "android",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "openbsd"
+))]
+fn system_random(buf: &mut [u8; 16]) -> bool {
+    unsafe extern "C" {
+        fn arc4random_buf(buf: *mut c_void, nbytes: usize);
+    }
+    // SAFETY: `buf` is 16 writable bytes.
+    unsafe { arc4random_buf(buf.as_mut_ptr().cast(), buf.len()) };
+    true
+}
+
+/// Fills `buf` from the operating system's random source (`getentropy`, glibc 2.25 and musl);
+/// `false` when the call is refused.
+#[cfg(target_os = "linux")]
+fn system_random(buf: &mut [u8; 16]) -> bool {
+    unsafe extern "C" {
+        fn getentropy(buf: *mut c_void, length: usize) -> std::ffi::c_int;
+    }
+    // SAFETY: `buf` is 16 writable bytes, within `getentropy`'s 256.
+    unsafe { getentropy(buf.as_mut_ptr().cast(), buf.len()) == 0 }
+}
+
+/// No system random source is used on other targets.
+#[cfg(not(any(
+    target_vendor = "apple",
+    target_os = "android",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "openbsd",
+    target_os = "linux"
+)))]
+fn system_random(_buf: &mut [u8; 16]) -> bool {
+    false
 }
 
 /// Validates a `LogosRouteHandle` returned by `materialize_route` (I66 order).
@@ -4947,5 +5014,37 @@ mod tests {
         let result = waiter.state.lock().unwrap().result.take();
         assert_eq!(result, Some(Err(Failure::module(FAILED_MESSAGE))));
         assert_eq!(ran.load(Ordering::SeqCst), 0);
+    }
+}
+
+#[cfg(test)]
+mod request_key_tests {
+    use super::{fresh_request_key, request_key_text, system_random};
+
+    #[test]
+    fn keys_are_128_random_bits_as_hex() {
+        // [DECISIONS G339] Every supported host has a system random source.
+        let mut b = [0u8; 16];
+        assert!(system_random(&mut b));
+        let a = fresh_request_key();
+        let c = fresh_request_key();
+        assert_ne!(a.as_str(), c.as_str());
+        for k in [a.as_str(), c.as_str()] {
+            assert_eq!(k.len(), 35);
+            assert!(k.starts_with("rs-"));
+            assert!(k[3..].bytes().all(|x| x.is_ascii_digit() || (b'a'..=b'f').contains(&x)));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..1000 {
+            assert!(seen.insert(fresh_request_key().as_str().to_owned()));
+        }
+    }
+
+    #[test]
+    fn key_text_is_the_bytes_in_hex() {
+        let mut b = [0u8; 16];
+        b[0] = 0xab;
+        b[15] = 0x01;
+        assert_eq!(request_key_text(&b), "rs-ab000000000000000000000000000001");
     }
 }
