@@ -622,12 +622,17 @@ impl<H: Hooks + 'static> Instance<H> {
         runtime
     }
 
-    fn init(
-        binding: &'static Binding,
-        state_dir: *const c_char,
-    ) -> (ErrorCode, &'static Runtime, *mut LogosModuleContext) {
+    /// `_MODULE_init` with a valid input and a null `out_context`: the result's code and message.
+    pub fn init_without_out_context(binding: &'static Binding) -> (ErrorCode, String) {
         let runtime = Runtime::new();
-        let input = LogosModuleInitInput {
+        let input = Self::input(runtime, std::ptr::null());
+        // SAFETY: a valid initialization input; the null `out_context` is the caller's broken
+        // precondition that the hook must refuse.
+        unsafe { answer(&H::init(binding, &input, std::ptr::null_mut())) }
+    }
+
+    fn input(runtime: &'static Runtime, state_dir: *const c_char) -> LogosModuleInitInput {
+        LogosModuleInitInput {
             abi_version: LOGOS_MODULE_INIT_ABI_VERSION,
             struct_size: size_of::<LogosModuleInitInput>(),
             runtime_control: &runtime.binding,
@@ -640,7 +645,15 @@ impl<H: Hooks + 'static> Instance<H> {
                 state: runtime.binding.state,
                 current: Some(current),
             },
-        };
+        }
+    }
+
+    fn init(
+        binding: &'static Binding,
+        state_dir: *const c_char,
+    ) -> (ErrorCode, &'static Runtime, *mut LogosModuleContext) {
+        let runtime = Runtime::new();
+        let input = Self::input(runtime, state_dir);
         let mut ctx: *mut LogosModuleContext = std::ptr::null_mut();
         // SAFETY: a valid initialization input.
         let r = unsafe { H::init(binding, &input, &mut ctx) };

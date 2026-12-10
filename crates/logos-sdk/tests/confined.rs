@@ -743,6 +743,15 @@ fn destroy_closes_the_sets_that_are_open() {
     assert_eq!(runtime.late_uses.load(Ordering::SeqCst), 0);
 }
 
+/// [IMPL, INTERFACE l.1603-1604] A null `out_context` breaks the caller's precondition, to which the
+/// spec gives no code (as l.1584-1587 for a null context): MODULE_ERROR, as in shared mode, the Nim
+/// kit and the C++ SDK.
+#[test]
+fn a_null_out_context_is_a_module_error() {
+    let (code, message) = ProbeInstance::init_without_out_context(&BINDING);
+    assert_eq!((code, message.as_str()), (ErrorCode::Module, "null out_context"));
+}
+
 /// Nor does an instance whose `init` failed leave one open.
 #[test]
 fn a_failed_init_closes_the_sets_that_are_open() {

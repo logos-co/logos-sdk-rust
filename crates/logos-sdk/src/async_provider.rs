@@ -1391,7 +1391,10 @@ impl<R: ConfinedRuntime> Hooks for ConfinedHooks<R> {
     ) -> LogosResult {
         diag::enter();
         if out_context.is_null() {
-            return diag::fail(ErrorCode::InvalidParams, "module init: null out_context");
+            // [IMPL, INTERFACE l.1603-1604] The caller's precondition, to which the spec gives no
+            // code (as l.1584-1587 for a null context): MODULE_ERROR, as in shared mode
+            // (`provider.rs`), the Nim kit and the C++ SDK.
+            return diag::fail(ErrorCode::Module, "null out_context");
         }
         // SAFETY: `out_context` is non-null.
         unsafe { *out_context = std::ptr::null_mut() };
