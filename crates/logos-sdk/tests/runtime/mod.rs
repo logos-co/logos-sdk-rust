@@ -184,8 +184,13 @@ impl Runtime {
 }
 
 fn wait_for(count: &AtomicUsize, n: usize, otherwise: &str) {
+    wait_until(|| count.load(Ordering::SeqCst) >= n, otherwise);
+}
+
+/// Polls `done` until it holds, failing with `otherwise` after [`HUNG`].
+fn wait_until(done: impl Fn() -> bool, otherwise: &str) {
     let until = Instant::now() + HUNG;
-    while count.load(Ordering::SeqCst) < n {
+    while !done() {
         assert!(Instant::now() < until, "{otherwise}");
         std::thread::sleep(Duration::from_millis(1));
     }
@@ -856,6 +861,15 @@ unsafe extern "C" fn deferred_release(inv: *mut LogosProviderInvocation) {
     let d = unsafe { &*inv.cast::<Deferred>() };
     d.runtime.operation("execution_release");
     assert!(!d.released.swap(true, Ordering::SeqCst), "released twice");
+}
+
+impl Deferred {
+    /// Waits for the module to release the invocation. The thread that ends last, the one that
+    /// answered or the last use of the context, releases it, so the release may come after whatever
+    /// the test waited for, and a single read races it.
+    pub fn wait_for_release(&self) {
+        wait_until(|| self.released.load(Ordering::SeqCst), "never released");
+    }
 }
 
 impl<H: Hooks + 'static> Instance<H> {

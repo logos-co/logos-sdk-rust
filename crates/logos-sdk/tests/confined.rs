@@ -518,7 +518,9 @@ fn a_deferred_context_is_released_after_its_last_use() {
     assert!(!deferred.released.load(Ordering::SeqCst), "released during a use of its context");
     inst.runtime.open_gate();
     inst.runtime.wait_for_waiting(2);
-    assert!(deferred.released.load(Ordering::SeqCst), "never released");
+    // The release falls to the thread that answered the call if the job's use of the context ended
+    // before that thread recorded the answer, and then it may come after the job counted itself.
+    deferred.wait_for_release();
 }
 
 /// [SPEC INTERFACE §2.8] A detached lane's job that panics after destroy has no binding to report
