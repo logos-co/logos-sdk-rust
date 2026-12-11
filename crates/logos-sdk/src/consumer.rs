@@ -1048,7 +1048,7 @@ impl RouteInner {
     }
 
     /// Unsubscribes at the Runtime. True: the release has begun, which ends every subscription (IF l.1961)
-    /// and waits for their handlers, and it answers OK for it.
+    /// and waits for their handlers (IF l.1434), and it answers OK for it.
     fn raw_unsubscribe(&self, sub_id: LogosSubscriptionId) -> Result<bool, Failure> {
         let _operation = match self.begin_operation() {
             Ok(g) => g,
@@ -1561,7 +1561,7 @@ impl Route {
     /// Releases this route handle explicitly, after the operation in progress on another thread
     /// (defers if called from inside its own handler, or inside its own operation).
     ///
-    /// When it returns the route's handlers have returned (IF l.1961), also when another thread's release
+    /// When it returns the route's handlers have returned (IF l.1434), also when another thread's release
     /// came first. A second release does not wait for that one where it may be waiting for this thread
     /// [IMPL] (Fable R1): in a call's completion, a handler of another route, or an operation that re-entered
     /// the module. A first release waits there too: in a call's completion, do not release the route whose
@@ -4006,6 +4006,8 @@ mod tests {
             assert_eq!(*m.unsubscribed.lock().unwrap(), vec![sub.id(); asked], "{case}");
             route.release();
             assert_eq!(m.released.load(Ordering::SeqCst), 1, "{case}");
+            // It frees the subscription's event state, which Miri would count as leaked.
+            set.close();
         }
         assert!(waited.is_empty(), "waited for the handler that waits for it: {waited:?}");
     }

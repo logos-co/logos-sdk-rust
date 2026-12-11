@@ -217,10 +217,11 @@ Every ABI entry, trampoline, lane worker, executor task, publisher, and service 
   changed: events go on reaching the handler, and the next `unsubscribe` asks the Runtime again [IMPL]. While
   one waits for the Runtime's answer, another of the same subscription is refused with `NOT_READY`.
 - **When `unsubscribe()` answers OK or `Route::release()` returns, the handlers of what it ends have returned**
-  (IF l.1416-1419, l.1961), also when the route's release or another unsubscription came first. A handler's own
-  unsubscription does not wait for that handler. Nor does an end that comes second wait for the first one where
-  that one may be waiting for it [IMPL]: in a call's completion handler, in a route's event or end handler, and
-  in an operation that re-entered your module.
+  (IF l.1416-1419, l.1434), also when the route's release or another unsubscription came first. A handler's own
+  unsubscription does not wait for that handler. Nor does a second unsubscription, or a second release of the
+  route, wait for the first one where that one may be waiting for it [IMPL]: in a call's completion handler, in a
+  route's event or end handler, and in an operation that re-entered your module. A route's first release waits
+  for every handler of the route, whoever ended a subscription before.
 - A typed subscription also ends with `MODULE_ERROR` at an event that does not decode (IF l.1472). Here the
   queued events are dropped, because the lost one comes before them, and one line on standard error names the
   event. The cause is a fault that repeats, so subscribing again at once may loop. A raw subscription gets the
