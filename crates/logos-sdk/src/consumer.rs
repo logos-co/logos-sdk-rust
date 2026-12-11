@@ -3907,6 +3907,86 @@ mod tests {
         }
     }
 
+    /// (Fable R1) An end of a subscription that comes second does not wait where the first one may be waiting for
+    /// this thread. The handler drops a call while the call's completion runs, so it waits in the call's release
+    /// for that completion (IF l.2041). The first end, the route's release or another unsubscription, waits for
+    /// the handler. The completion ends the subscription second, by `unsubscribe` or by releasing the route: if
+    /// it waited for the handler or for the first end, each would wait for the other for ever.
+    #[test]
+    fn a_second_end_does_not_wait_where_the_first_waits_for_it() {
+        let mut waited = Vec::new();
+        for (first, then) in [
+            ("the route's release", "unsubscribes"),
+            ("another unsubscription", "unsubscribes"),
+            ("the route's release", "releases the route"),
+        ] {
+            let (set, route, m) = leaked_set();
+            let held: Arc<Mutex<Option<PreparedCall>>> = Arc::default();
+            let (entered_tx, entered) = std::sync::mpsc::channel();
+            let (completing_tx, completing) = std::sync::mpsc::channel::<()>();
+            let (dropped_tx, dropped) = std::sync::mpsc::channel();
+            let (h, completing) = (Arc::clone(&held), Mutex::new(completing));
+            let on_event: EventCallback = Box::new(move |_| {
+                entered_tx.send(()).unwrap();
+                let _ = completing.lock().unwrap().recv_timeout(HUNG);
+                drop(h.lock().unwrap().take());
+                dropped_tx.send(()).unwrap();
+            });
+            let sub = route.subscribe_raw(c"a.b_event", on_event, None).unwrap();
+            let (go_tx, go) = std::sync::mpsc::channel::<()>();
+            let (answer_tx, answer) = std::sync::mpsc::channel();
+            let (s, r) = (sub.clone(), route.clone());
+            let (call, c) = mock_prepare_on(set, move |_| {
+                completing_tx.send(()).unwrap();
+                let _ = go.recv_timeout(HUNG);
+                let answered = match then {
+                    "unsubscribes" => s.unsubscribe(),
+                    _ => {
+                        r.release();
+                        Ok(())
+                    }
+                };
+                answer_tx.send(answered).unwrap();
+            });
+            call.submit();
+            *held.lock().unwrap() = Some(call);
+            sub.inner.push_event(vec![0xA0]);
+            entered.recv_timeout(HUNG).unwrap();
+            let completed = on_a_thread(move || c.complete());
+            let ended = match first {
+                "the route's release" => {
+                    let r = route.clone();
+                    let ended = on_a_thread(move || r.release());
+                    until("no release", || route.inner.released.load(Ordering::SeqCst));
+                    ended
+                }
+                _ => {
+                    let s = sub.clone();
+                    let ended = on_a_thread(move || s.unsubscribe().unwrap());
+                    until("no unsubscription", || {
+                        sub.inner.lock_queue().unsubscription == Unsubscription::Done
+                    });
+                    ended
+                }
+            };
+            go_tx.send(()).unwrap();
+            let case = format!("after {first}, a completion that {then}");
+            if completed.recv_timeout(HUNG).is_err() {
+                // Its threads stay where they are: the set is leaked.
+                waited.push(case);
+                continue;
+            }
+            assert_eq!(answer.recv_timeout(HUNG), Ok(Ok(())), "{case}");
+            assert_eq!(dropped.recv_timeout(HUNG), Ok(()), "{case}: the handler did not return");
+            assert_eq!(ended.recv_timeout(HUNG), Ok(()), "{case}: the first end did not return");
+            let asked = usize::from(first == "another unsubscription");
+            assert_eq!(*m.unsubscribed.lock().unwrap(), vec![sub.id(); asked], "{case}");
+            route.release();
+            assert_eq!(m.released.load(Ordering::SeqCst), 1, "{case}");
+        }
+        assert!(waited.is_empty(), "waited for the handler that waits for it: {waited:?}");
+    }
+
     /// [SPEC INTERFACE l.2005, l.1956-1961] A prepare that the close meets in progress, a detached lane's job's
     /// for one: the close waits for it before it releases the routes, and its call is released and refused.
     #[test]
