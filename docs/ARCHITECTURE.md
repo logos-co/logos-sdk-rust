@@ -282,7 +282,7 @@ sequenceDiagram
 
   RT->>SYM: _MODULE_init(input, out_context)
   SYM->>SDK: Hooks::init
-  SDK->>SDK: check ABI versions, sizes, Runtime Control,\ninvocation access, publish, configuration, state_dir
+  SDK->>SDK: check ABI versions, sizes, Runtime Control,<br/>invocation access, publish, configuration, state_dir
   SDK->>M: Provider::init(ModuleInit) under catch
   M-->>SDK: Ok(module) / Err(Failure)
   SDK-->>RT: LOGOS_OK + context, or a normalized failure
@@ -300,7 +300,7 @@ sequenceDiagram
 
   RT->>SYM: _MODULE_destroy(context)
   SDK->>M: destroy, then Drop
-  SDK->>SDK: join SDK threads, end binding uses,\nclose RouteSets, release prepared calls
+  SDK->>SDK: join SDK threads, end binding uses,<br/>close RouteSets, release prepared calls
 ```
 
 - **Init** (RUNTIME §8.1). `SharedHooks::init` checks the init input in a fixed order (ABI version and size, the Runtime Control binding, invocation access, `publish` when the module declares events, the configuration bytes, a UTF-8 `state_dir`) and that configuration is present exactly when the module declares a configuration schema. Only then does it call the author's `init`, which receives `ModuleInit { services, state_dir, configuration, configuration_revision }`; a configured module also receives its typed, validated configuration (CONFIGURATION §6). In confined mode `init` runs on the module thread.
