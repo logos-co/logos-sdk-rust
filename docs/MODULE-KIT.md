@@ -216,6 +216,11 @@ Every ABI entry, trampoline, lane worker, executor task, publisher, and service 
   subscription begins after it, a handler's own unsubscription included. After a failed one nothing has
   changed: events go on reaching the handler, and the next `unsubscribe` asks the Runtime again [IMPL]. While
   one waits for the Runtime's answer, another of the same subscription is refused with `NOT_READY`.
+- **When `unsubscribe()` answers OK or `Route::release()` returns, the handlers of what it ends have returned**
+  (IF l.1416-1419, l.1961), also when the route's release or another unsubscription came first. A handler's own
+  unsubscription does not wait for that handler. Nor does an end that comes second wait for the first one where
+  that one may be waiting for it [IMPL]: in a call's completion handler, in a route's event or end handler, and
+  in an operation that re-entered your module.
 - A typed subscription also ends with `MODULE_ERROR` at an event that does not decode (IF l.1472). Here the
   queued events are dropped, because the lost one comes before them, and one line on standard error names the
   event. The cause is a fault that repeats, so subscribing again at once may loop. A raw subscription gets the
@@ -233,6 +238,10 @@ Every ABI entry, trampoline, lane worker, executor task, publisher, and service 
     own synchronous call, on the same thread. Its author cannot see that it does.
   - Nor does it where a release drops a handler that held the call: the destructor of what the handler captured
     runs inside that release.
+- **What you end first you wait for in those places too.** So end nothing in a callback that has a handler or a
+  completion waiting for that callback: in a call's completion handler, do not end the subscription whose handler
+  drops that call, by `unsubscribe()`, by `Route::release()` of its route or by `close()` of its set. Each would
+  wait for the other for ever.
 - The handler of a call that was never submitted does not run (IF l.2040). The call's release drops it, and with
   it what it captured, on the thread that releases the call: yours, or the one that closes the set. The handler
   of a preparation that failed is dropped on your thread, after the operation. No `close()` and no `destroy`

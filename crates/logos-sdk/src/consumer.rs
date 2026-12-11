@@ -632,10 +632,11 @@ impl SubShared {
     }
 
     /// Asks the Runtime to unsubscribe, after the caller made the state `Running`. The subscription closes
-    /// when the answer is OK. After a failure the next unsubscription asks again.
-    fn ask_runtime(&self) -> Result<(), Failure> {
+    /// when the answer is OK. After a failure the next unsubscription asks again. True: the route's release
+    /// has begun, and it answered for the Runtime.
+    fn ask_runtime(&self) -> Result<bool, Failure> {
         let route = self.route_weak.upgrade();
-        let answer = route.map_or(Ok(()), |route| route.raw_unsubscribe(self.id()));
+        let answer = route.map_or(Ok(true), |route| route.raw_unsubscribe(self.id()));
         let mut g = self.lock_queue();
         g.unsubscription = Unsubscription::Open;
         if answer.is_ok() {
@@ -648,6 +649,11 @@ impl SubShared {
 
     /// The author's unsubscription. Until the Runtime answered OK the subscription is the author's, and
     /// the SDK promises them that it loses no event without an end [IMPL]: nothing changes before that.
+    ///
+    /// It waits for the handler that runs, also when it comes second: after another unsubscription's OK or
+    /// the route's release. A second one does not wait where the first may be waiting for this thread [IMPL]
+    /// (Fable R1): the handler that the first waits for may itself wait for this thread, in the release of a
+    /// call whose completion this is (IF l.2041). A first one waits there too: that is the author's to avoid.
     fn unsubscribe(&self) -> Result<(), Failure> {
         let asks = {
             let mut g = self.lock_queue();
@@ -665,10 +671,10 @@ impl SubShared {
                 }
             }
         };
-        if asks {
-            self.ask_runtime()?;
+        let second = !asks || self.ask_runtime()?;
+        if !second || !may_be_waited_for() {
+            self.worker.join();
         }
-        self.worker.join();
         Ok(())
     }
 
@@ -825,6 +831,12 @@ impl Subscription {
     /// It is refused with `NOT_READY` while another unsubscription of the same subscription waits for the
     /// Runtime's answer. A handler on the same route may unsubscribe its own subscription only; for another
     /// one it is refused with `NOT_READY` too (IF l.1934-1940).
+    ///
+    /// An OK comes after the handler that runs has returned (IF l.1416-1419), also when the route's release
+    /// or another unsubscription came first, except in the subscription's own handler. One that comes second
+    /// does not wait where the first may be waiting for this thread [IMPL]: in a call's completion, a route's
+    /// handler, or an operation that re-entered the module. A first one waits there too: in a call's
+    /// completion, do not unsubscribe the subscription whose handler drops that call.
     pub fn unsubscribe(&self) -> Result<(), Failure> {
         if is_in_route_handler(self.inner.route_id) && !self.inner.in_own_handler() {
             return Err(Failure::new(
@@ -1035,11 +1047,12 @@ impl RouteInner {
         g.thread == Some(std::thread::current().id())
     }
 
-    fn raw_unsubscribe(&self, sub_id: LogosSubscriptionId) -> Result<(), Failure> {
+    /// Unsubscribes at the Runtime. True: the release has begun, which ends every subscription (IF l.1961)
+    /// and waits for their handlers, and it answers OK for it.
+    fn raw_unsubscribe(&self, sub_id: LogosSubscriptionId) -> Result<bool, Failure> {
         let _operation = match self.begin_operation() {
             Ok(g) => g,
-            // The release ends every subscription.
-            Err(_) if self.released.load(Ordering::SeqCst) => return Ok(()),
+            Err(_) if self.released.load(Ordering::SeqCst) => return Ok(true),
             Err(f) => return Err(f),
         };
         // SAFETY: `self.raw` passed `check_route_handle` and stays alive until `release_once`.
@@ -1049,14 +1062,18 @@ impl RouteInner {
             unsub(self.raw, sub_id)
         };
         // SAFETY: `r` is the status returned by `unsubscribe`.
-        unsafe { read_status(r) }
+        unsafe { read_status(r) }.map(|()| false)
     }
 
     /// Releases the handle, waiting for the operation in progress. Another thread's release is
-    /// waited for as well: whoever called may go on to free what the handle's callbacks use.
-    fn release_once(&self) {
+    /// waited for as well: whoever called may go on to free what the handle's callbacks use. Only the
+    /// author's `release` passes `second_waits` false, where the first release may wait for this thread.
+    fn release_once(&self, second_waits: bool) {
         let me = std::thread::current().id();
         let first = !self.released.swap(true, Ordering::SeqCst);
+        if !first && !second_waits {
+            return;
+        }
         {
             let mut g = self.operation.lock().unwrap_or_else(|p| p.into_inner());
             // Operations that wait are refused now: a subscription's worker may be one of them,
@@ -1115,7 +1132,7 @@ impl RouteInner {
 /// module drops meanwhile, and no release runs inside one [SPEC INTERFACE §2.5].
 impl Drop for RouteInner {
     fn drop(&mut self) {
-        self.release_once();
+        self.release_once(true);
     }
 }
 
@@ -1543,14 +1560,20 @@ impl Route {
 
     /// Releases this route handle explicitly, after the operation in progress on another thread
     /// (defers if called from inside its own handler, or inside its own operation).
+    ///
+    /// When it returns the route's handlers have returned (IF l.1961), also when another thread's release
+    /// came first. A second release does not wait for that one where it may be waiting for this thread
+    /// [IMPL] (Fable R1): in a call's completion, a handler of another route, or an operation that re-entered
+    /// the module. A first release waits there too: in a call's completion, do not release the route whose
+    /// handler drops that call.
     pub fn release(&self) {
         if is_in_route_handler(self.inner.id) || self.inner.in_operation() {
             let inner = Arc::clone(&self.inner);
             let _ = (self.inner.handoff)(Box::new(move || {
-                inner.release_once();
+                inner.release_once(true);
             }));
         } else {
-            self.inner.release_once();
+            self.inner.release_once(!may_be_waited_for());
         }
     }
 }
@@ -1911,7 +1934,7 @@ impl RouteSet {
             obs(raw_ptr, Some(route_end_trampoline), cb_state_ptr.cast::<c_void>())
         };
         if r_end.code != ErrorCode::Ok.raw() {
-            inner.release_once();
+            inner.release_once(true);
             // SAFETY: reading returned status.
             return match unsafe { read_status(r_end) } {
                 Ok(()) => Err(Failure::module("observe_end failed")),
@@ -1925,7 +1948,7 @@ impl RouteSet {
             obs(raw_ptr, Some(route_sub_end_trampoline), cb_state_ptr.cast::<c_void>())
         };
         if r_sub.code != ErrorCode::Ok.raw() {
-            inner.release_once();
+            inner.release_once(true);
             // SAFETY: reading returned status.
             return match unsafe { read_status(r_sub) } {
                 Ok(()) => Err(Failure::module("observe_subscription_end failed")),
@@ -1944,7 +1967,7 @@ impl RouteSet {
                 return Ok(route);
             }
         }
-        route.inner.release_once();
+        route.inner.release_once(true);
         Err(closed_set())
     }
 
@@ -2143,7 +2166,7 @@ impl SetCore {
             std::mem::take(&mut *g)
         };
         for r in routes {
-            r.inner.release_once();
+            r.inner.release_once(true);
         }
         // 3. Now that all routes have finished `vtable.release`, free every `SubEventCbState`.
         let cb_lists: Vec<Arc<Mutex<Vec<usize>>>> = {
