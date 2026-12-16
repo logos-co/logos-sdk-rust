@@ -176,6 +176,18 @@ impl Probe {
                 })
                 .await
             }
+            // What the invocation says of its instance once the gate opens (A428-SR-13).
+            "lane_check" => {
+                self.lane_job("lane_check", move || {
+                    rt.waiting.fetch_add(1, Ordering::SeqCst);
+                    rt.wait_gate();
+                    let seen = if inv.check_instance().is_err() { "failed" } else { "live" };
+                    rt.log.lock().unwrap().push(seen);
+                    rt.waiting.fetch_add(1, Ordering::SeqCst);
+                    Ok(vec![0xA0])
+                })
+                .await
+            }
             "cancel_panic" => {
                 inv.set_cancel_hook(Box::new(|| panic!("a probe's panic")));
                 Forever(rt).await;
@@ -462,6 +474,24 @@ fn a_call_with_a_running_lane_job_is_answered() {
         within(&held, "a call with a running lane job"),
         (ErrorCode::Module, FAILED_MESSAGE.to_owned())
     );
+}
+
+/// A428-SR-13: a dispatch's invocation is its instance's, as a typed call's and a deferred one's are.
+/// A lane job that runs on when the instance fails sees the failure in `check_instance`.
+#[test]
+fn a_dispatchs_invocation_sees_its_instance_fail() {
+    let inst = ProbeInstance::new(&BINDING);
+    let held = inst.spawn(|i| i.dispatch("lane_check"));
+    inst.runtime.wait_for_waiting(1);
+    assert_eq!(inst.dispatch("panic").0, ErrorCode::Module);
+    inst.runtime.open_gate();
+    let failed = (ErrorCode::Module, FAILED_MESSAGE.to_owned());
+    assert_eq!(within(&held, "a dispatch with a running lane job"), failed);
+    // The call was answered at the failure; the job runs on to its end.
+    inst.runtime.wait_for_waiting(2);
+    let log = inst.runtime.log.lock().unwrap().clone();
+    let seen: Vec<_> = log.into_iter().filter(|e| ["failed", "live"].contains(e)).collect();
+    assert_eq!(seen, ["failed"]);
 }
 
 /// [SPEC INTERFACE §2.9.2, §2.9.3] A call answered while its lane job runs: the job's use of the

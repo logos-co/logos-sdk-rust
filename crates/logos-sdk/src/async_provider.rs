@@ -1701,8 +1701,10 @@ impl<R: ConfinedRuntime> Hooks for ConfinedHooks<R> {
 
         let services = ConfinedServices { inner: Arc::clone(&inst.shared) };
         let sync_ctx = services.current_sync_invocation();
+        // The instance's invocation, as a typed call's: `check_instance` and the callbacks it runs
+        // answer for this instance (A428-SR-13).
         // SAFETY: `sync_ctx` stays valid until this synchronous dispatch returns.
-        let inv = unsafe { Invocation::for_sync(sync_ctx) };
+        let inv = unsafe { Invocation::for_sync(sync_ctx) }.of_instance(&inst.shared.fail_state);
 
         let slot = EntrySlot::<(Vec<u8>, bool)>::new();
         let reply = EntryReply::new(&slot, &inst.shared.fail_state, &method_str);
