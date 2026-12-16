@@ -111,6 +111,17 @@ struct QueuedJob {
     abort_with: Box<dyn FnOnce(Failure) + Send + 'static>,
 }
 
+impl QueuedJob {
+    /// Answers a job that will not run with `failure`. Both closures hold the author's captures,
+    /// so each is called or dropped where a panic is caught (A428-SR-08): a panicking `Drop` is
+    /// as quiet as a panicking handler, and the jobs after it are still answered.
+    fn abort(self, failure: Failure) {
+        let QueuedJob { run, abort_with, .. } = self;
+        let _ = panic::catch(move || abort_with(failure));
+        panic::drop_quietly(run);
+    }
+}
+
 struct PoolInner {
     queue: VecDeque<QueuedJob>,
     closed: bool,
@@ -270,9 +281,7 @@ impl LanePool {
             item
         };
         if let Some(job) = removed {
-            let _ = panic::catch(|| {
-                (job.abort_with)(Failure::new(ErrorCode::Cancelled, "invocation cancelled"));
-            });
+            job.abort(Failure::new(ErrorCode::Cancelled, "invocation cancelled"));
             return true;
         }
         false
@@ -290,9 +299,7 @@ impl LanePool {
             guard.queue.drain(..).collect()
         };
         for job in drained {
-            let _ = panic::catch(|| {
-                (job.abort_with)(Failure::module(panic::FAILED_MESSAGE));
-            });
+            job.abort(Failure::module(panic::FAILED_MESSAGE));
         }
     }
 
@@ -312,12 +319,7 @@ impl LanePool {
             (jobs, hs)
         };
         for job in drained {
-            let _ = panic::catch(|| {
-                (job.abort_with)(Failure::new(
-                    ErrorCode::NotReady,
-                    "module instance is being destroyed",
-                ));
-            });
+            job.abort(Failure::new(ErrorCode::NotReady, "module instance is being destroyed"));
         }
         if self.config.on_destroy == DestroyPolicy::Join {
             let me = std::thread::current().id();
@@ -354,9 +356,7 @@ impl LanePool {
                 break;
             };
             if self.fail_state.is_failed() {
-                let _ = panic::catch(|| {
-                    (job.abort_with)(Failure::module(panic::FAILED_MESSAGE));
-                });
+                job.abort(Failure::module(panic::FAILED_MESSAGE));
                 continue;
             }
             self.running.fetch_add(1, Ordering::SeqCst);
@@ -511,6 +511,67 @@ mod tests {
 
         release.wait();
         pool.close_and_join();
+    }
+
+    /// A value whose drop panics.
+    struct PanicsOnDrop;
+
+    impl Drop for PanicsOnDrop {
+        fn drop(&mut self) {
+            panic!("a capture's drop panics");
+        }
+    }
+
+    /// A428-SR-08: a queued job that never runs is dropped where a panic is caught. A capture
+    /// whose drop panics leaves a cancel, the instance's failure and the lane's close alike, and
+    /// the jobs queued after it are still answered.
+    #[test]
+    fn a_queued_jobs_panicking_drop_is_caught() {
+        let fs = Arc::new(FailState::new());
+        let config = LaneConfig {
+            name: "drop".into(),
+            workers: 1,
+            queue_bound: 8,
+            on_full: FullQueuePolicy::Refuse,
+            on_destroy: DestroyPolicy::Join,
+        };
+        let pool = LanePool::new(config, fs, None).unwrap();
+        // One running job keeps the others queued until the close lets it go.
+        let entered = Arc::new(Barrier::new(2));
+        let (release, released) = std::sync::mpsc::channel::<()>();
+        let e = Arc::clone(&entered);
+        let run = Box::new(move || {
+            e.wait();
+            let _ = released.recv();
+        });
+        pool.submit(pool.alloc_job_id(), "m", &|| false, None, run, Box::new(|_| {})).unwrap();
+        entered.wait();
+
+        let answers = Arc::new(Mutex::new(Vec::new()));
+        let queue = |then: Option<std::sync::mpsc::Sender<()>>| {
+            let id = pool.alloc_job_id();
+            let a = Arc::clone(&answers);
+            let poison = PanicsOnDrop;
+            let abort_with = Box::new(move |f: Failure| {
+                a.lock().unwrap().push(f.code());
+                if let Some(t) = then {
+                    let _ = t.send(());
+                }
+            });
+            pool.submit(id, "m", &|| false, None, Box::new(move || drop(poison)), abort_with)
+                .unwrap();
+            id
+        };
+        let id = queue(None);
+        assert!(pool.cancel_queued(id));
+        queue(None);
+        queue(None);
+        pool.drain_on_failure();
+        queue(None);
+        queue(Some(release));
+        pool.close_and_join();
+        use ErrorCode::{Cancelled, Module, NotReady};
+        assert_eq!(*answers.lock().unwrap(), [Cancelled, Module, Module, NotReady, NotReady]);
     }
 
     /// A lane has all its workers or is none, and none is added that nothing would join.
