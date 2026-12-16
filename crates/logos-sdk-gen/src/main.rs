@@ -29,6 +29,7 @@ mod rust;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Mutex;
 
 const USAGE: &str =
     "usage: logos-sdk-gen render [--out DIR] [--sdk-path PATH] [--async-api] [--check] FILE.lcnbd";
@@ -104,7 +105,8 @@ fn run(args: &[String]) -> Result<(), String> {
     let input = input.ok_or(USAGE)?;
     let bytes = std::fs::read(&input).map_err(|e| format!("{}: {e}", input.display()))?;
     let d = read::read(&bytes).map_err(|e| format!("{}: {e}", input.display()))?;
-    let rendered = files(&d, &settings).map_err(|e| format!("{}: {e}", input.display()))?;
+    let rendered =
+        refuse_panics(|| files(&d, &settings)).map_err(|e| format!("{}: {e}", input.display()))?;
     if check {
         let stale: Vec<String> = rendered
             .iter()
@@ -129,13 +131,88 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// Where the renderer stopped, as the panic hook saw it.
+static STOPPED: Mutex<Option<String>> = Mutex::new(None);
+
+fn payload_text(p: &(dyn std::any::Any + Send)) -> String {
+    p.downcast_ref::<&str>()
+        .map(|s| (*s).to_owned())
+        .or_else(|| p.downcast_ref::<String>().cloned())
+        .unwrap_or_default()
+}
+
+/// [IMPL] A428-SR-13: the renderer's tables refer to one another by the description's numbers (a
+/// request member's parameter, a node's document, a definition). The reader checks the text
+/// (G1072) and the format's schema, not that these agree. A description whose numbers do not
+/// agree stops the renderer at one of its lookups; `f` stopping that way is a refusal, not a
+/// crash. Nothing is written, for the files are written only once all are rendered.
+fn refuse_panics<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|p| {
+        let at = STOPPED.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let what = at.unwrap_or_else(|| payload_text(&*p));
+        Err(format!("the renderer stopped ({what}): the description does not agree with itself"))
+    })
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match run(&args) {
+    std::panic::set_hook(Box::new(|info| {
+        let at = info.location().map(|l| format!(" at {}:{}", l.file(), l.line()));
+        let what = format!("{}{}", payload_text(info.payload()), at.unwrap_or_default());
+        *STOPPED.lock().unwrap_or_else(|e| e.into_inner()) = Some(what);
+    }));
+    match refuse_panics(|| run(&args)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("logos-sdk-gen: {e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A428-SR-13: a lookup that misses is a refusal; an answer passes through.
+    #[test]
+    fn a_stopped_renderer_refuses() {
+        let tables: Vec<u32> = vec![1, 2];
+        let missing = std::hint::black_box(7);
+        let e = refuse_panics(|| Ok(tables[missing])).unwrap_err();
+        assert!(e.starts_with("the renderer stopped (index out of bounds"), "{e}");
+        assert_eq!(refuse_panics(|| Ok(tables[1])), Ok(2));
+        assert_eq!(refuse_panics::<()>(|| Err("refused".into())), Err("refused".into()));
+    }
+
+    /// A428-SR-13, the scan's case: a typed call's request member has no parameter. Each packaged
+    /// description with request members is refused with them taken away, and renders with them.
+    #[test]
+    fn a_request_member_without_a_parameter_is_refused() {
+        let Some(dir) = std::env::var_os("LOGOS_SDK_DESCRIPTIONS") else {
+            return;
+        };
+        let mut cases = 0;
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.extension().is_none_or(|x| x != "lcnbd") {
+                continue;
+            }
+            let d = read::read_unpinned(&std::fs::read(&p).unwrap()).unwrap();
+            let settings = rust::Settings::default();
+            let members = |m: &model::CMethod| m.params.iter().any(|x| x.role == "request-member");
+            if d.binding.as_ref().is_none_or(|b| !b.provider) || !d.c.methods.iter().any(members) {
+                continue;
+            }
+            assert!(refuse_panics(|| files(&d, &settings)).is_ok(), "{}", p.display());
+            let mut bad = d.clone();
+            for m in &mut bad.c.methods {
+                m.params.retain(|x| x.role != "request-member");
+            }
+            let e = refuse_panics(|| files(&bad, &settings)).unwrap_err();
+            assert!(e.starts_with("the renderer stopped"), "{e}");
+            cases += 1;
+        }
+        assert!(cases > 0, "no description with request members in {dir:?}");
     }
 }

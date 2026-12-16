@@ -21,7 +21,7 @@ pub fn read(bytes: &[u8]) -> Result<Description, String> {
 }
 
 /// The model, before its context is checked.
-fn read_unpinned(bytes: &[u8]) -> Result<Description, String> {
+pub(crate) fn read_unpinned(bytes: &[u8]) -> Result<Description, String> {
     let v = cbor::decode(bytes, &DecodeOptions::STRICT)
         .map_err(|e| format!("not Logos deterministic CBOR: {e}"))?;
     check_version(&v)?;
