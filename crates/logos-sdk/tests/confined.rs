@@ -208,11 +208,14 @@ impl Probe {
                 Ok(vec![0xA0])
             }
             "waker_panic" => {
+                // The futures wait on: a dropped one takes its waker out (A428-SR-09).
+                let mut waiting = Vec::new();
                 for waker in [ProbeWaker::Panics, ProbeWaker::Counts(rt)] {
                     let waker = Waker::from(Arc::new(waker));
                     let mut cancelled = inv.cancelled();
                     let polled = Pin::new(&mut cancelled).poll(&mut Context::from_waker(&waker));
                     assert!(polled.is_pending());
+                    waiting.push(cancelled);
                 }
                 Forever(rt).await;
                 unreachable!()

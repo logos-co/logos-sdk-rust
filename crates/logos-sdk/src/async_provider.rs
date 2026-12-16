@@ -24,7 +24,7 @@ use crate::provider::{
 use crate::report::{self, HandoffFn, ReleaseSet};
 use crate::service::ServiceThread;
 use crate::wipe::{Sensitive, Wipe};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ffi::{CStr, c_char, c_void};
 use std::future::Future;
 use std::marker::PhantomData;
@@ -133,8 +133,15 @@ impl Drop for ContextUse<'_> {
     }
 }
 
+#[derive(Default)]
 struct CancelState {
-    wakers: Vec<Waker>,
+    /// A428-SR-09: the waker of each [`CancelledFuture`] that waits, by the future's number. A
+    /// future polled again replaces its own, and one that is dropped takes it out, so there is at
+    /// most one per live future. `Waker::will_wake` only spares a clone: it is best effort, and
+    /// under Miri a clone never "will wake" its original.
+    wakers: BTreeMap<u64, Waker>,
+    /// The next future's number.
+    next: u64,
     cancel_hook: Option<CancelHook>,
 }
 
@@ -175,7 +182,7 @@ impl Invocation {
                 completed: AtomicBool::new(false),
                 uses: Mutex::default(),
                 uses_ended: Condvar::new(),
-                cancel_state: Mutex::new(CancelState { wakers: Vec::new(), cancel_hook: None }),
+                cancel_state: Mutex::new(CancelState::default()),
                 outstanding: None,
                 fail: None,
             }),
@@ -209,7 +216,7 @@ impl Invocation {
                 completed: AtomicBool::new(false),
                 uses: Mutex::default(),
                 uses_ended: Condvar::new(),
-                cancel_state: Mutex::new(CancelState { wakers: Vec::new(), cancel_hook: None }),
+                cancel_state: Mutex::new(CancelState::default()),
                 outstanding: Some(outstanding),
                 fail: None,
             }),
@@ -299,9 +306,10 @@ impl Invocation {
         self.inner.teardown_cancelled.load(Ordering::SeqCst)
     }
 
-    /// Returns a runtime-neutral future that resolves once this invocation is cancelled.
+    /// Returns a runtime-neutral future that resolves once this invocation is cancelled. While it
+    /// waits it holds one waker, its last poll's; dropped, it stops waiting and wakes no one.
     pub fn cancelled(&self) -> CancelledFuture {
-        CancelledFuture { inner: Arc::clone(&self.inner) }
+        CancelledFuture { inner: Arc::clone(&self.inner), slot: None }
     }
 
     /// Registers a one-shot hook to run immediately if `request_cancel` arrives (used by lanes to
@@ -333,8 +341,8 @@ impl Invocation {
         panic::drop_quietly(hook);
     }
 
-    fn wake_all(&self, wakers: Vec<Waker>) {
-        for w in wakers {
+    fn wake_all(&self, wakers: BTreeMap<u64, Waker>) {
+        for w in wakers.into_values() {
             match &self.inner.fail {
                 Some(fail) => fail.wake(w),
                 None => drop(panic::catch(|| w.wake())),
@@ -615,6 +623,8 @@ impl Invocation {
 /// Future returned by [`Invocation::cancelled`]: resolves when cancellation is requested.
 pub struct CancelledFuture {
     inner: Arc<InvocationInner>,
+    /// Its number in the invocation's wakers, from its first wait on.
+    slot: Option<u64>,
 }
 
 impl std::fmt::Debug for CancelledFuture {
@@ -627,24 +637,47 @@ impl Future for CancelledFuture {
     type Output = ();
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
-        if self.inner.cancelled.load(Ordering::SeqCst) {
+        let this = self.get_mut();
+        if this.inner.cancelled.load(Ordering::SeqCst) {
             return Poll::Ready(());
         }
-        let mut g = match self.inner.cancel_state.lock() {
+        let mut g = match this.inner.cancel_state.lock() {
             Ok(g) => g,
             Err(p) => p.into_inner(),
         };
-        if self.inner.cancelled.load(Ordering::SeqCst) {
+        if this.inner.cancelled.load(Ordering::SeqCst) {
             return Poll::Ready(());
         }
-        // A428-SR-09: one waker per waiting task. Polled again by the same task, as in a select
-        // loop, the future keeps the waker it stored, so the list grows with the tasks that wait,
-        // not with the polls.
+        // A428-SR-09: one waker per waiting future. Polled again, as in a select loop, the future
+        // replaces its own waker, so the wakers grow with the futures that wait, not with the polls.
+        let slot = *this.slot.get_or_insert_with(|| {
+            g.next += 1;
+            g.next - 1
+        });
         let w = cx.waker();
-        if !g.wakers.iter().any(|x| x.will_wake(w)) {
-            g.wakers.push(w.clone());
-        }
+        let replaced = match g.wakers.get_mut(&slot) {
+            Some(x) if x.will_wake(w) => None,
+            Some(x) => Some(std::mem::replace(x, w.clone())),
+            None => g.wakers.insert(slot, w.clone()),
+        };
+        // A waker is the task's own code: dropped with no lock held.
+        drop(g);
+        drop(replaced);
         Poll::Pending
+    }
+}
+
+impl Drop for CancelledFuture {
+    /// Takes its waker out, which a cancellation has not taken already.
+    fn drop(&mut self) {
+        let Some(slot) = self.slot else {
+            return;
+        };
+        let removed = match self.inner.cancel_state.lock() {
+            Ok(mut g) => g.wakers.remove(&slot),
+            Err(p) => p.into_inner().wakers.remove(&slot),
+        };
+        drop(removed);
     }
 }
 
@@ -1912,6 +1945,40 @@ mod tests {
         inv.trigger_cancel();
         assert_eq!((a.0.load(Ordering::SeqCst), b.0.load(Ordering::SeqCst)), (1, 1));
         assert!(Pin::new(&mut f).poll(&mut Context::from_waker(&wa)).is_ready());
+    }
+
+    /// A428-SR-09, whatever `Waker::will_wake` answers: a future polled each time with a waker
+    /// that is not the last one's keeps one, the last; a dropped future takes its waker out.
+    #[test]
+    fn a_cancelled_future_keeps_one_waker_until_it_is_dropped() {
+        struct Count(AtomicUsize);
+        impl std::task::Wake for Count {
+            fn wake(self: Arc<Self>) {
+                self.0.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+        let wakers = |inv: &Invocation| inv.inner.cancel_state.lock().unwrap().wakers.len();
+        // SAFETY: a null context is allowed: the invocation starts not cancelled.
+        let inv = unsafe { Invocation::for_sync(std::ptr::null()) };
+        let counts: Vec<_> = (0..100).map(|_| Arc::new(Count(AtomicUsize::new(0)))).collect();
+        let (mut f, mut g) = (inv.cancelled(), inv.cancelled());
+        for c in &counts {
+            let w = Waker::from(Arc::clone(c));
+            assert!(Pin::new(&mut f).poll(&mut Context::from_waker(&w)).is_pending());
+        }
+        assert_eq!(wakers(&inv), 1);
+        let wg = Waker::from(Arc::clone(&counts[0]));
+        assert!(Pin::new(&mut g).poll(&mut Context::from_waker(&wg)).is_pending());
+        assert_eq!(wakers(&inv), 2);
+        drop(g);
+        assert_eq!(wakers(&inv), 1, "a dropped future's waker");
+        drop(inv.cancelled());
+        inv.trigger_cancel();
+        let woken: Vec<usize> = counts.iter().map(|c| c.0.load(Ordering::SeqCst)).collect();
+        assert_eq!(woken.iter().sum::<usize>(), 1);
+        assert_eq!(woken[99], 1, "the last waker");
+        drop(f);
+        assert_eq!(wakers(&inv), 0);
     }
 
     #[test]
