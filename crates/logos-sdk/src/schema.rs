@@ -387,9 +387,15 @@ fn enter<'v>(
                 };
                 if !known {
                     // [G278] The unknown key comes from the payload: in a marked one the path
-                    // stops before it.
+                    // stops before it. [G1074] Unmarked, it enters the path only as valid UTF-8
+                    // text without U+0000, the one kind of segment that names a map key (IF
+                    // l.476, l.3183); an integer would read as an array index (IF l.3304), and
+                    // any other key is no segment at all. So the path stops at the map that
+                    // holds such a key, as for a marked payload, and only a text is copied.
                     if !marked {
-                        path.push(k.clone());
+                        if let Some(key) = path_key(k) {
+                            path.push(key);
+                        }
                     }
                     return Entered::Failed;
                 }
@@ -415,11 +421,23 @@ fn enter<'v>(
     }
 }
 
+/// [G1074] An unknown map key as a path segment: a copy of it when it is valid UTF-8 text without
+/// U+0000, and nothing for any other key.
+fn path_key(k: &Value) -> Option<Value> {
+    match k {
+        Value::Text { bytes, .. } if !bytes.contains(&0) && std::str::from_utf8(bytes).is_ok() => {
+            Some(Value::Text { bytes: bytes.clone(), valid: true })
+        }
+        _ => None,
+    }
+}
+
 /// Whether `v` is a valid value of `node` [SPEC COMMITMENT §3.1; INTERFACE §4.5]. Maps are
 /// closed; a choice selects its one candidate arm by its plan and validates the whole value
 /// against that arm. The error is the path to the first offending item (INTERFACE §5.1
 /// `invalid_params_path_segment`s): a text key for a map field, an index for an array element,
-/// and an unknown key as the payload has it, unless `marked` [G278].
+/// and an unknown key as the payload has it when it is valid text without U+0000 [G1074];
+/// otherwise, or when `marked` [G278], the path ends at the map that holds the unknown key.
 pub fn validate(node: &'static Node, v: &Value, marked: bool) -> Result<(), Vec<Value>> {
     let mut path = Vec::new();
     let mut stack: Vec<Frame<'_>> = Vec::new();
@@ -533,6 +551,38 @@ mod tests {
         let unknown = Value::Array(vec![map(&[("a", Value::Uint(1)), ("c", Value::Uint(2))])]);
         assert_eq!(validate(&LIST, &unknown, false), Err(vec![Value::Uint(0), Value::text("c")]));
         assert_eq!(validate(&LIST, &unknown, true), Err(vec![Value::Uint(0)]));
+    }
+
+    /// [G1074] An unknown key enters the path only as valid UTF-8 text without U+0000; for any
+    /// other key, an integer included, the path stops at the map that holds it.
+    #[test]
+    fn an_unknown_key_enters_the_path_only_as_text() {
+        let at = |k: &Value| {
+            let m =
+                Value::Map(vec![(Value::text("a"), Value::Uint(1)), (k.clone(), Value::Uint(2))]);
+            validate(&LIST, &Value::Array(vec![m]), false)
+        };
+        assert_eq!(at(&Value::text("c")), Err(vec![Value::Uint(0), Value::text("c")]));
+        assert_eq!(at(&Value::text("ü")), Err(vec![Value::Uint(0), Value::text("ü")]));
+        let mut deep = Value::Array(vec![]);
+        for _ in 0..MAX_DEPTH {
+            deep = Value::Array(vec![deep]);
+        }
+        let others = [
+            Value::text("c\0"),
+            Value::Text { bytes: vec![b'c', 0xff], valid: false },
+            Value::Text { bytes: vec![b'c', 0xff], valid: true },
+            Value::Uint(7),
+            Value::Nint(0),
+            Value::Bytes(b"c".to_vec()),
+            Value::Bool(true),
+            Value::Array(vec![Value::text("c")]),
+            Value::Map(vec![(Value::text("c"), Value::Uint(0))]),
+            deep,
+        ];
+        for (i, k) in others.iter().enumerate() {
+            assert_eq!(at(k), Err(vec![Value::Uint(0)]), "key {i}");
+        }
     }
 
     #[test]

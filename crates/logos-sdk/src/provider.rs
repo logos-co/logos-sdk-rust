@@ -1083,6 +1083,44 @@ mod tests {
     use super::*;
     use crate::abi::{LogosErrorCode, LogosInvocationAccess, LogosRuntimeControlVtable};
 
+    /// [G1074] A request with an unknown key, from its bytes, and the detail it is refused with:
+    /// the key as a path segment only when it is valid UTF-8 text without U+0000, never as an
+    /// index; any other key leaves the path at the map, here the request itself. Byte for byte
+    /// what common and C++ write.
+    #[test]
+    fn an_unknown_keys_detail() {
+        use crate::common::logos::InvalidParamsDetail as Req;
+        let refused = |key: Value, marked: bool| {
+            let req = Value::Map(vec![
+                (Value::text("reason"), Value::text("schema-mismatch")),
+                (key, Value::Uint(0)),
+            ]);
+            let f = decode_request::<Req>(&cbor::encode(&req).unwrap(), marked).unwrap_err();
+            assert_eq!(f.code(), ErrorCode::InvalidParams);
+            assert!(f.is_valid());
+            f.detail().unwrap().encode()
+        };
+        // {"path": [], "reason": "schema-mismatch"}
+        let at_the_map: &[u8] = b"\xa2\x64path\x80\x66reason\x6fschema-mismatch";
+        // {"path": ["zz"], "reason": "schema-mismatch"}
+        let with_key: &[u8] = b"\xa2\x64path\x81\x62zz\x66reason\x6fschema-mismatch";
+        assert_eq!(refused(Value::text("zz"), false), with_key);
+        assert_eq!(refused(Value::text("zz"), true), at_the_map);
+        let others = [
+            Value::text("z\0"),
+            Value::Text { bytes: vec![b'z', 0xff], valid: false },
+            Value::Uint(0),
+            Value::Nint(0),
+            Value::Bytes(b"zz".to_vec()),
+            Value::Bool(false),
+            Value::Array(vec![Value::Array(vec![])]),
+            Value::Map(vec![]),
+        ];
+        for (i, k) in others.into_iter().enumerate() {
+            assert_eq!(refused(k, false), at_the_map, "key {i}");
+        }
+    }
+
     unsafe extern "C" fn stub_rc_call(
         _: *const LogosRuntimeControlBinding,
         _: *const c_char,
