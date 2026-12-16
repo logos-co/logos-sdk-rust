@@ -1524,16 +1524,17 @@ impl Route {
             )
         };
         if r.code != ErrorCode::Ok.raw() {
+            // The status first, before anything else runs on this thread (IF l.1786-1787).
+            // SAFETY: reading returned status.
+            let failure = unsafe { read_status(r) }
+                .err()
+                .unwrap_or_else(|| Failure::module("subscribe failed"));
             subs().early_ends = None;
             // It was not admitted, so this stops the worker and calls no one.
             placeholder_sub.stop();
             // SAFETY: a failed `subscribe` does not invoke the handler (INTERFACE §2.5).
             unsafe { drop(Box::from_raw(cb_ptr)) };
-            // SAFETY: reading returned status.
-            return match unsafe { read_status(r) } {
-                Ok(()) => Err(Failure::module("subscribe failed")),
-                Err(f) => Err(f),
-            };
+            return Err(failure);
         }
         // `sub_cbs` keeps the handler's state until the route's release has returned [SPEC INTERFACE
         // §2.5]. No path from here on frees it earlier.
@@ -1941,12 +1942,14 @@ impl RouteSet {
             obs(raw_ptr, Some(route_end_trampoline), cb_state_ptr.cast::<c_void>())
         };
         if r_end.code != ErrorCode::Ok.raw() {
-            inner.release_once(true);
+            // The status is read before the release: its diagnostics last until the next call into
+            // the binding on this thread, or its release (IF l.1786-1787; A428-SR-13).
             // SAFETY: reading returned status.
-            return match unsafe { read_status(r_end) } {
-                Ok(()) => Err(Failure::module("observe_end failed")),
-                Err(f) => Err(f),
-            };
+            let failure = unsafe { read_status(r_end) }
+                .err()
+                .unwrap_or_else(|| Failure::module("observe_end failed"));
+            inner.release_once(true);
+            return Err(failure);
         }
         // SAFETY: `raw_ptr` passed `check_route_handle`.
         let r_sub = unsafe {
@@ -1955,12 +1958,13 @@ impl RouteSet {
             obs(raw_ptr, Some(route_sub_end_trampoline), cb_state_ptr.cast::<c_void>())
         };
         if r_sub.code != ErrorCode::Ok.raw() {
-            inner.release_once(true);
+            // As for `observe_end`: read before the release.
             // SAFETY: reading returned status.
-            return match unsafe { read_status(r_sub) } {
-                Ok(()) => Err(Failure::module("observe_subscription_end failed")),
-                Err(f) => Err(f),
-            };
+            let failure = unsafe { read_status(r_sub) }
+                .err()
+                .unwrap_or_else(|| Failure::module("observe_subscription_end failed"));
+            inner.release_once(true);
+            return Err(failure);
         }
 
         let sub_cbs = Arc::new(Mutex::new(Vec::new()));
@@ -2386,6 +2390,10 @@ mod tests {
         unsubscribed: Mutex<Vec<LogosSubscriptionId>>,
         /// `subscribe` is refused.
         refuses_subscribe: AtomicBool,
+        /// `observe_end` (1) or `observe_subscription_end` (2) is refused with `message`, which the
+        /// release overwrites: the diagnostics last until then (IF l.1786-1787).
+        refuses_observe: AtomicUsize,
+        message: Mutex<Vec<u8>>,
         /// What a call runs while it is in progress, and what the release runs.
         in_call: Box<dyn Fn() + Send + Sync>,
         in_release: Mutex<Option<Box<dyn FnOnce() + Send>>>,
@@ -2395,6 +2403,11 @@ mod tests {
     }
 
     impl MockRoute {
+        fn refusal(&self) -> LogosResult {
+            let message = self.message.lock().unwrap().as_ptr().cast();
+            LogosResult { code: ErrorCode::NotReady.raw(), message, ..LogosResult::OK }
+        }
+
         fn during(&self, f: impl FnOnce()) {
             if self.in_use.fetch_add(1, Ordering::SeqCst) > 0 {
                 self.overlaps.fetch_add(1, Ordering::SeqCst);
@@ -2501,6 +2514,9 @@ mod tests {
             f();
         }
         m.observer.store(std::ptr::null_mut(), Ordering::SeqCst);
+        for b in m.message.lock().unwrap().iter_mut().filter(|b| **b != 0) {
+            *b = b'x';
+        }
         m.released.fetch_add(1, Ordering::SeqCst);
     }
 
@@ -2526,15 +2542,24 @@ mod tests {
         user_data: *mut c_void,
     ) -> LogosResult {
         // SAFETY: a test's handle.
-        unsafe { mock(route) }.observer.store(user_data, Ordering::SeqCst);
+        let m = unsafe { mock(route) };
+        m.observer.store(user_data, Ordering::SeqCst);
+        if m.refuses_observe.load(Ordering::SeqCst) == 1 {
+            return m.refusal();
+        }
         LogosResult::OK
     }
 
     unsafe extern "C" fn mock_observe_subscription_end(
-        _: *mut LogosRouteHandle,
+        route: *mut LogosRouteHandle,
         _: Option<crate::abi::LogosSubscriptionEndHandler>,
         _: *mut c_void,
     ) -> LogosResult {
+        // SAFETY: a test's handle.
+        let m = unsafe { mock(route) };
+        if m.refuses_observe.load(Ordering::SeqCst) == 2 {
+            return m.refusal();
+        }
         LogosResult::OK
     }
 
@@ -2594,6 +2619,8 @@ mod tests {
             unsubscribe_failures: AtomicUsize::new(0),
             unsubscribed: Mutex::default(),
             refuses_subscribe: AtomicBool::new(false),
+            refuses_observe: AtomicUsize::new(0),
+            message: Mutex::new(b"the binding refused it\0".to_vec()),
             in_call: Box::new(in_call),
             in_release: Mutex::default(),
             prepares: MockPrepares::default(),
@@ -3437,6 +3464,26 @@ mod tests {
         assert_eq!(f.code(), ErrorCode::InvalidParams, "{f:?}");
         assert_eq!(m.released.load(Ordering::SeqCst), 2, "both routes");
         assert!(set.core.routes.lock().unwrap().is_empty());
+    }
+
+    /// A428-SR-13: a refused `observe_end` or `observe_subscription_end` is read before the route's
+    /// release, after which its diagnostics need not be there (IF l.1786-1787).
+    #[test]
+    fn a_refused_observation_is_read_before_the_release() {
+        for which in [1, 2] {
+            let (handle, m) = mock_handle(|| {});
+            m.refuses_observe.store(which, Ordering::SeqCst);
+            let control = MockControl(handle, Box::new(|| {}), MockPrepares::default());
+            let state = (&raw const *leak(control)).cast_mut().cast::<c_void>();
+            let rc = leak(LogosRuntimeControlBinding { vtable: &MOCK_CONTROL, state });
+            let set = mock_set(rc);
+            let f = set.materialize("r", [0; 32], &[0xA0], None).unwrap_err();
+            assert_eq!(
+                (f.code(), f.message()),
+                (ErrorCode::NotReady, Some("the binding refused it"))
+            );
+            assert_eq!(m.released.load(Ordering::SeqCst), 1, "the route is released");
+        }
     }
 
     /// A set over a binding that materializes one route, which lives as long as the test.
