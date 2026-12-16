@@ -57,10 +57,21 @@ impl fmt::Display for DecodeFailure {
 impl std::error::Error for DecodeFailure {}
 
 /// `bytes` as a value of `T`: decoded as a module payload is (invalid UTF-8 kept for the
-/// validator, stepSDK-plan §3.2), validated against `T`'s schema, then built.
+/// validator, stepSDK-plan §3.2), validated against `T`'s schema, then built. With `marked`, the
+/// decoded tree is wiped once `T` is built or refused [G276] (A428-SR-13); a decode that fails
+/// wipes what it had read.
 pub fn decode<T: Typed>(bytes: &[u8], marked: bool) -> Result<T, DecodeFailure> {
-    let v = cbor::decode(bytes, &DecodeOptions::PAYLOAD).map_err(DecodeFailure::Malformed)?;
-    from_value(&v, marked)
+    let mut v = cbor::decode(bytes, &DecodeOptions::PAYLOAD).map_err(DecodeFailure::Malformed)?;
+    from_decoded(&mut v, marked)
+}
+
+/// A decoded tree, which nothing else holds, as a value of `T`; with `marked`, wiped after.
+fn from_decoded<T: Typed>(v: &mut Value, marked: bool) -> Result<T, DecodeFailure> {
+    let built = from_value(v, marked);
+    if marked {
+        v.wipe();
+    }
+    built
 }
 
 /// A decoded value as a value of `T`: validated against `T`'s schema, then built.
@@ -271,6 +282,26 @@ mod tests {
         assert_eq!(BoundedText::<0, 9>::new("a\0"), Err(BoundError::Nul));
         assert!(BoundedBytes::<2, 2>::new(vec![1, 2]).is_ok());
         assert!(BoundedBytes::<2, 2>::new(vec![1]).is_err());
+    }
+
+    /// [G276] A428-SR-13: a marked value's decoded tree is wiped whether it builds or is refused,
+    /// and an unmarked one is left as it is.
+    #[test]
+    fn a_marked_decode_wipes_its_tree() {
+        use crate::common::logos::InvalidParamsDetail as T;
+        let good = || Value::Map(vec![(Value::text("reason"), Value::text("schema-mismatch"))]);
+        let bad = || Value::Map(vec![(Value::text("reason"), Value::text("secret"))]);
+        for (v, ok) in [(good(), true), (bad(), false)] {
+            let mut marked = v.clone();
+            assert_eq!(from_decoded::<T>(&mut marked, true).is_ok(), ok);
+            assert_eq!(marked, Value::Uint(0));
+            let mut unmarked = v.clone();
+            assert_eq!(from_decoded::<T>(&mut unmarked, false).is_ok(), ok);
+            assert_eq!(unmarked, v);
+        }
+        let bytes = cbor::encode(&good()).unwrap();
+        assert!(decode::<T>(&bytes, true).is_ok());
+        assert!(decode::<T>(&cbor::encode(&bad()).unwrap(), true).is_err());
     }
 
     #[test]
