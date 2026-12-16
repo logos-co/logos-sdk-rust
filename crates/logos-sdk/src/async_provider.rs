@@ -637,7 +637,13 @@ impl Future for CancelledFuture {
         if self.inner.cancelled.load(Ordering::SeqCst) {
             return Poll::Ready(());
         }
-        g.wakers.push(cx.waker().clone());
+        // A428-SR-09: one waker per waiting task. Polled again by the same task, as in a select
+        // loop, the future keeps the waker it stored, so the list grows with the tasks that wait,
+        // not with the polls.
+        let w = cx.waker();
+        if !g.wakers.iter().any(|x| x.will_wake(w)) {
+            g.wakers.push(w.clone());
+        }
         Poll::Pending
     }
 }
@@ -1878,6 +1884,32 @@ mod tests {
 
     unsafe extern "C" fn test_release(_: *mut LogosProviderInvocation) {
         G338_RELEASES.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// A428-SR-09: `cancelled()` polled again and again by one task keeps one waker for it, and
+    /// a cancel wakes each waiting task once.
+    #[test]
+    fn a_cancelled_future_polled_again_keeps_one_waker() {
+        struct Count(AtomicUsize);
+        impl std::task::Wake for Count {
+            fn wake(self: Arc<Self>) {
+                self.0.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+        // SAFETY: a null context is allowed: the invocation starts not cancelled.
+        let inv = unsafe { Invocation::for_sync(std::ptr::null()) };
+        let (a, b) = (Arc::new(Count(AtomicUsize::new(0))), Arc::new(Count(AtomicUsize::new(0))));
+        let (wa, wb) = (Waker::from(Arc::clone(&a)), Waker::from(Arc::clone(&b)));
+        let (mut f, mut g) = (inv.cancelled(), inv.cancelled());
+        for _ in 0..1000 {
+            assert!(Pin::new(&mut f).poll(&mut Context::from_waker(&wa)).is_pending());
+            assert!(Pin::new(&mut g).poll(&mut Context::from_waker(&wa.clone())).is_pending());
+        }
+        assert!(Pin::new(&mut g).poll(&mut Context::from_waker(&wb)).is_pending());
+        assert_eq!(inv.inner.cancel_state.lock().unwrap().wakers.len(), 2);
+        inv.trigger_cancel();
+        assert_eq!((a.0.load(Ordering::SeqCst), b.0.load(Ordering::SeqCst)), (1, 1));
+        assert!(Pin::new(&mut f).poll(&mut Context::from_waker(&wa)).is_ready());
     }
 
     #[test]
