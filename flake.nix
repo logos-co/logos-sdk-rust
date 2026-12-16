@@ -179,6 +179,8 @@
               name = "logos-sdk-rust-${version}";
               toolchain = toolchains.${version};
               script = ''
+                # [G1072] The renderer's test reads every packaged description.
+                export LOGOS_SDK_DESCRIPTIONS=${descriptions}
                 {
                   echo "== rustc: $(rustc --version)"
                   echo "== cargo test --workspace (debug)"

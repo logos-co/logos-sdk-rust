@@ -1,8 +1,9 @@
 //! Rust names for schema names and arm labels [IMPL]: formatting only. A schema identifier is
 //! lowercase letters, digits and underscores, begins with a letter, ends with a letter or digit
-//! and has no double underscore (COMMITMENT §2), so these rules need no escaping beyond Rust's
-//! keywords, and every name the renderer makes up has a double underscore no schema name can
-//! have. An arm label (INTERFACE §2.3) is a word or, for an indexed choice, decimal digits; a
+//! and has no double underscore (COMMITMENT §2), and the reader refuses a description with any
+//! other name before anything is rendered (`rules.rs`, G1072). So these rules need no escaping
+//! beyond Rust's keywords, and every name the renderer makes up has a double underscore no schema
+//! name can have. An arm label (INTERFACE §2.3) is a word or, for an indexed choice, decimal digits; a
 //! word's part with no lower-case letter is one word in Rust's case, as Rust spells an acronym:
 //! `lcn_NS_description_Text_literal` is `LcnNsDescriptionTextLiteral`, `MODULE_ERROR` is
 //! `ModuleError`, and the label `0` is `Arm0`. Two names that format alike are refused where

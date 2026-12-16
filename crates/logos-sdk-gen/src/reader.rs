@@ -12,10 +12,14 @@ use logos_sdk::typed::{self, Encode};
 
 type R<T> = Result<T, String>;
 
-/// The model of a decoded description, which must be a value of the format's schema.
-pub fn read(v: &Value) -> R<Description> {
-    let d = typed::from_value::<f::Description>(v, false)
-        .map_err(|e| format!("not a value of the description format: {e}"))?;
+/// A decoded description as the format's types: a value of the format's schema.
+pub fn decode(v: &Value) -> R<f::Description> {
+    typed::from_value::<f::Description>(v, false)
+        .map_err(|e| format!("not a value of the description format: {e}"))
+}
+
+/// The renderer's model of a description, once its names passed the reader's rules (G1072).
+pub fn model(d: f::Description) -> R<Description> {
     description(d)
 }
 

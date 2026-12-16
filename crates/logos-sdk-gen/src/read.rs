@@ -1,9 +1,10 @@
-//! Reading a description [G601]: the format and version first, by name; then the model; then
+//! Reading a description [G601]: the format and version first, by name; then the format's schema;
+//! then every name against its rule [G1072], before anything is rendered; then the model; then
 //! the context against the SDK's own pins, which are the context of the common schema's
 //! description the SDK ships (`logos_sdk::COMMON_DESCRIPTION`).
 
 use crate::model::{Context, Description};
-use crate::reader;
+use crate::{reader, rules};
 use logos_sdk::cbor::{self, DecodeOptions, Value};
 
 /// The format this renderer reads.
@@ -24,7 +25,9 @@ fn read_unpinned(bytes: &[u8]) -> Result<Description, String> {
     let v = cbor::decode(bytes, &DecodeOptions::STRICT)
         .map_err(|e| format!("not Logos deterministic CBOR: {e}"))?;
     check_version(&v)?;
-    reader::read(&v)
+    let d = reader::decode(&v)?;
+    rules::check(&d).map_err(|r| r.to_string())?;
+    reader::model(d)
 }
 
 /// [G601] `format` and `version` before anything else: another version is refused by name.
@@ -83,6 +86,8 @@ mod tests {
     use super::*;
     use logos_sdk::cbor::encode;
 
+    const COMMON: &[u8] = logos_sdk::COMMON_DESCRIPTION;
+
     fn with_version(n: u64) -> Vec<u8> {
         let mut v = cbor::decode(logos_sdk::COMMON_DESCRIPTION, &DecodeOptions::STRICT).unwrap();
         if let Value::Map(entries) = &mut v {
@@ -110,6 +115,29 @@ mod tests {
         assert!(read(&with_version(1)).is_ok());
         let e = read(&with_version(2)).unwrap_err();
         assert_eq!(e, "description format version 2: this renderer reads version 1 only");
+    }
+
+    /// [G1072] Every description `describe` wrote passes the reader, its names included: the
+    /// SDK's common description, and each `.lcnbd` in the directory `LOGOS_SDK_DESCRIPTIONS`
+    /// names (the flake sets it to the packaged descriptions).
+    #[test]
+    fn every_description_reads() {
+        let mut files = vec![("the SDK's common description".to_owned(), COMMON.to_vec())];
+        if let Some(dir) = std::env::var_os("LOGOS_SDK_DESCRIPTIONS") {
+            for e in std::fs::read_dir(&dir).unwrap() {
+                let p = e.unwrap().path();
+                if p.extension().is_some_and(|x| x == "lcnbd") {
+                    files.push((p.display().to_string(), std::fs::read(&p).unwrap()));
+                }
+            }
+            assert!(files.len() > 1, "no description in {dir:?}");
+        }
+        let refused: Vec<String> = files
+            .iter()
+            .filter_map(|(name, bytes)| read_unpinned(bytes).err().map(|e| format!("{name}: {e}")))
+            .collect();
+        assert!(refused.is_empty(), "{}", refused.join("\n"));
+        eprintln!("{} descriptions read", files.len());
     }
 
     #[test]

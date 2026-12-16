@@ -132,7 +132,7 @@ Section numbers are those of the specifications at `6cac8335`.
 | `crates/logos-sdk/src/consumer.rs` | `RouteSet`, `Route`, `Subscription`, `PreparedCall`, `AsyncCall<T>`, request keys. |
 | `crates/logos-sdk/src/generated/` | The vendored common description and the rendered common and Runtime Control types. |
 | `crates/logos-sdk/tests/` | Both modes entered through their ABI hooks against a mock Runtime; the panic-hook tests and their abort probe (`examples/panic_abort.rs`). |
-| `crates/logos-sdk-gen/src/` | `main.rs` (CLI), `read.rs` and `reader.rs` (the description reader, itself rendered into `generated/`), `model.rs`, `rust.rs`, `provider_gen.rs`, `client_gen.rs`, `names.rs`. |
+| `crates/logos-sdk-gen/src/` | `main.rs` (CLI), `read.rs` and `reader.rs` (the description reader, itself rendered into `generated/`), `rules.rs` (the rule for each name), `model.rs`, `rust.rs`, `provider_gen.rs`, `client_gen.rs`, `names.rs`. |
 | `tests/modules/*` | Nine test modules, each a `cdylib`: shared mode `meter`, `shapes`, `tuner` (live configuration), `metrics-only`, `idle`, `coverage`, `watch` (a consumer); confined mode with `_MODULE_async_api` `sensor` and `conform-probe`. |
 | `tests/goldens`, `tests/goldens-2021`, `tests/sdk-path`, `tests/sdk-reexport` | The renderer's output for every packaged description, compiled in editions 2024 and 2021 and under `--sdk-path`. |
 | `tests/abi-probe`, `tests/c` | A test library with C entries over the runtime, and C hosts (`abi_host.c`, `exports_host.c`). |
@@ -187,7 +187,9 @@ With a `target` it builds for a phone instead (§7.7).
 
 ### Input: the Binding Description
 
-The author does not hand CDDL to this SDK. `lcn-common describe --out:generated --module:<name> contracts/<name>.cddl` (in `logos-sdk-common`) canonicalizes the contract, computes its identities, and writes a binding description: Logos deterministic CBOR, format `logos-binding-description`, version 1. The renderer reads it in a fixed order (`read.rs`): a strict CBOR decode; `format`, then `version`, by name; the model; then the context, field by field, against the SDK's pins (spec revision, commitment-model revision, hash profile, hash suite, common root, C mapping revision). A description from another revision is refused, not rendered.
+The author does not hand CDDL to this SDK. `lcn-common describe --out:generated --module:<name> contracts/<name>.cddl` (in `logos-sdk-common`) canonicalizes the contract, computes its identities, and writes a binding description: Logos deterministic CBOR, format `logos-binding-description`, version 1. The renderer reads it in a fixed order (`read.rs`): a strict CBOR decode; `format`, then `version`, by name; the format's schema; every name against its rule (`rules.rs`, G1072); the model; then the context, field by field, against the SDK's pins (spec revision, commitment-model revision, hash profile, hash suite, common root, C mapping revision). A description from another revision is refused, not rendered.
+
+The format types every name as plain text, and the renderer writes names into Rust source, file names and export lists. So before anything is rendered, each text field of the description is checked against the rule for its kind: a schema field name, a qualified schema name (a namespace, a bare method name and an event name at most 128 bytes), a module name, a C identifier (the stem among them, so the rendered files stay in `--out`), a C type, a def key, an arm label, the two header names, and a document's `model_id`, which must be the context's commitment model. A refusal names the field by its path in the format, as `c.defs[3].members[0].ctype`. A description that `describe` wrote always passes. Free text (a document's source, a literal's text) is only ever written as an escaped string literal.
 
 ```bash
 logos-sdk-gen render [--out DIR] [--sdk-path PATH] [--async-api] [--check] FILE.lcnbd

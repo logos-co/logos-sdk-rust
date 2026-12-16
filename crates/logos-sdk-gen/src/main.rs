@@ -24,6 +24,7 @@ mod names;
 mod provider_gen;
 mod read;
 mod reader;
+mod rules;
 mod rust;
 
 use std::path::{Path, PathBuf};

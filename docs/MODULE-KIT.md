@@ -35,6 +35,11 @@ This guide explains how to author, build, test, and package Logos modules using 
 
 Commit generated files and check freshness in CI with `logos-sdk-gen render --check`.
 
+The renderer refuses a description with a name that `describe` could not have written, naming the
+field (G1072), so the names in another module's description cannot become code in your crate or
+files outside `--out`. Render another module's description into a directory of its own: one whose
+stem is your module's would replace your files there.
+
 ## 3. Shared Mode vs. Confined Mode
 
 ### Shared Mode (`SharedHooks<Runtime<MyModule>>`)
