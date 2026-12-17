@@ -74,7 +74,7 @@ impl std::fmt::Display for Refusal {
 
 /// At most 64 characters of `s`, escaped as a Rust string literal: a refused text can hold a
 /// line break or a terminal control.
-fn shown(s: &str) -> String {
+pub(crate) fn shown(s: &str) -> String {
     const MAX: usize = 64;
     match s.char_indices().nth(MAX) {
         Some((i, _)) => format!("{:?}…", &s[..i]),
@@ -453,8 +453,10 @@ fn layout(c: &f::CLayout, common_schema: bool) -> Res {
 mod tests {
     use super::*;
     use crate::{read, reader};
-    use logos_sdk::cbor::{self, DecodeOptions};
-    use logos_sdk::typed::{self, BoundedText};
+    use logos_sdk::cbor::{self, DecodeOptions, Value};
+    use logos_sdk::schema::{self, Node};
+    use logos_sdk::typed::{self, BoundedText, Typed};
+    use std::collections::BTreeSet;
 
     #[test]
     fn the_rules() {
@@ -535,8 +537,9 @@ mod tests {
     }
 
     /// The common description with a part of every kind it lacks: a binding, a configuration, a
-    /// declaration with every kind of node, a def of each kind, a macro, a half, a method with
-    /// a parameter, a surface method and event, and module constants and symbols.
+    /// declaration with every kind of node and both kinds of text literal, a def of each kind, a
+    /// macro, a half, a method with a parameter, a surface method and event, and module constants
+    /// and symbols.
     fn full() -> (f::Description, At) {
         let mut d = common();
         let text = |s: &str| f::Node::LocalReference(f::Node_LocalReference { target: s.into() });
@@ -555,7 +558,14 @@ mod tests {
         let plan = f::Plan::Test(f::Plan_Test {
             branches: vec![f::Branch {
                 next: Some(f::Plan::Test(f::Plan_Test {
-                    branches: vec![],
+                    branches: vec![f::Branch {
+                        next: None,
+                        outcome: f::Outcome::Literal(f::Outcome_Literal {
+                            literal: f::PlanLiteral::Tstr(f::PlanLiteral_Tstr {
+                                value_text: "text".into(),
+                            }),
+                        }),
+                    }],
                     field: Some("kind".into()),
                     test: f::Plan_Test_Test::Arm3,
                 })),
@@ -574,9 +584,14 @@ mod tests {
         });
         let tuple = f::Node::Tuple(f::Node_Tuple { items: vec![imported] });
         let field = |name: &str, node| f::Field { name: name.into(), node, optional: false };
+        let tag = f::Node::Literal(f::Node_Literal {
+            literal: f::Literal::LcnNsDescriptionTextLiteral(f::TextLiteral {
+                value_text: "tick".into(),
+            }),
+        });
         let body = f::Node::Map(f::Node_Map {
-            fields: vec![field("items", list), field("pair", tuple)],
-            order: vec![0, 1],
+            fields: vec![field("items", list), field("pair", tuple), field("tag", tag)],
+            order: vec![0, 1, 2],
         });
         let decls = &mut d.documents[0].declarations;
         let decl = decls.len();
@@ -1011,5 +1026,154 @@ mod tests {
             }
         });
         assert!(e.starts_with("documents[0].declarations[0].name is "), "{e}");
+    }
+
+    /// A text field of the format: its map, by the address of the map's fields, and its name.
+    type TextField = (usize, &'static str);
+
+    fn map_of(n: &'static Node) -> usize {
+        match n {
+            Node::Map(fields) => fields.as_ptr() as usize,
+            Node::Ref(n) => map_of(n),
+            _ => unreachable!("not a map"),
+        }
+    }
+
+    /// A text, or a list of texts.
+    fn is_text(n: &Node) -> bool {
+        match n {
+            Node::Text(_) => true,
+            Node::List(n) | Node::Ref(n) => is_text(n),
+            _ => false,
+        }
+    }
+
+    /// Every text field of the format's schema, lists of texts included.
+    fn format_text_fields() -> BTreeSet<TextField> {
+        let mut fields = BTreeSet::new();
+        let mut seen = BTreeSet::new();
+        let mut work = vec![f::Description::schema()];
+        while let Some(n) = work.pop() {
+            if !seen.insert(n as *const Node as usize) {
+                continue;
+            }
+            match n {
+                Node::Map(fs) => {
+                    for x in fs.iter() {
+                        if is_text(x.node) {
+                            fields.insert((fs.as_ptr() as usize, x.name));
+                        }
+                        work.push(x.node);
+                    }
+                }
+                Node::List(n) | Node::Ref(n) => work.push(n),
+                Node::Tuple(items) => work.extend(items.iter().copied()),
+                Node::Choice(arms, _) => work.extend(arms.iter().copied()),
+                _ => {}
+            }
+        }
+        fields
+    }
+
+    /// Calls `found` on each text of `v` whose schema node is a text, with its path and its field.
+    /// A text the schema gives as a literal (`format`, a role, a kind) is one of the format's
+    /// constants and is passed over.
+    fn each_text(
+        node: &'static Node,
+        v: &mut Value,
+        path: &str,
+        field: Option<TextField>,
+        found: &mut dyn FnMut(&str, TextField, &mut Value),
+    ) {
+        match (node, &mut *v) {
+            (Node::Ref(n), _) => each_text(n, v, path, field, found),
+            (Node::Text(_), Value::Text { .. }) => found(path, field.unwrap(), v),
+            (Node::Map(fs), Value::Map(entries)) => {
+                for (k, x) in entries.iter_mut() {
+                    let k = k.as_str().unwrap();
+                    let fd = fs.iter().find(|fd| fd.name == k).unwrap();
+                    let at = if path.is_empty() { k.to_owned() } else { format!("{path}.{k}") };
+                    each_text(fd.node, x, &at, Some((fs.as_ptr() as usize, fd.name)), found);
+                }
+            }
+            (Node::List(n), Value::Array(xs)) => {
+                for (i, x) in xs.iter_mut().enumerate() {
+                    each_text(n, x, &format!("{path}[{i}]"), field, found);
+                }
+            }
+            (Node::Tuple(items), Value::Array(xs)) => {
+                for (i, (n, x)) in items.iter().zip(xs.iter_mut()).enumerate() {
+                    each_text(n, x, &format!("{path}[{i}]"), field, found);
+                }
+            }
+            (Node::Choice(arms, _), _) => {
+                let arm = schema::select_arm(node, v).unwrap();
+                each_text(arms[arm], v, path, field, found);
+            }
+            _ => {}
+        }
+    }
+
+    /// [G1072] The rules are complete (Fable's review of Round A, §1). `full()` holds every text
+    /// field of the format, and each of its texts, set to one that no rule passes, is refused, by
+    /// its own path, except in the eight fields that have no rule: the three pins the context
+    /// check compares (`read::check_context`), the free texts (a document's `source`, both
+    /// literals' `value_text`), and the C values the renderer never writes.
+    #[test]
+    fn every_text_field_has_a_rule() {
+        let (d, _) = full();
+        let v0 = cbor::decode(&typed::to_cbor(&d), &DecodeOptions::STRICT).unwrap();
+        let root = f::Description::schema();
+        let mut texts = Vec::new();
+        each_text(root, &mut v0.clone(), "", None, &mut |path, field, _| {
+            texts.push((path.to_owned(), field));
+        });
+        let seen: BTreeSet<TextField> = texts.iter().map(|(_, field)| *field).collect();
+        let missing: Vec<&str> =
+            format_text_fields().difference(&seen).map(|(_, name)| *name).collect();
+        assert!(missing.is_empty(), "full() has no text in these fields: {missing:?}");
+
+        let context = map_of(f::Context::schema());
+        let exempt: [TextField; 8] = [
+            (context, "spec_revision"),
+            (context, "hash_profile"),
+            (context, "hash_suite"),
+            (map_of(f::Document::schema()), "source"),
+            (map_of(f::TextLiteral::schema()), "value_text"),
+            (map_of(f::PlanLiteral_Tstr::schema()), "value_text"),
+            (map_of(f::CMacro::schema()), "value"),
+            (map_of(f::CDocMacro::schema()), "value"),
+        ];
+        for x in &exempt {
+            assert!(seen.contains(x), "full() has no {}", x.1);
+        }
+        for (k, (path, field)) in texts.iter().enumerate() {
+            let mut v = v0.clone();
+            let mut i = 0;
+            each_text(root, &mut v, "", None, &mut |_, _, x| {
+                if i == k {
+                    *x = Value::text("a b\n");
+                }
+                i += 1;
+            });
+            let d = reader::decode(&v).unwrap_or_else(|e| panic!("{path}: {e}"));
+            match check(&d) {
+                Ok(()) => assert!(exempt.contains(field), "{path} has no rule"),
+                Err(r) => {
+                    assert!(!exempt.contains(field), "{path} is refused: {r}");
+                    // The model id is checked against the context's commitment model, and the
+                    // headers as a whole.
+                    let named = if *field == (context, "commitment_model") {
+                        "documents[0].model_id"
+                    } else if path.starts_with("c.headers[") {
+                        "c.headers"
+                    } else {
+                        path
+                    };
+                    assert_eq!(r.field(), named, "{path}: {r}");
+                }
+            }
+        }
+        eprintln!("{} texts, {} fields", texts.len(), seen.len());
     }
 }
