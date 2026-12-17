@@ -637,8 +637,8 @@ impl SubShared {
     ///
     /// After an OK no handler of the subscription begins, its end handler included (A428-SR-11 (b)): an
     /// end that the worker has not taken yet, past the bound or reported by the Runtime, is forgotten. One
-    /// the worker took is the SDK's own end, which asked here; it runs, and an author's unsubscription
-    /// waits for it as for an event's handler.
+    /// the worker has already taken still runs, and an author's unsubscription waits for it as for an
+    /// event's handler.
     fn ask_runtime(&self) -> Result<bool, Failure> {
         let route = self.route_weak.upgrade();
         let answer = route.map_or(Ok(true), |route| route.raw_unsubscribe(self.id()));
@@ -2946,36 +2946,45 @@ mod tests {
     }
 
     /// A428-SR-11 (b): after the author's unsubscription is answered OK, no handler of the
-    /// subscription begins, its end handler included. Here the bound was passed while a handler
-    /// ran, and the unsubscription comes before the worker takes that end.
+    /// subscription begins, its end handler included. Here an end comes while a handler runs, the
+    /// bound passed or one the Runtime reports, and the unsubscription comes before the worker
+    /// takes that end.
     #[test]
     fn no_end_handler_after_a_successful_unsubscription() {
-        let (route, m) = mock_route(|| {});
-        let (entered_tx, entered) = std::sync::mpsc::channel::<()>();
-        let (gate_tx, gate) = std::sync::mpsc::channel::<()>();
-        let gate = Mutex::new(gate);
-        let on_event: EventCallback = Box::new(move |_| {
-            let _ = entered_tx.send(());
-            gate.lock().unwrap().recv_timeout(HUNG).unwrap();
-        });
-        let (tx, ended) = std::sync::mpsc::channel();
-        let on_end: SubscriptionEndCallback = Box::new(move |code| tx.send(code).unwrap());
-        let sub = route.subscribe_raw_bounded(c"a.b_event", 1, on_event, Some(on_end)).unwrap();
-        sub.inner.push_event(vec![0xA0]);
-        entered.recv_timeout(HUNG).unwrap();
-        sub.inner.push_event(vec![0xA0]);
-        sub.inner.push_event(vec![0xA0]);
-        assert!(sub.inner.lock_queue().overflowed, "the bound is passed");
-        // The handler returns once the unsubscription has been answered.
-        let s = sub.clone();
-        let released = on_a_thread(move || {
-            until("unsubscribed", || s.inner.lock_queue().closed);
-            gate_tx.send(()).unwrap();
-        });
-        assert_eq!(sub.unsubscribe(), Ok(()));
-        released.recv_timeout(HUNG).unwrap();
-        assert_eq!(ended.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty), "no end handler");
-        assert_eq!(*m.unsubscribed.lock().unwrap(), [sub.id()], "only the author's");
+        for runtime in [false, true] {
+            let (route, m) = mock_route(|| {});
+            let (entered_tx, entered) = std::sync::mpsc::channel::<()>();
+            let (gate_tx, gate) = std::sync::mpsc::channel::<()>();
+            let gate = Mutex::new(gate);
+            let on_event: EventCallback = Box::new(move |_| {
+                let _ = entered_tx.send(());
+                gate.lock().unwrap().recv_timeout(HUNG).unwrap();
+            });
+            let (tx, ended) = std::sync::mpsc::channel();
+            let on_end: SubscriptionEndCallback = Box::new(move |code| tx.send(code).unwrap());
+            let sub = route.subscribe_raw_bounded(c"a.b_event", 1, on_event, Some(on_end)).unwrap();
+            sub.inner.push_event(vec![0xA0]);
+            entered.recv_timeout(HUNG).unwrap();
+            if runtime {
+                assert!(sub.inner.signal_runtime_end(ErrorCode::NotReady), "the Runtime's end");
+                assert!(sub.inner.lock_queue().runtime_end.is_some());
+            } else {
+                sub.inner.push_event(vec![0xA0]);
+                sub.inner.push_event(vec![0xA0]);
+                assert!(sub.inner.lock_queue().overflowed, "the bound is passed");
+            }
+            // The handler returns once the unsubscription has been answered.
+            let s = sub.clone();
+            let released = on_a_thread(move || {
+                until("unsubscribed", || s.inner.lock_queue().closed);
+                gate_tx.send(()).unwrap();
+            });
+            assert_eq!(sub.unsubscribe(), Ok(()), "runtime {runtime}");
+            released.recv_timeout(HUNG).unwrap();
+            let none = ended.try_recv();
+            assert_eq!(none, Err(std::sync::mpsc::TryRecvError::Empty), "runtime {runtime}");
+            assert_eq!(*m.unsubscribed.lock().unwrap(), [sub.id()], "only the author's");
+        }
     }
 
     /// [G339] A subscription that passes its bound before `subscribe` has returned is ended, and
