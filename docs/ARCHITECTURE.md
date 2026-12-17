@@ -2,7 +2,7 @@
 
 > **Audience:** module authors writing a Logos module in Rust, contributors to this SDK, and reviewers who need to know what crosses the C ABI and how.
 >
-> **Specification baseline:** logos-lips `draft/logos-core-module-specs` at `6cac8335`. The SDK takes that revision from the binding descriptions of `logos-sdk-common`, pinned in `flake.lock` at `v0.1.11` (`e701e580`); every rendered file names it in its `CONTEXT` (`spec_revision`). Checked against `master` `21b3c0a` (`v0.1.5` plus two commits).
+> **Specification baseline:** logos-lips `draft/logos-core-module-specs` at `6cac8335`. The SDK takes that revision from the binding descriptions of `logos-sdk-common`, pinned in `flake.lock` at `v0.1.13` (`fab4259a`); every rendered file names it in its `CONTEXT` (`spec_revision`). Checked against `master` `21b3c0a` (`v0.1.5` plus two commits).
 >
 > **Companion documents:** [MODULE-KIT.md](MODULE-KIT.md) (the author's guide), [R1.md](R1.md) and [R2.md](R2.md) (records of the first two build steps, as they were then), and `logos-sdk-common`'s `docs/ROUTE-LEASE.md`.
 
@@ -44,7 +44,7 @@ The repository also holds `lib.mkLogosRustModule`, a Nix function that builds an
 
 ```mermaid
 flowchart TB
-  subgraph Common["logos-sdk-common (flake input, v0.1.11)"]
+  subgraph Common["logos-sdk-common (flake input, v0.1.13)"]
     DESCRIBE["lcn-common describe\n(CDDL -> .lcnbd binding description)"]
     TYPESH["logos_types.h\n(INTERFACE §5.2)"]
     VECTORS["oracle CBOR vectors,\ncanonical export lists,\nlcn-conform, mobile-audit, NDK"]
