@@ -5,8 +5,8 @@
 //! - `val-gen DESCDIR SEED N` writes the inputs, `N` per declaration from a fixed seed: values
 //!   the schema accepts, built from the rendered schema node by node, and mutations of them (a
 //!   scalar past its bounds or of another type, text with U+0000 or invalid UTF-8, a field
-//!   dropped or an unknown one added, a list or tuple a position longer or shorter), each in or
-//!   out of the marked scope (G278). An input line is `DESCDIR/<stem>.lcnbd <declaration> <m|u>
+//!   dropped or an unknown one added, its key text or of another kind (G1074), a list or tuple a
+//!   position longer or shorter), each in or out of the marked scope (G278). An input line is `DESCDIR/<stem>.lcnbd <declaration> <m|u>
 //!   <hex>`, the line `nix/desc_tools.nim verdicts` reads.
 //! - `val-run INPUTS` writes our verdict for each line (`ok`, `err <hex of the path>`, or
 //!   `malformed`), and fails when a value the schema accepts outside the marked scope does not
@@ -198,7 +198,24 @@ fn at_mut<'a>(v: &'a mut Value, path: &[usize]) -> &'a mut Value {
     }
 }
 
-const UNKNOWN_KEYS: [&str; 4] = ["a", "kind", "zz", "value"];
+/// An unknown key: a text, which enters the failure path, or one of the keys G1074 keeps off it
+/// (text with U+0000 or not UTF-8, and keys of every other kind), as common's G1074 test sends.
+fn unknown_key(r: &mut Rng) -> Value {
+    match r.below(12) {
+        0 => Value::text("a"),
+        1 => Value::text("kind"),
+        2 => Value::text("zz"),
+        3 => Value::text("value"),
+        4 => Value::text("a\0b"),
+        5 => Value::Text { bytes: b"a\xff".to_vec(), valid: false },
+        6 => Value::Uint(0),
+        7 => Value::Nint(0),
+        8 => Value::Bytes(b"zz".to_vec()),
+        9 => Value::Bool(false),
+        10 => Value::Array(vec![Value::Array(Vec::new())]),
+        _ => Value::Map(Vec::new()),
+    }
+}
 
 fn other_scalar(r: &mut Rng) -> Value {
     match r.below(7) {
@@ -280,9 +297,9 @@ fn mutate(v: &mut Value, r: &mut Rng) {
                 entries[i].1 = other_scalar(r);
             }
             _ => {
-                let k = UNKNOWN_KEYS[r.below(UNKNOWN_KEYS.len() as u64) as usize];
-                if !entries.iter().any(|(key, _)| key.as_str() == Some(k)) {
-                    entries.push((Value::text(k), Value::Uint(1)));
+                let k = unknown_key(r);
+                if !entries.iter().any(|(key, _)| *key == k) {
+                    entries.push((k, Value::Uint(1)));
                 }
             }
         },
