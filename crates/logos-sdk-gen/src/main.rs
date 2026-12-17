@@ -145,18 +145,28 @@ fn payload_text(p: &(dyn std::any::Any + Send)) -> String {
 /// request member's parameter, a node's document, a definition). The reader checks the text
 /// (G1072) and the format's schema, not that these agree. A description whose numbers do not
 /// agree stops the renderer at one of its lookups; `f` stopping that way is a refusal, not a
-/// crash. Nothing is written, for the files are written only once all are rendered.
+/// crash. Nothing is written, for the files are written only once all are rendered. A fault of
+/// the renderer's own stops it the same way, so the refusal names both causes.
 fn refuse_panics<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|p| {
         let at = STOPPED.lock().unwrap_or_else(|e| e.into_inner()).take();
         let what = at.unwrap_or_else(|| payload_text(&*p));
-        Err(format!("the renderer stopped ({what}): the description does not agree with itself"))
+        Err(format!(
+            "the renderer stopped ({what}): the description's numbers do not agree, or the \
+             renderer has a fault"
+        ))
     })
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    std::panic::set_hook(Box::new(|info| {
+    // Rust's own report, its backtrace included, when RUST_BACKTRACE asks for one.
+    let report = std::env::var_os("RUST_BACKTRACE").is_some_and(|v| v != "0");
+    let rust_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if report {
+            rust_hook(info);
+        }
         let at = info.location().map(|l| format!(" at {}:{}", l.file(), l.line()));
         let what = format!("{}{}", payload_text(info.payload()), at.unwrap_or_default());
         *STOPPED.lock().unwrap_or_else(|e| e.into_inner()) = Some(what);
