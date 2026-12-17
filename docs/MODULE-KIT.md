@@ -85,6 +85,9 @@ follows:
   consumer's thread).
 - Blocking handlers **should periodically check `inv.is_cancelled()`** so Runtime drains finish
   without hitting forced teardown.
+- An async handler can wait on `inv.cancelled()` instead. **Keep the future for as long as you
+  wait.** One that is made for a single poll and dropped is never woken. (Up to v0.1.5 a dropped
+  future's waker stayed and was woken.)
 - Queued jobs cancelled before a worker picks them up are removed and answered `CANCELLED`.
 
 ## 5. Unified 5-Step Destroy Order (Fable S6)

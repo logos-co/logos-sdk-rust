@@ -308,6 +308,9 @@ impl Invocation {
 
     /// Returns a runtime-neutral future that resolves once this invocation is cancelled. While it
     /// waits it holds one waker, its last poll's; dropped, it stops waiting and wakes no one.
+    ///
+    /// Keep the future for as long as you wait. One that is made for a single poll and dropped is
+    /// never woken. (Up to v0.1.5 a dropped future's waker stayed and was woken: A428-SR-09.)
     pub fn cancelled(&self) -> CancelledFuture {
         CancelledFuture { inner: Arc::clone(&self.inner), slot: None }
     }
@@ -668,7 +671,9 @@ impl Future for CancelledFuture {
 }
 
 impl Drop for CancelledFuture {
-    /// Takes its waker out, which a cancellation has not taken already.
+    /// Takes its waker out, which a cancellation has not taken already. The waker is dropped
+    /// after the lock, quietly: this drop may run while a handler's panic unwinds, and a second
+    /// panic would abort the process.
     fn drop(&mut self) {
         let Some(slot) = self.slot else {
             return;
@@ -677,7 +682,7 @@ impl Drop for CancelledFuture {
             Ok(mut g) => g.wakers.remove(&slot),
             Err(p) => p.into_inner().wakers.remove(&slot),
         };
-        drop(removed);
+        panic::drop_quietly(removed);
     }
 }
 
@@ -1922,7 +1927,7 @@ mod tests {
     }
 
     /// A428-SR-09: `cancelled()` polled again and again by one task keeps one waker for it, and
-    /// a cancel wakes each waiting task once.
+    /// a cancel wakes each waiting future once.
     #[test]
     fn a_cancelled_future_polled_again_keeps_one_waker() {
         struct Count(AtomicUsize);
