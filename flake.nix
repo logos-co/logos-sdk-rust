@@ -179,8 +179,10 @@
               name = "logos-sdk-rust-${version}";
               toolchain = toolchains.${version};
               script = ''
-                # [G1072] The renderer's test reads every packaged description.
+                # [G1072] The renderer's test reads every packaged description, and common's
+                # refused-name fixtures, each refused for the field bad_names.tsv names.
                 export LOGOS_SDK_DESCRIPTIONS=${descriptions}
+                export LOGOS_SDK_BAD_NAMES=${common}/logos_sdk_common/testing/generated/bad_names
                 {
                   echo "== rustc: $(rustc --version)"
                   echo "== cargo test --workspace (debug)"

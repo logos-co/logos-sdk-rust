@@ -53,31 +53,32 @@ pub fn pins() -> Result<Context, String> {
     Ok(common.context)
 }
 
-/// The description's context is the SDK's, field for field.
+/// The description's context is the SDK's, field for field. A refusal names each field that
+/// differs by its path in the format, as the reader's rules do (G1072).
 pub fn check_context(c: &Context, pins: &Context) -> Result<(), String> {
     let mut wrong = Vec::new();
-    if c.spec_revision != pins.spec_revision {
-        wrong.push(format!("spec revision {} (the SDK's {})", c.spec_revision, pins.spec_revision));
-    }
-    if c.commitment_model != pins.commitment_model {
-        wrong.push(format!("commitment model {}", c.commitment_model));
-    }
-    if c.hash_profile != pins.hash_profile {
-        wrong.push(format!("hash profile {}", c.hash_profile));
-    }
-    if c.hash_suite != pins.hash_suite {
-        wrong.push(format!("hash suite {}", c.hash_suite));
-    }
+    let mut text = |field: &str, is: &str, pin: &str| {
+        if is != pin {
+            wrong.push(format!("context.{field} is {}, not the SDK's {pin:?}", rules::shown(is)));
+        }
+    };
+    text("spec_revision", &c.spec_revision, &pins.spec_revision);
+    text("commitment_model", &c.commitment_model, &pins.commitment_model);
+    text("hash_profile", &c.hash_profile, &pins.hash_profile);
+    text("hash_suite", &c.hash_suite, &pins.hash_suite);
     if c.common_root != pins.common_root {
-        wrong.push("another common schema root".into());
+        wrong.push("context.common_root is another common schema root".into());
     }
     if c.c_mapping_revision != pins.c_mapping_revision {
-        wrong.push(format!("C mapping revision {}", c.c_mapping_revision));
+        wrong.push(format!(
+            "context.c_mapping_revision is {}, not the SDK's {}",
+            c.c_mapping_revision, pins.c_mapping_revision
+        ));
     }
     if wrong.is_empty() {
         Ok(())
     } else {
-        Err(format!("described under other pins: {}", wrong.join(", ")))
+        Err(format!("described under other pins: {}", wrong.join("; ")))
     }
 }
 
@@ -145,6 +146,56 @@ mod tests {
         let mut c = pins().unwrap();
         c.common_root[0] ^= 1;
         let e = check_context(&c, &pins().unwrap()).unwrap_err();
-        assert!(e.contains("another common schema root"), "{e}");
+        assert_eq!(
+            e,
+            "described under other pins: context.common_root is another common schema root"
+        );
+        c.hash_suite = "a\nb".into();
+        c.c_mapping_revision += 1;
+        let e = check_context(&c, &pins().unwrap()).unwrap_err();
+        assert!(e.contains(": context.hash_suite is \"a\\nb\", not the SDK's \""), "{e}");
+        assert!(e.contains("; context.c_mapping_revision is "), "{e}");
+        assert!(!e.contains('\n'), "{e}");
+    }
+
+    /// [G1072] Common's refused-name fixtures, in the directory `LOGOS_SDK_BAD_NAMES` names (the
+    /// flake sets it to logos-sdk-common's `testing/generated/bad_names`): each is a description
+    /// `describe` wrote with one text changed, and its roots computed again. The reader refuses
+    /// each, and names the field `bad_names.tsv` gives for it.
+    #[test]
+    fn commons_bad_names_are_refused_by_their_fields() {
+        let Some(dir) = std::env::var_os("LOGOS_SDK_BAD_NAMES") else {
+            // The flake sets both: a run that reads the packaged descriptions reads these too.
+            let packaged = std::env::var_os("LOGOS_SDK_DESCRIPTIONS");
+            assert!(packaged.is_none(), "LOGOS_SDK_DESCRIPTIONS is set, LOGOS_SDK_BAD_NAMES not");
+            return;
+        };
+        let dir = std::path::Path::new(&dir);
+        let manifest = std::fs::read_to_string(dir.join("bad_names.tsv")).unwrap();
+        let mut listed = Vec::new();
+        for line in manifest.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+            let fields: Vec<&str> = line.split('\t').collect();
+            let [file, _rule, field] = fields[..] else {
+                panic!("not file, rule and field: {line:?}");
+            };
+            let e = read(&std::fs::read(dir.join(file)).unwrap()).expect_err(file);
+            let named = format!("{field} is ");
+            assert!(
+                e.starts_with(&named) || e.contains(&format!(": {named}")),
+                "{file} is refused, but not for {field}: {e}"
+            );
+            assert!(!e.contains('\n'), "{file}: {e}");
+            listed.push(file.to_owned());
+        }
+        let mut files: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter(|f| f.ends_with(".lcnbd"))
+            .collect();
+        files.sort();
+        listed.sort();
+        assert_eq!(files, listed, "bad_names.tsv lists each fixture");
+        assert!(!listed.is_empty(), "no fixture in {dir:?}");
+        eprintln!("{} fixtures refused", listed.len());
     }
 }
