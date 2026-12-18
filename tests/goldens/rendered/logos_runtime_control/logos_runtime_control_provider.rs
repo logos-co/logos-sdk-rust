@@ -928,7 +928,8 @@ unsafe fn c_in_logos_logos_NS_runtime_control_Execution_selection_Implementation
     loop { match f__.pc {
         0 => { f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Execution_selection_Implementation_AR_Hosted_dynamic_Placement_t, (&raw const s__.placement).cast(), f__.depth + 1))); }
         1 => { f__.entries.push((sdk__::cbor::Value::text("placement"), inc__.take().unwrap())); f__.pc = 2; }
-        2 => { f__.entries.push((sdk__::cbor::Value::text("strategy"), unsafe { sdk__::arena::in_text(s__.strategy)? })); f__.pc = 3; }
+        2 => { if !s__.has_shared_host { f__.pc = 3; continue; } f__.entries.push((sdk__::cbor::Value::text("shared_host"), sdk__::cbor::Value::Bool(s__.shared_host))); f__.pc = 3; }
+        3 => { f__.entries.push((sdk__::cbor::Value::text("strategy"), unsafe { sdk__::arena::in_text(s__.strategy)? })); f__.pc = 4; }
         _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
     } }
 }
@@ -939,7 +940,8 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Execution_selection_Implementatio
     let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Execution_selection_Implementation_AR_Hosted_dynamic_t>() };
     loop { match f__.pc {
         0 => { let fv__ = f__.v.get("placement").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Execution_selection_Implementation_AR_Hosted_dynamic_Placement_t, fv__, (&raw mut d__.placement).cast(), f__.depth + 1))); }
-        1 => { let fv__ = f__.v.get("strategy").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.strategy = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        1 => { let ::core::option::Option::Some(fv__) = f__.v.get("shared_host") else { d__.has_shared_host = false; f__.pc = 2; continue; }; d__.has_shared_host = true; d__.shared_host = sdk__::convert::out_bool(fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("strategy").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.strategy = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
     } }
 }

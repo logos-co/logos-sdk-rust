@@ -1,5 +1,8 @@
 # logos-sdk-rust
 
+> [!WARNING]
+> **Provisional Spec Overlay (`D32` — `shared-module-host`):** `master` (`v0.2.0-rc`) builds on `logos-sdk-common` with published specs at `6cac8335` plus `spec/overlay/shared-module-host.patch` (proposed amendment `logos-lips` `98328ef0`, awaiting spec-owner acceptance). Builds from `master` do **not** conform to the published `6cac8335` contracts until the amendment is accepted. Conformant `6cac8335` releases live on `release/v0.1.x`.
+
 The Rust SDK for Logos modules: a crate set that lets a module author write a Logos module in Rust
 alone, exporting the INTERFACE §2.6 symbols of logos-core-nim's C ABI with no Nim runtime inside.
 

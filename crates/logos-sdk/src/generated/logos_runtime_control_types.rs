@@ -493,10 +493,11 @@ static S__ExecutionSelection_Implementation_ImplementationSpecific: sdk__::schem
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExecutionSelection_Implementation_HostedDynamic {
     pub placement: ExecutionSelection_Implementation_HostedDynamic_Placement,
+    pub shared_host: ::core::option::Option<ExecutionSelection_Implementation_HostedDynamic_SharedHost>,
 }
-impl sdk__::typed::Encode for ExecutionSelection_Implementation_HostedDynamic { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 2usize); sdk__::cbor::write_text(s__, "strategy"); sdk__::cbor::write_text(s__, "hosted_dynamic"); sdk__::cbor::write_text(s__, "placement"); sdk__::typed::Encode::encode(&self.placement, s__);  } }
-impl sdk__::typed::FromValid for ExecutionSelection_Implementation_HostedDynamic { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { placement: <ExecutionSelection_Implementation_HostedDynamic_Placement as sdk__::typed::FromValid>::from_valid(v__.get("placement")?)?, }) } }
-impl sdk__::wipe::Wipe for ExecutionSelection_Implementation_HostedDynamic { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.placement); } }
+impl sdk__::typed::Encode for ExecutionSelection_Implementation_HostedDynamic { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 2usize + usize::from(self.shared_host.is_some())); sdk__::cbor::write_text(s__, "strategy"); sdk__::cbor::write_text(s__, "hosted_dynamic"); sdk__::cbor::write_text(s__, "placement"); sdk__::typed::Encode::encode(&self.placement, s__); if let ::core::option::Option::Some(x1__) = &self.shared_host { sdk__::cbor::write_text(s__, "shared_host"); sdk__::typed::Encode::encode(x1__, s__); }  } }
+impl sdk__::typed::FromValid for ExecutionSelection_Implementation_HostedDynamic { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { placement: <ExecutionSelection_Implementation_HostedDynamic_Placement as sdk__::typed::FromValid>::from_valid(v__.get("placement")?)?, shared_host: match v__.get("shared_host") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<ExecutionSelection_Implementation_HostedDynamic_SharedHost as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
+impl sdk__::wipe::Wipe for ExecutionSelection_Implementation_HostedDynamic { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.placement); if let ::core::option::Option::Some(x1__) = &mut self.shared_host { sdk__::wipe::Wipe::wipe(x1__); } self.shared_host = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for ExecutionSelection_Implementation_HostedDynamic { fn schema() -> &'static sdk__::schema::Node { &S__ExecutionSelection_Implementation_HostedDynamic } }
 static S__ExecutionSelection_Implementation_HostedDynamic: sdk__::schema::Node = sdk__::schema::Node::Map(&F__58);
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -510,6 +511,13 @@ impl sdk__::typed::FromValid for ExecutionSelection_Implementation_HostedDynamic
 impl sdk__::wipe::Wipe for ExecutionSelection_Implementation_HostedDynamic_Placement { fn wipe(&mut self) { match self { Self::Process => {} Self::Sandbox => {} Self::Container => {} }} }
 impl sdk__::typed::Typed for ExecutionSelection_Implementation_HostedDynamic_Placement { fn schema() -> &'static sdk__::schema::Node { &S__ExecutionSelection_Implementation_HostedDynamic_Placement } }
 static S__ExecutionSelection_Implementation_HostedDynamic_Placement: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__62, &P__67);
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ExecutionSelection_Implementation_HostedDynamic_SharedHost;
+impl sdk__::typed::Encode for ExecutionSelection_Implementation_HostedDynamic_SharedHost { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_bool(s__, true); } }
+impl sdk__::typed::FromValid for ExecutionSelection_Implementation_HostedDynamic_SharedHost { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { let _ = v__; ::core::option::Option::Some(Self) } }
+impl sdk__::wipe::Wipe for ExecutionSelection_Implementation_HostedDynamic_SharedHost { fn wipe(&mut self) { } }
+impl sdk__::typed::Typed for ExecutionSelection_Implementation_HostedDynamic_SharedHost { fn schema() -> &'static sdk__::schema::Node { &S__ExecutionSelection_Implementation_HostedDynamic_SharedHost } }
+static S__ExecutionSelection_Implementation_HostedDynamic_SharedHost: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Bool(true));
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExecutionSelection_Package {
     pub package: sdk__::typed::BoundedText<1, 128>,
@@ -1639,7 +1647,7 @@ static F__54: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "strateg
 static N__55: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("implementation-specific"));
 static F__56: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "strategy", optional: false, node: &N__55 }];
 static N__57: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("hosted_dynamic"));
-static F__58: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "placement", optional: false, node: &S__ExecutionSelection_Implementation_HostedDynamic_Placement }, sdk__::schema::Field { name: "strategy", optional: false, node: &N__57 }];
+static F__58: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "placement", optional: false, node: &S__ExecutionSelection_Implementation_HostedDynamic_Placement }, sdk__::schema::Field { name: "shared_host", optional: true, node: &S__ExecutionSelection_Implementation_HostedDynamic_SharedHost }, sdk__::schema::Field { name: "strategy", optional: false, node: &N__57 }];
 static N__59: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("process"));
 static N__60: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("sandbox"));
 static N__61: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("container"));
@@ -2176,6 +2184,8 @@ pub struct logos_logos_NS_runtime_control_Error_t {
 #[derive(Clone, Copy)]
 pub struct logos_logos_NS_runtime_control_Execution_selection_Implementation_AR_Hosted_dynamic_t {
     pub placement: logos_logos_NS_runtime_control_Execution_selection_Implementation_AR_Hosted_dynamic_Placement_t,
+    pub has_shared_host: bool,
+    pub shared_host: bool,
     pub strategy: *const ::std::ffi::c_char,
 }
 #[repr(C)]
