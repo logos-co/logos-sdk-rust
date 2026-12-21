@@ -4,7 +4,7 @@
 //! A detached lane's job outlives the instance, and it may hold a route set. Destroy waits for the uses in
 //! progress, lets no other begin, and closes the sets that are still open.
 
-use crate::consumer::SetCore;
+use crate::consumer::{RemoteBindingCore, SetCore};
 use crate::failure::{ErrorCode, Failure};
 use crate::report::ReleaseSet;
 use crate::service::{InOperation, ServiceThread};
@@ -31,6 +31,9 @@ struct State {
     uses: Vec<ThreadId>,
     /// The route sets whose close is not all done.
     sets: Vec<Arc<SetCore>>,
+    /// The acquired remote Runtime Control bindings whose release is not yet done
+    /// [SPEC INTERFACE §5.2, IFC-0503/0504].
+    remotes: Vec<Arc<RemoteBindingCore>>,
     #[cfg(test)]
     waits: bool,
 }
@@ -57,6 +60,7 @@ impl Bindings {
                 ended: false,
                 uses: Vec::new(),
                 sets: Vec::new(),
+                remotes: Vec::new(),
                 #[cfg(test)]
                 waits: false,
             }),
@@ -98,13 +102,36 @@ impl Bindings {
         drop(removed);
     }
 
+    /// Registers an acquired remote Runtime Control binding for destroy to release
+    /// [SPEC INTERFACE §5.2, IFC-0503/0504]. Returns `false` if destroy has already ended
+    /// bindings.
+    pub(crate) fn add_remote(&self, remote: Arc<RemoteBindingCore>) -> bool {
+        let mut g = self.lock();
+        if g.ended {
+            return false;
+        }
+        g.remotes.push(remote);
+        true
+    }
+
+    /// Removes a remote Runtime Control binding once its release has begun outside `end`.
+    pub(crate) fn remove_remote(&self, remote: &RemoteBindingCore) {
+        let removed = {
+            let mut g = self.lock();
+            let i = g.remotes.iter().position(|r| std::ptr::eq(&raw const **r, remote));
+            i.map(|i| g.remotes.swap_remove(i))
+        };
+        drop(removed);
+    }
+
     /// Destroy's last step, after the author's `destroy`: runs what is left for the service thread, ends the
-    /// uses, closes every route set and releases the instance's own prepared calls. It waits for the uses on
-    /// other threads, never for this thread's own.
+    /// uses, closes every route set, releases every surviving remote Runtime Control binding, and
+    /// releases the instance's own prepared calls. It waits for the uses on other threads, never for
+    /// this thread's own.
     pub(crate) fn end(&self, service: &ServiceThread, releases: &ReleaseSet) {
         service.shutdown_and_join();
         let me = std::thread::current().id();
-        let sets = {
+        let (sets, remotes) = {
             let mut g = self.lock();
             g.ended = true;
             while g.uses.iter().any(|thread| *thread != me) {
@@ -114,10 +141,13 @@ impl Bindings {
                 }
                 g = self.over.wait(g).unwrap_or_else(|p| p.into_inner());
             }
-            std::mem::take(&mut g.sets)
+            (std::mem::take(&mut g.sets), std::mem::take(&mut g.remotes))
         };
         for set in sets {
             set.close();
+        }
+        for remote in remotes {
+            remote.release_on_end();
         }
         releases.sweep();
     }

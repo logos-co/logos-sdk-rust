@@ -13,7 +13,7 @@ static CALL_SURFACE: [u8; 484] = [0xa2, 0x67, 0x70, 0x72, 0x69, 0x6d, 0x61, 0x72
 
 /// The binding the hooks receive.
 #[rustfmt::skip]
-pub static BINDING: sdk__::module::Binding = sdk__::module::Binding { module: c"beacon_module", exports: t__::EXPORTS, call_surface: ::core::option::Option::Some(&CALL_SURFACE), methods: &[] };
+pub static BINDING: sdk__::module::Binding = sdk__::module::Binding { module: c"beacon_module", exports: t__::EXPORTS, call_surface: ::core::option::Option::Some(&CALL_SURFACE), accepts_admission_reference: false, methods: &[] };
 
 /// `logos_beacon_module_MODULE_name` (INTERFACE §2.6).
 #[rustfmt::skip]

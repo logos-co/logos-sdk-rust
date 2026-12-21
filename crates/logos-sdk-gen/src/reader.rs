@@ -50,6 +50,7 @@ fn description(d: f::Description) -> R<Description> {
                     exports: b.exports.into_iter().map(symbol).collect::<R<_>>()?,
                     async_api: b.async_api,
                     call_surface: b.call_surface,
+                    accepts_admission_reference: b.accepts_admission_reference.is_some(),
                 })
             })
             .transpose()?,

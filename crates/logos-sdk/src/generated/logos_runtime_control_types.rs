@@ -4,11 +4,15 @@
 
 /// The pins the description was described under.
 #[rustfmt::skip]
-pub static CONTEXT: crate::schema::Context = crate::schema::Context { spec_revision: "6cac8335af8cea0e5d4e2f9ccb2e584c5b27a7c2", commitment_model: "logos.commitment-model.2026-10", hash_profile: "logos.hash-profile.2026-08.choice-index", hash_suite: "logos.hash-suite.blake3-256", common_root: [0xfc, 0x3a, 0x35, 0x58, 0x91, 0x2d, 0x47, 0x4c, 0xdb, 0x37, 0xfb, 0xc4, 0xfe, 0xdd, 0x5b, 0x11, 0xdd, 0x78, 0x5d, 0x69, 0xe9, 0xc0, 0x33, 0xc7, 0xf9, 0xdc, 0x07, 0x7a, 0xc4, 0x90, 0x40, 0xca], c_mapping_revision: 4 };
+pub static CONTEXT: crate::schema::Context = crate::schema::Context { spec_revision: "513c8faaeac02b35eb091ba41b5ee12f9cb6262e", commitment_model: "logos.commitment-model.2026-10", hash_profile: "logos.hash-profile.2026-08.choice-index", hash_suite: "logos.hash-suite.blake3-256", common_root: [0x10, 0x58, 0xe9, 0xbc, 0x16, 0x4d, 0xcc, 0xb4, 0xad, 0xa7, 0x98, 0xbe, 0xd8, 0x93, 0xd9, 0xf7, 0xf0, 0xdb, 0x70, 0xed, 0x4c, 0x76, 0xfb, 0xa6, 0x09, 0xb9, 0x55, 0x89, 0xa7, 0x2f, 0x0d, 0x8f], c_mapping_revision: 7 };
+
+/// The primary contract's schema root (COMMITMENT §9.1).
+#[rustfmt::skip]
+pub const PRIMARY_ROOT: [u8; 32] = [0x7c, 0xef, 0x50, 0x97, 0xfe, 0x2d, 0xf5, 0x34, 0x02, 0xf4, 0xcc, 0x77, 0xd0, 0x16, 0x40, 0x22, 0xa6, 0x24, 0x84, 0xb4, 0xed, 0xcf, 0x41, 0x0e, 0x25, 0xf6, 0x7e, 0x93, 0x6c, 0x4d, 0xf8, 0x30];
 
 /// The module logos_runtime_control's exported symbols, by kind, in order (INTERFACE §2.4, §2.6).
 #[rustfmt::skip]
-pub const EXPORTS: &[(&str, &str)] = &[("name", "logos_logos_runtime_control_MODULE_name"), ("init", "logos_logos_runtime_control_MODULE_init"), ("destroy", "logos_logos_runtime_control_MODULE_destroy"), ("call_surface", "logos_logos_runtime_control_MODULE_call_surface"), ("free", "logos_logos_runtime_control_MODULE_free"), ("dispatch", "logos_logos_runtime_control_MODULE_dispatch"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Apply_configuration"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Close_route"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Create_module"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Describe_provider"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Establish_route"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_configuration"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_configuration_schema"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_configuration_summary"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_execution_permissions"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_execution_summary"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_permission_settings"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_readiness"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_self"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_List_modules"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_List_provider_exports"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_List_remote_listeners"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_List_routes"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Recover_module"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Renew_route"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Report_failure"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Retire_module"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Set_provider_export"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Set_remote_listener"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Shutdown_runtime"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Start_module"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Stop_module"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Update_configuration"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Update_permission_settings")];
+pub const EXPORTS: &[(&str, &str)] = &[("name", "logos_logos_runtime_control_MODULE_name"), ("init", "logos_logos_runtime_control_MODULE_init"), ("destroy", "logos_logos_runtime_control_MODULE_destroy"), ("call_surface", "logos_logos_runtime_control_MODULE_call_surface"), ("free", "logos_logos_runtime_control_MODULE_free"), ("dispatch", "logos_logos_runtime_control_MODULE_dispatch"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Apply_configuration"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Close_route"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Create_module"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Describe_provider"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Establish_route"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_configuration"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_configuration_schema"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_configuration_summary"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_execution_permissions"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_execution_summary"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_permission_settings"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_readiness"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_self"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Get_start_receipt"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_List_modules"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_List_provider_exports"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_List_remote_listeners"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_List_routes"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Recover_module"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Renew_route"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Report_failure"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Retire_module"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Set_provider_export"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Set_remote_listener"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Shutdown_runtime"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Start_module"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Stop_module"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Update_configuration"), ("call", "logos_logos_runtime_control_CALL_logos_NS_runtime_control_Update_permission_settings")];
 
 #[rustfmt::skip]
 pub mod logos {
@@ -108,40 +112,30 @@ impl sdk__::wipe::Wipe for SchemaCommitment { fn wipe(&mut self) { sdk__::wipe::
 impl sdk__::typed::Typed for SchemaCommitment { fn schema() -> &'static sdk__::schema::Node { &S__SchemaCommitment } }
 pub static S__SchemaCommitment: sdk__::schema::Node = sdk__::schema::Node::Map(&F__22);
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ValueCommitment {
-    pub schema_subtree_root: [u8; 32],
-    pub value_root: [u8; 32],
-}
-impl sdk__::typed::Encode for ValueCommitment { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 2usize); sdk__::cbor::write_text(s__, "value_root"); sdk__::cbor::write_bytes(s__, &self.value_root); sdk__::cbor::write_text(s__, "schema_subtree_root"); sdk__::cbor::write_bytes(s__, &self.schema_subtree_root);  } }
-impl sdk__::typed::FromValid for ValueCommitment { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { schema_subtree_root: <[u8; 32]>::try_from((v__.get("schema_subtree_root")?).as_bytes()?).ok()?, value_root: <[u8; 32]>::try_from((v__.get("value_root")?).as_bytes()?).ok()?, }) } }
-impl sdk__::wipe::Wipe for ValueCommitment { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.schema_subtree_root); sdk__::wipe::Wipe::wipe(&mut self.value_root); } }
-impl sdk__::typed::Typed for ValueCommitment { fn schema() -> &'static sdk__::schema::Node { &S__ValueCommitment } }
-pub static S__ValueCommitment: sdk__::schema::Node = sdk__::schema::Node::Map(&F__25);
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ValueRecord {
     pub provenance: Provenance,
     pub schema_commitment: SchemaCommitment,
     pub value: ConfigurationValue,
-    pub value_commitment: ValueCommitment,
     pub value_revision: u64,
+    pub value_root: [u8; 32],
 }
-impl sdk__::typed::Encode for ValueRecord { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 5usize); sdk__::cbor::write_text(s__, "value"); sdk__::typed::Encode::encode(&self.value, s__); sdk__::cbor::write_text(s__, "provenance"); sdk__::typed::Encode::encode(&self.provenance, s__); sdk__::cbor::write_text(s__, "value_revision"); sdk__::cbor::write_uint(s__, *(&self.value_revision)); sdk__::cbor::write_text(s__, "value_commitment"); sdk__::typed::Encode::encode(&self.value_commitment, s__); sdk__::cbor::write_text(s__, "schema_commitment"); sdk__::typed::Encode::encode(&self.schema_commitment, s__);  } }
-impl sdk__::typed::FromValid for ValueRecord { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { provenance: <Provenance as sdk__::typed::FromValid>::from_valid(v__.get("provenance")?)?, schema_commitment: <SchemaCommitment as sdk__::typed::FromValid>::from_valid(v__.get("schema_commitment")?)?, value: <ConfigurationValue as sdk__::typed::FromValid>::from_valid(v__.get("value")?)?, value_commitment: <ValueCommitment as sdk__::typed::FromValid>::from_valid(v__.get("value_commitment")?)?, value_revision: (v__.get("value_revision")?).as_u64()?, }) } }
-impl sdk__::wipe::Wipe for ValueRecord { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.provenance); sdk__::wipe::Wipe::wipe(&mut self.schema_commitment); sdk__::wipe::Wipe::wipe(&mut self.value); sdk__::wipe::Wipe::wipe(&mut self.value_commitment); sdk__::wipe::Wipe::wipe(&mut self.value_revision); } }
+impl sdk__::typed::Encode for ValueRecord { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 5usize); sdk__::cbor::write_text(s__, "value"); sdk__::typed::Encode::encode(&self.value, s__); sdk__::cbor::write_text(s__, "provenance"); sdk__::typed::Encode::encode(&self.provenance, s__); sdk__::cbor::write_text(s__, "value_root"); sdk__::cbor::write_bytes(s__, &self.value_root); sdk__::cbor::write_text(s__, "value_revision"); sdk__::cbor::write_uint(s__, *(&self.value_revision)); sdk__::cbor::write_text(s__, "schema_commitment"); sdk__::typed::Encode::encode(&self.schema_commitment, s__);  } }
+impl sdk__::typed::FromValid for ValueRecord { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { provenance: <Provenance as sdk__::typed::FromValid>::from_valid(v__.get("provenance")?)?, schema_commitment: <SchemaCommitment as sdk__::typed::FromValid>::from_valid(v__.get("schema_commitment")?)?, value: <ConfigurationValue as sdk__::typed::FromValid>::from_valid(v__.get("value")?)?, value_revision: (v__.get("value_revision")?).as_u64()?, value_root: <[u8; 32]>::try_from((v__.get("value_root")?).as_bytes()?).ok()?, }) } }
+impl sdk__::wipe::Wipe for ValueRecord { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.provenance); sdk__::wipe::Wipe::wipe(&mut self.schema_commitment); sdk__::wipe::Wipe::wipe(&mut self.value); sdk__::wipe::Wipe::wipe(&mut self.value_revision); sdk__::wipe::Wipe::wipe(&mut self.value_root); } }
 impl sdk__::typed::Typed for ValueRecord { fn schema() -> &'static sdk__::schema::Node { &S__ValueRecord } }
-pub static S__ValueRecord: sdk__::schema::Node = sdk__::schema::Node::Map(&F__26);
+pub static S__ValueRecord: sdk__::schema::Node = sdk__::schema::Node::Map(&F__24);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ValueRecordMetadata {
     pub provenance: Provenance,
     pub schema_commitment: SchemaCommitment,
-    pub value_commitment: ValueCommitment,
     pub value_revision: u64,
+    pub value_root: [u8; 32],
 }
-impl sdk__::typed::Encode for ValueRecordMetadata { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize); sdk__::cbor::write_text(s__, "provenance"); sdk__::typed::Encode::encode(&self.provenance, s__); sdk__::cbor::write_text(s__, "value_revision"); sdk__::cbor::write_uint(s__, *(&self.value_revision)); sdk__::cbor::write_text(s__, "value_commitment"); sdk__::typed::Encode::encode(&self.value_commitment, s__); sdk__::cbor::write_text(s__, "schema_commitment"); sdk__::typed::Encode::encode(&self.schema_commitment, s__);  } }
-impl sdk__::typed::FromValid for ValueRecordMetadata { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { provenance: <Provenance as sdk__::typed::FromValid>::from_valid(v__.get("provenance")?)?, schema_commitment: <SchemaCommitment as sdk__::typed::FromValid>::from_valid(v__.get("schema_commitment")?)?, value_commitment: <ValueCommitment as sdk__::typed::FromValid>::from_valid(v__.get("value_commitment")?)?, value_revision: (v__.get("value_revision")?).as_u64()?, }) } }
-impl sdk__::wipe::Wipe for ValueRecordMetadata { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.provenance); sdk__::wipe::Wipe::wipe(&mut self.schema_commitment); sdk__::wipe::Wipe::wipe(&mut self.value_commitment); sdk__::wipe::Wipe::wipe(&mut self.value_revision); } }
+impl sdk__::typed::Encode for ValueRecordMetadata { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize); sdk__::cbor::write_text(s__, "provenance"); sdk__::typed::Encode::encode(&self.provenance, s__); sdk__::cbor::write_text(s__, "value_root"); sdk__::cbor::write_bytes(s__, &self.value_root); sdk__::cbor::write_text(s__, "value_revision"); sdk__::cbor::write_uint(s__, *(&self.value_revision)); sdk__::cbor::write_text(s__, "schema_commitment"); sdk__::typed::Encode::encode(&self.schema_commitment, s__);  } }
+impl sdk__::typed::FromValid for ValueRecordMetadata { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { provenance: <Provenance as sdk__::typed::FromValid>::from_valid(v__.get("provenance")?)?, schema_commitment: <SchemaCommitment as sdk__::typed::FromValid>::from_valid(v__.get("schema_commitment")?)?, value_revision: (v__.get("value_revision")?).as_u64()?, value_root: <[u8; 32]>::try_from((v__.get("value_root")?).as_bytes()?).ok()?, }) } }
+impl sdk__::wipe::Wipe for ValueRecordMetadata { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.provenance); sdk__::wipe::Wipe::wipe(&mut self.schema_commitment); sdk__::wipe::Wipe::wipe(&mut self.value_revision); sdk__::wipe::Wipe::wipe(&mut self.value_root); } }
 impl sdk__::typed::Typed for ValueRecordMetadata { fn schema() -> &'static sdk__::schema::Node { &S__ValueRecordMetadata } }
-pub static S__ValueRecordMetadata: sdk__::schema::Node = sdk__::schema::Node::Map(&F__27);
+pub static S__ValueRecordMetadata: sdk__::schema::Node = sdk__::schema::Node::Map(&F__26);
 static F__1: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "default_value", optional: true, node: &S__ConfigurationValue }, sdk__::schema::Field { name: "schema", optional: false, node: &S__SchemaBinding }];
 static F__2: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "schema_commitment", optional: false, node: &S__SchemaCommitment }, sdk__::schema::Field { name: "value", optional: false, node: &S__ConfigurationValue }, sdk__::schema::Field { name: "value_revision", optional: false, node: &sdk__::schema::UINT64 }];
 static F__3: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "current", optional: true, node: &S__ValueRecord }, sdk__::schema::Field { name: "schema_commitment", optional: false, node: &S__SchemaCommitment }, sdk__::schema::Field { name: "staged", optional: true, node: &S__ValueRecord }, sdk__::schema::Field { name: "state_revision", optional: false, node: &sdk__::schema::UINT64 }];
@@ -165,14 +159,57 @@ static N__20: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Si
 static N__21: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
 static F__22: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "commitment_model", optional: false, node: &N__17 }, sdk__::schema::Field { name: "hash_profile", optional: false, node: &N__18 }, sdk__::schema::Field { name: "hash_suite", optional: false, node: &N__19 }, sdk__::schema::Field { name: "schema_root", optional: false, node: &N__20 }, sdk__::schema::Field { name: "schema_subtree_root", optional: false, node: &N__21 }];
 static N__23: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
-static N__24: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
-static F__25: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "schema_subtree_root", optional: false, node: &N__23 }, sdk__::schema::Field { name: "value_root", optional: false, node: &N__24 }];
-static F__26: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "provenance", optional: false, node: &S__Provenance }, sdk__::schema::Field { name: "schema_commitment", optional: false, node: &S__SchemaCommitment }, sdk__::schema::Field { name: "value", optional: false, node: &S__ConfigurationValue }, sdk__::schema::Field { name: "value_commitment", optional: false, node: &S__ValueCommitment }, sdk__::schema::Field { name: "value_revision", optional: false, node: &sdk__::schema::UINT64 }];
-static F__27: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "provenance", optional: false, node: &S__Provenance }, sdk__::schema::Field { name: "schema_commitment", optional: false, node: &S__SchemaCommitment }, sdk__::schema::Field { name: "value_commitment", optional: false, node: &S__ValueCommitment }, sdk__::schema::Field { name: "value_revision", optional: false, node: &sdk__::schema::UINT64 }];
+static F__24: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "provenance", optional: false, node: &S__Provenance }, sdk__::schema::Field { name: "schema_commitment", optional: false, node: &S__SchemaCommitment }, sdk__::schema::Field { name: "value", optional: false, node: &S__ConfigurationValue }, sdk__::schema::Field { name: "value_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "value_root", optional: false, node: &N__23 }];
+static N__25: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
+static F__26: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "provenance", optional: false, node: &S__Provenance }, sdk__::schema::Field { name: "schema_commitment", optional: false, node: &S__SchemaCommitment }, sdk__::schema::Field { name: "value_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "value_root", optional: false, node: &N__25 }];
 }
 #[rustfmt::skip]
 pub mod runtime {
 use crate as sdk__;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AddressProfile(pub sdk__::typed::BoundedText<1, 128>);
+impl sdk__::typed::Encode for AddressProfile { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
+impl sdk__::typed::FromValid for AddressProfile { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<1, 128>>::new((v__).as_str()?).ok()?)) } }
+impl sdk__::wipe::Wipe for AddressProfile { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for AddressProfile { fn schema() -> &'static sdk__::schema::Node { &S__AddressProfile } }
+pub static S__AddressProfile: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 128 });
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdmissionReference {
+    pub admission_id: [u8; 32],
+    pub target_runtime: RuntimeInstanceId,
+}
+impl sdk__::typed::Encode for AdmissionReference { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 2usize); sdk__::cbor::write_text(s__, "admission_id"); sdk__::cbor::write_bytes(s__, &self.admission_id); sdk__::cbor::write_text(s__, "target_runtime"); sdk__::typed::Encode::encode(&self.target_runtime, s__);  } }
+impl sdk__::typed::FromValid for AdmissionReference { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { admission_id: <[u8; 32]>::try_from((v__.get("admission_id")?).as_bytes()?).ok()?, target_runtime: <RuntimeInstanceId as sdk__::typed::FromValid>::from_valid(v__.get("target_runtime")?)?, }) } }
+impl sdk__::wipe::Wipe for AdmissionReference { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.admission_id); sdk__::wipe::Wipe::wipe(&mut self.target_runtime); } }
+impl sdk__::typed::Typed for AdmissionReference { fn schema() -> &'static sdk__::schema::Node { &S__AdmissionReference } }
+pub static S__AdmissionReference: sdk__::schema::Node = sdk__::schema::Node::Map(&F__2);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ConsumerReference {
+    LogosNsRuntimeAdmissionReference(AdmissionReference),
+    LogosNsRuntimeModuleInstanceAddress(ModuleInstanceAddress),
+}
+impl sdk__::typed::Encode for ConsumerReference { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::LogosNsRuntimeAdmissionReference(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::LogosNsRuntimeModuleInstanceAddress(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } } } }
+impl sdk__::typed::FromValid for ConsumerReference { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__ConsumerReference, v__)? { 0 => ::core::option::Option::Some(Self::LogosNsRuntimeAdmissionReference(<AdmissionReference as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::LogosNsRuntimeModuleInstanceAddress(<ModuleInstanceAddress as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
+impl sdk__::wipe::Wipe for ConsumerReference { fn wipe(&mut self) { match self { Self::LogosNsRuntimeAdmissionReference(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::LogosNsRuntimeModuleInstanceAddress(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
+impl sdk__::typed::Typed for ConsumerReference { fn schema() -> &'static sdk__::schema::Node { &S__ConsumerReference } }
+pub static S__ConsumerReference: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__3, &P__7);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExportReference {
+    pub listener: RemoteListenerAddress,
+    pub provider: ModuleProviderId,
+}
+impl sdk__::typed::Encode for ExportReference { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 2usize); sdk__::cbor::write_text(s__, "listener"); sdk__::typed::Encode::encode(&self.listener, s__); sdk__::cbor::write_text(s__, "provider"); sdk__::typed::Encode::encode(&self.provider, s__);  } }
+impl sdk__::typed::FromValid for ExportReference { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { listener: <RemoteListenerAddress as sdk__::typed::FromValid>::from_valid(v__.get("listener")?)?, provider: <ModuleProviderId as sdk__::typed::FromValid>::from_valid(v__.get("provider")?)?, }) } }
+impl sdk__::wipe::Wipe for ExportReference { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.listener); sdk__::wipe::Wipe::wipe(&mut self.provider); } }
+impl sdk__::typed::Typed for ExportReference { fn schema() -> &'static sdk__::schema::Node { &S__ExportReference } }
+pub static S__ExportReference: sdk__::schema::Node = sdk__::schema::Node::Map(&F__8);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HostName(pub sdk__::typed::BoundedText<1, 255>);
+impl sdk__::typed::Encode for HostName { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
+impl sdk__::typed::FromValid for HostName { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<1, 255>>::new((v__).as_str()?).ok()?)) } }
+impl sdk__::wipe::Wipe for HostName { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for HostName { fn schema() -> &'static sdk__::schema::Node { &S__HostName } }
+pub static S__HostName: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 255 });
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModuleInstanceAddress {
     pub module_instance_id: ModuleInstanceId,
@@ -182,7 +219,7 @@ impl sdk__::typed::Encode for ModuleInstanceAddress { fn encode(&self, s__: &mut
 impl sdk__::typed::FromValid for ModuleInstanceAddress { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { module_instance_id: <ModuleInstanceId as sdk__::typed::FromValid>::from_valid(v__.get("module_instance_id")?)?, runtime_instance_id: <RuntimeInstanceId as sdk__::typed::FromValid>::from_valid(v__.get("runtime_instance_id")?)?, }) } }
 impl sdk__::wipe::Wipe for ModuleInstanceAddress { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.module_instance_id); sdk__::wipe::Wipe::wipe(&mut self.runtime_instance_id); } }
 impl sdk__::typed::Typed for ModuleInstanceAddress { fn schema() -> &'static sdk__::schema::Node { &S__ModuleInstanceAddress } }
-pub static S__ModuleInstanceAddress: sdk__::schema::Node = sdk__::schema::Node::Map(&F__1);
+pub static S__ModuleInstanceAddress: sdk__::schema::Node = sdk__::schema::Node::Map(&F__9);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModuleInstanceId(pub sdk__::typed::BoundedText<1, 128>);
 impl sdk__::typed::Encode for ModuleInstanceId { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
@@ -206,7 +243,7 @@ impl sdk__::typed::Encode for ModuleProviderAddress { fn encode(&self, s__: &mut
 impl sdk__::typed::FromValid for ModuleProviderAddress { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { provider: <ModuleProviderId as sdk__::typed::FromValid>::from_valid(v__.get("provider")?)?, runtime_instance_id: match v__.get("runtime_instance_id") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<RuntimeInstanceId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for ModuleProviderAddress { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.provider); if let ::core::option::Option::Some(x1__) = &mut self.runtime_instance_id { sdk__::wipe::Wipe::wipe(x1__); } self.runtime_instance_id = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for ModuleProviderAddress { fn schema() -> &'static sdk__::schema::Node { &S__ModuleProviderAddress } }
-pub static S__ModuleProviderAddress: sdk__::schema::Node = sdk__::schema::Node::Map(&F__2);
+pub static S__ModuleProviderAddress: sdk__::schema::Node = sdk__::schema::Node::Map(&F__10);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModuleProviderId(pub sdk__::typed::BoundedText<1, 128>);
 impl sdk__::typed::Encode for ModuleProviderId { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
@@ -222,6 +259,35 @@ impl sdk__::wipe::Wipe for ModuleStateAssignmentId { fn wipe(&mut self) { sdk__:
 impl sdk__::typed::Typed for ModuleStateAssignmentId { fn schema() -> &'static sdk__::schema::Node { &S__ModuleStateAssignmentId } }
 pub static S__ModuleStateAssignmentId: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 128 });
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Port(pub u16);
+impl sdk__::typed::Encode for Port { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_uint(s__, u64::from(*(&self.0))); } }
+impl sdk__::typed::FromValid for Port { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<u16>::try_from((v__).as_u64()?).ok()?)) } }
+impl sdk__::wipe::Wipe for Port { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for Port { fn schema() -> &'static sdk__::schema::Node { &S__Port } }
+pub static S__Port: sdk__::schema::Node = sdk__::schema::Node::Uint(65535);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuicRuntimeAddress {
+    pub host: HostName,
+    pub port: Port,
+    pub profile: AddressProfile,
+    pub server_name: ::core::option::Option<ServerName>,
+}
+impl sdk__::typed::Encode for QuicRuntimeAddress { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize + usize::from(self.server_name.is_some())); sdk__::cbor::write_text(s__, "host"); sdk__::typed::Encode::encode(&self.host, s__); sdk__::cbor::write_text(s__, "port"); sdk__::typed::Encode::encode(&self.port, s__); sdk__::cbor::write_text(s__, "profile"); sdk__::typed::Encode::encode(&self.profile, s__); sdk__::cbor::write_text(s__, "transport"); sdk__::cbor::write_text(s__, "quic"); if let ::core::option::Option::Some(x1__) = &self.server_name { sdk__::cbor::write_text(s__, "server_name"); sdk__::typed::Encode::encode(x1__, s__); }  } }
+impl sdk__::typed::FromValid for QuicRuntimeAddress { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { host: <HostName as sdk__::typed::FromValid>::from_valid(v__.get("host")?)?, port: <Port as sdk__::typed::FromValid>::from_valid(v__.get("port")?)?, profile: <AddressProfile as sdk__::typed::FromValid>::from_valid(v__.get("profile")?)?, server_name: match v__.get("server_name") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<ServerName as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
+impl sdk__::wipe::Wipe for QuicRuntimeAddress { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.host); sdk__::wipe::Wipe::wipe(&mut self.port); sdk__::wipe::Wipe::wipe(&mut self.profile); if let ::core::option::Option::Some(x1__) = &mut self.server_name { sdk__::wipe::Wipe::wipe(x1__); } self.server_name = ::core::option::Option::None; } }
+impl sdk__::typed::Typed for QuicRuntimeAddress { fn schema() -> &'static sdk__::schema::Node { &S__QuicRuntimeAddress } }
+pub static S__QuicRuntimeAddress: sdk__::schema::Node = sdk__::schema::Node::Map(&F__12);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RemoteListenerAddress {
+    LogosNsRuntimeQuicRuntimeAddress(QuicRuntimeAddress),
+    LogosNsRuntimeTlsTcpRuntimeAddress(TlsTcpRuntimeAddress),
+}
+impl sdk__::typed::Encode for RemoteListenerAddress { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::LogosNsRuntimeQuicRuntimeAddress(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::LogosNsRuntimeTlsTcpRuntimeAddress(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } } } }
+impl sdk__::typed::FromValid for RemoteListenerAddress { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__RemoteListenerAddress, v__)? { 0 => ::core::option::Option::Some(Self::LogosNsRuntimeQuicRuntimeAddress(<QuicRuntimeAddress as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::LogosNsRuntimeTlsTcpRuntimeAddress(<TlsTcpRuntimeAddress as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
+impl sdk__::wipe::Wipe for RemoteListenerAddress { fn wipe(&mut self) { match self { Self::LogosNsRuntimeQuicRuntimeAddress(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::LogosNsRuntimeTlsTcpRuntimeAddress(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
+impl sdk__::typed::Typed for RemoteListenerAddress { fn schema() -> &'static sdk__::schema::Node { &S__RemoteListenerAddress } }
+pub static S__RemoteListenerAddress: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__13, &P__17);
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RouteId(pub sdk__::typed::BoundedText<1, 128>);
 impl sdk__::typed::Encode for RouteId { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
 impl sdk__::typed::FromValid for RouteId { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<1, 128>>::new((v__).as_str()?).ok()?)) } }
@@ -235,26 +301,48 @@ impl sdk__::typed::FromValid for RuntimeInstanceId { fn from_valid(v__: &sdk__::
 impl sdk__::wipe::Wipe for RuntimeInstanceId { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
 impl sdk__::typed::Typed for RuntimeInstanceId { fn schema() -> &'static sdk__::schema::Node { &S__RuntimeInstanceId } }
 pub static S__RuntimeInstanceId: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 128 });
-static F__1: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "module_instance_id", optional: false, node: &S__ModuleInstanceId }, sdk__::schema::Field { name: "runtime_instance_id", optional: false, node: &S__RuntimeInstanceId }];
-static F__2: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "provider", optional: false, node: &S__ModuleProviderId }, sdk__::schema::Field { name: "runtime_instance_id", optional: true, node: &S__RuntimeInstanceId }];
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerName(pub sdk__::typed::BoundedText<1, 255>);
+impl sdk__::typed::Encode for ServerName { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
+impl sdk__::typed::FromValid for ServerName { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<1, 255>>::new((v__).as_str()?).ok()?)) } }
+impl sdk__::wipe::Wipe for ServerName { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for ServerName { fn schema() -> &'static sdk__::schema::Node { &S__ServerName } }
+pub static S__ServerName: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 255 });
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TlsTcpRuntimeAddress {
+    pub host: HostName,
+    pub port: Port,
+    pub profile: AddressProfile,
+    pub server_name: ::core::option::Option<ServerName>,
+}
+impl sdk__::typed::Encode for TlsTcpRuntimeAddress { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize + usize::from(self.server_name.is_some())); sdk__::cbor::write_text(s__, "host"); sdk__::typed::Encode::encode(&self.host, s__); sdk__::cbor::write_text(s__, "port"); sdk__::typed::Encode::encode(&self.port, s__); sdk__::cbor::write_text(s__, "profile"); sdk__::typed::Encode::encode(&self.profile, s__); sdk__::cbor::write_text(s__, "transport"); sdk__::cbor::write_text(s__, "tls-tcp"); if let ::core::option::Option::Some(x1__) = &self.server_name { sdk__::cbor::write_text(s__, "server_name"); sdk__::typed::Encode::encode(x1__, s__); }  } }
+impl sdk__::typed::FromValid for TlsTcpRuntimeAddress { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { host: <HostName as sdk__::typed::FromValid>::from_valid(v__.get("host")?)?, port: <Port as sdk__::typed::FromValid>::from_valid(v__.get("port")?)?, profile: <AddressProfile as sdk__::typed::FromValid>::from_valid(v__.get("profile")?)?, server_name: match v__.get("server_name") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<ServerName as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
+impl sdk__::wipe::Wipe for TlsTcpRuntimeAddress { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.host); sdk__::wipe::Wipe::wipe(&mut self.port); sdk__::wipe::Wipe::wipe(&mut self.profile); if let ::core::option::Option::Some(x1__) = &mut self.server_name { sdk__::wipe::Wipe::wipe(x1__); } self.server_name = ::core::option::Option::None; } }
+impl sdk__::typed::Typed for TlsTcpRuntimeAddress { fn schema() -> &'static sdk__::schema::Node { &S__TlsTcpRuntimeAddress } }
+pub static S__TlsTcpRuntimeAddress: sdk__::schema::Node = sdk__::schema::Node::Map(&F__19);
+static N__1: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
+static F__2: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "admission_id", optional: false, node: &N__1 }, sdk__::schema::Field { name: "target_runtime", optional: false, node: &S__RuntimeInstanceId }];
+static I__3: [&sdk__::schema::Node; 2] = [&S__AdmissionReference, &S__ModuleInstanceAddress];
+static P__4: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__5: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static B__6: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__4) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__5) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__7: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "admission_id", &B__6);
+static F__8: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "listener", optional: false, node: &S__RemoteListenerAddress }, sdk__::schema::Field { name: "provider", optional: false, node: &S__ModuleProviderId }];
+static F__9: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "module_instance_id", optional: false, node: &S__ModuleInstanceId }, sdk__::schema::Field { name: "runtime_instance_id", optional: false, node: &S__RuntimeInstanceId }];
+static F__10: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "provider", optional: false, node: &S__ModuleProviderId }, sdk__::schema::Field { name: "runtime_instance_id", optional: true, node: &S__RuntimeInstanceId }];
+static N__11: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("quic"));
+static F__12: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "host", optional: false, node: &S__HostName }, sdk__::schema::Field { name: "port", optional: false, node: &S__Port }, sdk__::schema::Field { name: "profile", optional: false, node: &S__AddressProfile }, sdk__::schema::Field { name: "server_name", optional: true, node: &S__ServerName }, sdk__::schema::Field { name: "transport", optional: false, node: &N__11 }];
+static I__13: [&sdk__::schema::Node; 2] = [&S__QuicRuntimeAddress, &S__TlsTcpRuntimeAddress];
+static P__14: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__15: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static B__16: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("quic")), next: ::core::option::Option::Some(&P__14) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("tls-tcp")), next: ::core::option::Option::Some(&P__15) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__17: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "transport", &B__16);
+static N__18: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("tls-tcp"));
+static F__19: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "host", optional: false, node: &S__HostName }, sdk__::schema::Field { name: "port", optional: false, node: &S__Port }, sdk__::schema::Field { name: "profile", optional: false, node: &S__AddressProfile }, sdk__::schema::Field { name: "server_name", optional: true, node: &S__ServerName }, sdk__::schema::Field { name: "transport", optional: false, node: &N__18 }];
 }
 #[rustfmt::skip]
 pub mod runtime_control {
 use crate as sdk__;
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AddressProfile(pub sdk__::typed::BoundedText<1, 128>);
-impl sdk__::typed::Encode for AddressProfile { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
-impl sdk__::typed::FromValid for AddressProfile { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<1, 128>>::new((v__).as_str()?).ok()?)) } }
-impl sdk__::wipe::Wipe for AddressProfile { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
-impl sdk__::typed::Typed for AddressProfile { fn schema() -> &'static sdk__::schema::Node { &S__AddressProfile } }
-pub static S__AddressProfile: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 128 });
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Alpn(pub sdk__::typed::BoundedText<1, 255>);
-impl sdk__::typed::Encode for Alpn { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
-impl sdk__::typed::FromValid for Alpn { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<1, 255>>::new((v__).as_str()?).ok()?)) } }
-impl sdk__::wipe::Wipe for Alpn { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
-impl sdk__::typed::Typed for Alpn { fn schema() -> &'static sdk__::schema::Node { &S__Alpn } }
-pub static S__Alpn: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 255 });
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApplyConfigurationRequest {
     pub expected_state_revision: u64,
@@ -768,12 +856,24 @@ impl sdk__::wipe::Wipe for GetSelfResponse { fn wipe(&mut self) { sdk__::wipe::W
 impl sdk__::typed::Typed for GetSelfResponse { fn schema() -> &'static sdk__::schema::Node { &S__GetSelfResponse } }
 pub static S__GetSelfResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__118);
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct HostName(pub sdk__::typed::BoundedText<1, 255>);
-impl sdk__::typed::Encode for HostName { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
-impl sdk__::typed::FromValid for HostName { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<1, 255>>::new((v__).as_str()?).ok()?)) } }
-impl sdk__::wipe::Wipe for HostName { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
-impl sdk__::typed::Typed for HostName { fn schema() -> &'static sdk__::schema::Node { &S__HostName } }
-pub static S__HostName: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 255 });
+pub struct GetStartReceiptRequest {
+    pub request_key: sdk__::typed::BoundedText<1, 128>,
+    pub target: super::super::logos::runtime::ModuleInstanceAddress,
+}
+impl sdk__::typed::Encode for GetStartReceiptRequest { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 2usize); sdk__::cbor::write_text(s__, "target"); sdk__::typed::Encode::encode(&self.target, s__); sdk__::cbor::write_text(s__, "request_key"); sdk__::cbor::write_text(s__, (&self.request_key).as_str());  } }
+impl sdk__::typed::FromValid for GetStartReceiptRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { request_key: <sdk__::typed::BoundedText<1, 128>>::new((v__.get("request_key")?).as_str()?).ok()?, target: <super::super::logos::runtime::ModuleInstanceAddress as sdk__::typed::FromValid>::from_valid(v__.get("target")?)?, }) } }
+impl sdk__::wipe::Wipe for GetStartReceiptRequest { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.request_key); sdk__::wipe::Wipe::wipe(&mut self.target); } }
+impl sdk__::typed::Typed for GetStartReceiptRequest { fn schema() -> &'static sdk__::schema::Node { &S__GetStartReceiptRequest } }
+pub static S__GetStartReceiptRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__120);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GetStartReceiptResponse {
+    pub intent_revision: ::core::option::Option<u64>,
+}
+impl sdk__::typed::Encode for GetStartReceiptResponse { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 0usize + usize::from(self.intent_revision.is_some())); if let ::core::option::Option::Some(x1__) = &self.intent_revision { sdk__::cbor::write_text(s__, "intent_revision"); sdk__::cbor::write_uint(s__, *(x1__)); }  } }
+impl sdk__::typed::FromValid for GetStartReceiptResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { intent_revision: match v__.get("intent_revision") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some((x1__).as_u64()?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
+impl sdk__::wipe::Wipe for GetStartReceiptResponse { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.intent_revision { sdk__::wipe::Wipe::wipe(x1__); } self.intent_revision = ::core::option::Option::None; } }
+impl sdk__::typed::Typed for GetStartReceiptResponse { fn schema() -> &'static sdk__::schema::Node { &S__GetStartReceiptResponse } }
+pub static S__GetStartReceiptResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__121);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InventoryChangedEvent {
     pub collection: InventoryCollection,
@@ -783,7 +883,7 @@ impl sdk__::typed::FromValid for InventoryChangedEvent { fn from_valid(v__: &sdk
 impl sdk__::wipe::Wipe for InventoryChangedEvent { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.collection); } }
 impl sdk__::typed::Typed for InventoryChangedEvent { fn schema() -> &'static sdk__::schema::Node { &S__InventoryChangedEvent } }
 impl sdk__::provider::Event for InventoryChangedEvent { const EVENT_ID: &'static ::core::ffi::CStr = c"logos.runtime_control.inventory_changed_event"; }
-pub static S__InventoryChangedEvent: sdk__::schema::Node = sdk__::schema::Node::Map(&F__119);
+pub static S__InventoryChangedEvent: sdk__::schema::Node = sdk__::schema::Node::Map(&F__122);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InventoryCollection {
     Routes,
@@ -795,7 +895,7 @@ impl sdk__::typed::Encode for InventoryCollection { fn encode(&self, s__: &mut d
 impl sdk__::typed::FromValid for InventoryCollection { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__InventoryCollection, v__)? { 0 => ::core::option::Option::Some(Self::Routes), 1 => ::core::option::Option::Some(Self::Modules), 2 => ::core::option::Option::Some(Self::ProviderExports), 3 => ::core::option::Option::Some(Self::RemoteListeners), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for InventoryCollection { fn wipe(&mut self) { match self { Self::Routes => {} Self::Modules => {} Self::ProviderExports => {} Self::RemoteListeners => {} }} }
 impl sdk__::typed::Typed for InventoryCollection { fn schema() -> &'static sdk__::schema::Node { &S__InventoryCollection } }
-pub static S__InventoryCollection: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__124, &P__130);
+pub static S__InventoryCollection: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__127, &P__133);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InvocationDescriptor {
     Arm0(InvocationDescriptor_Arm0),
@@ -805,7 +905,7 @@ impl sdk__::typed::Encode for InvocationDescriptor { fn encode(&self, s__: &mut 
 impl sdk__::typed::FromValid for InvocationDescriptor { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__InvocationDescriptor, v__)? { 0 => ::core::option::Option::Some(Self::Arm0(<InvocationDescriptor_Arm0 as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::Arm1(<InvocationDescriptor_Arm1 as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for InvocationDescriptor { fn wipe(&mut self) { match self { Self::Arm0(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Arm1(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
 impl sdk__::typed::Typed for InvocationDescriptor { fn schema() -> &'static sdk__::schema::Node { &S__InvocationDescriptor } }
-pub static S__InvocationDescriptor: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__131, &P__135);
+pub static S__InvocationDescriptor: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__134, &P__138);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InvocationDescriptor_Arm0 {
     pub path: Path,
@@ -815,19 +915,19 @@ impl sdk__::typed::Encode for InvocationDescriptor_Arm0 { fn encode(&self, s__: 
 impl sdk__::typed::FromValid for InvocationDescriptor_Arm0 { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { path: <Path as sdk__::typed::FromValid>::from_valid(v__.get("path")?)?, ticket: <[u8; 32]>::try_from((v__.get("ticket")?).as_bytes()?).ok()?, }) } }
 impl sdk__::wipe::Wipe for InvocationDescriptor_Arm0 { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.path); sdk__::wipe::Wipe::wipe(&mut self.ticket); } }
 impl sdk__::typed::Typed for InvocationDescriptor_Arm0 { fn schema() -> &'static sdk__::schema::Node { &S__InvocationDescriptor_Arm0 } }
-static S__InvocationDescriptor_Arm0: sdk__::schema::Node = sdk__::schema::Node::Map(&F__139);
+static S__InvocationDescriptor_Arm0: sdk__::schema::Node = sdk__::schema::Node::Map(&F__142);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InvocationDescriptor_Arm1 {
-    pub endpoint: RemoteListenerAddress,
+    pub endpoint: super::super::logos::runtime::RemoteListenerAddress,
     pub provider: super::super::logos::runtime::ModuleProviderId,
     pub runtime: super::super::logos::runtime::RuntimeInstanceId,
     pub ticket: [u8; 32],
 }
 impl sdk__::typed::Encode for InvocationDescriptor_Arm1 { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 5usize); sdk__::cbor::write_text(s__, "kind"); sdk__::cbor::write_text(s__, "remote-transport"); sdk__::cbor::write_text(s__, "ticket"); sdk__::cbor::write_bytes(s__, &self.ticket); sdk__::cbor::write_text(s__, "runtime"); sdk__::typed::Encode::encode(&self.runtime, s__); sdk__::cbor::write_text(s__, "endpoint"); sdk__::typed::Encode::encode(&self.endpoint, s__); sdk__::cbor::write_text(s__, "provider"); sdk__::typed::Encode::encode(&self.provider, s__);  } }
-impl sdk__::typed::FromValid for InvocationDescriptor_Arm1 { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { endpoint: <RemoteListenerAddress as sdk__::typed::FromValid>::from_valid(v__.get("endpoint")?)?, provider: <super::super::logos::runtime::ModuleProviderId as sdk__::typed::FromValid>::from_valid(v__.get("provider")?)?, runtime: <super::super::logos::runtime::RuntimeInstanceId as sdk__::typed::FromValid>::from_valid(v__.get("runtime")?)?, ticket: <[u8; 32]>::try_from((v__.get("ticket")?).as_bytes()?).ok()?, }) } }
+impl sdk__::typed::FromValid for InvocationDescriptor_Arm1 { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { endpoint: <super::super::logos::runtime::RemoteListenerAddress as sdk__::typed::FromValid>::from_valid(v__.get("endpoint")?)?, provider: <super::super::logos::runtime::ModuleProviderId as sdk__::typed::FromValid>::from_valid(v__.get("provider")?)?, runtime: <super::super::logos::runtime::RuntimeInstanceId as sdk__::typed::FromValid>::from_valid(v__.get("runtime")?)?, ticket: <[u8; 32]>::try_from((v__.get("ticket")?).as_bytes()?).ok()?, }) } }
 impl sdk__::wipe::Wipe for InvocationDescriptor_Arm1 { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.endpoint); sdk__::wipe::Wipe::wipe(&mut self.provider); sdk__::wipe::Wipe::wipe(&mut self.runtime); sdk__::wipe::Wipe::wipe(&mut self.ticket); } }
 impl sdk__::typed::Typed for InvocationDescriptor_Arm1 { fn schema() -> &'static sdk__::schema::Node { &S__InvocationDescriptor_Arm1 } }
-static S__InvocationDescriptor_Arm1: sdk__::schema::Node = sdk__::schema::Node::Map(&F__142);
+static S__InvocationDescriptor_Arm1: sdk__::schema::Node = sdk__::schema::Node::Map(&F__145);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListModulesRequest {
     pub cursor: ::core::option::Option<Cursor>,
@@ -839,7 +939,7 @@ impl sdk__::typed::Encode for ListModulesRequest { fn encode(&self, s__: &mut dy
 impl sdk__::typed::FromValid for ListModulesRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { cursor: match v__.get("cursor") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Cursor as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, instance: match v__.get("instance") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleInstanceId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, limit: match v__.get("limit") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<u16>::try_from((x1__).as_u64()?).ok()?), ::core::option::Option::None => ::core::option::Option::None }, module: match v__.get("module") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for ListModulesRequest { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.cursor { sdk__::wipe::Wipe::wipe(x1__); } self.cursor = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.instance { sdk__::wipe::Wipe::wipe(x1__); } self.instance = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.limit { sdk__::wipe::Wipe::wipe(x1__); } self.limit = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.module { sdk__::wipe::Wipe::wipe(x1__); } self.module = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for ListModulesRequest { fn schema() -> &'static sdk__::schema::Node { &S__ListModulesRequest } }
-pub static S__ListModulesRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__143);
+pub static S__ListModulesRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__146);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListModulesResponse {
     pub modules: ::std::vec::Vec<ModuleRecord>,
@@ -849,19 +949,19 @@ impl sdk__::typed::Encode for ListModulesResponse { fn encode(&self, s__: &mut d
 impl sdk__::typed::FromValid for ListModulesResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { modules: { let xs1__ = (v__.get("modules")?).as_array()?; let mut o1__: ::std::vec::Vec<ModuleRecord> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<ModuleRecord as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, next_cursor: match v__.get("next_cursor") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Cursor as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for ListModulesResponse { fn wipe(&mut self) { { let l1__ = &mut self.modules; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } if let ::core::option::Option::Some(x1__) = &mut self.next_cursor { sdk__::wipe::Wipe::wipe(x1__); } self.next_cursor = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for ListModulesResponse { fn schema() -> &'static sdk__::schema::Node { &S__ListModulesResponse } }
-pub static S__ListModulesResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__145);
+pub static S__ListModulesResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__148);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListProviderExportsRequest {
     pub cursor: ::core::option::Option<Cursor>,
     pub limit: ::core::option::Option<u16>,
-    pub listener: ::core::option::Option<RemoteListenerAddress>,
+    pub listener: ::core::option::Option<super::super::logos::runtime::RemoteListenerAddress>,
     pub provider: ::core::option::Option<super::super::logos::runtime::ModuleProviderAddress>,
 }
 impl sdk__::typed::Encode for ListProviderExportsRequest { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 0usize + usize::from(self.cursor.is_some()) + usize::from(self.limit.is_some()) + usize::from(self.listener.is_some()) + usize::from(self.provider.is_some())); if let ::core::option::Option::Some(x1__) = &self.limit { sdk__::cbor::write_text(s__, "limit"); sdk__::cbor::write_uint(s__, u64::from(*(x1__))); } if let ::core::option::Option::Some(x1__) = &self.cursor { sdk__::cbor::write_text(s__, "cursor"); sdk__::typed::Encode::encode(x1__, s__); } if let ::core::option::Option::Some(x1__) = &self.listener { sdk__::cbor::write_text(s__, "listener"); sdk__::typed::Encode::encode(x1__, s__); } if let ::core::option::Option::Some(x1__) = &self.provider { sdk__::cbor::write_text(s__, "provider"); sdk__::typed::Encode::encode(x1__, s__); }  } }
-impl sdk__::typed::FromValid for ListProviderExportsRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { cursor: match v__.get("cursor") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Cursor as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, limit: match v__.get("limit") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<u16>::try_from((x1__).as_u64()?).ok()?), ::core::option::Option::None => ::core::option::Option::None }, listener: match v__.get("listener") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<RemoteListenerAddress as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, provider: match v__.get("provider") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
+impl sdk__::typed::FromValid for ListProviderExportsRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { cursor: match v__.get("cursor") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Cursor as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, limit: match v__.get("limit") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<u16>::try_from((x1__).as_u64()?).ok()?), ::core::option::Option::None => ::core::option::Option::None }, listener: match v__.get("listener") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::RemoteListenerAddress as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, provider: match v__.get("provider") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for ListProviderExportsRequest { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.cursor { sdk__::wipe::Wipe::wipe(x1__); } self.cursor = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.limit { sdk__::wipe::Wipe::wipe(x1__); } self.limit = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.listener { sdk__::wipe::Wipe::wipe(x1__); } self.listener = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.provider { sdk__::wipe::Wipe::wipe(x1__); } self.provider = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for ListProviderExportsRequest { fn schema() -> &'static sdk__::schema::Node { &S__ListProviderExportsRequest } }
-pub static S__ListProviderExportsRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__146);
+pub static S__ListProviderExportsRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__149);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListProviderExportsResponse {
     pub exports: ::std::vec::Vec<ProviderExportRecord>,
@@ -871,7 +971,7 @@ impl sdk__::typed::Encode for ListProviderExportsResponse { fn encode(&self, s__
 impl sdk__::typed::FromValid for ListProviderExportsResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { exports: { let xs1__ = (v__.get("exports")?).as_array()?; let mut o1__: ::std::vec::Vec<ProviderExportRecord> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<ProviderExportRecord as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, next_cursor: match v__.get("next_cursor") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Cursor as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for ListProviderExportsResponse { fn wipe(&mut self) { { let l1__ = &mut self.exports; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } if let ::core::option::Option::Some(x1__) = &mut self.next_cursor { sdk__::wipe::Wipe::wipe(x1__); } self.next_cursor = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for ListProviderExportsResponse { fn schema() -> &'static sdk__::schema::Node { &S__ListProviderExportsResponse } }
-pub static S__ListProviderExportsResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__148);
+pub static S__ListProviderExportsResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__151);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListRemoteListenersRequest {
     pub cursor: ::core::option::Option<Cursor>,
@@ -881,7 +981,7 @@ impl sdk__::typed::Encode for ListRemoteListenersRequest { fn encode(&self, s__:
 impl sdk__::typed::FromValid for ListRemoteListenersRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { cursor: match v__.get("cursor") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Cursor as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, limit: match v__.get("limit") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<u16>::try_from((x1__).as_u64()?).ok()?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for ListRemoteListenersRequest { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.cursor { sdk__::wipe::Wipe::wipe(x1__); } self.cursor = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.limit { sdk__::wipe::Wipe::wipe(x1__); } self.limit = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for ListRemoteListenersRequest { fn schema() -> &'static sdk__::schema::Node { &S__ListRemoteListenersRequest } }
-pub static S__ListRemoteListenersRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__149);
+pub static S__ListRemoteListenersRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__152);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListRemoteListenersResponse {
     pub listeners: ::std::vec::Vec<RemoteListenerRecord>,
@@ -891,7 +991,7 @@ impl sdk__::typed::Encode for ListRemoteListenersResponse { fn encode(&self, s__
 impl sdk__::typed::FromValid for ListRemoteListenersResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { listeners: { let xs1__ = (v__.get("listeners")?).as_array()?; let mut o1__: ::std::vec::Vec<RemoteListenerRecord> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<RemoteListenerRecord as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, next_cursor: match v__.get("next_cursor") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Cursor as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for ListRemoteListenersResponse { fn wipe(&mut self) { { let l1__ = &mut self.listeners; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } if let ::core::option::Option::Some(x1__) = &mut self.next_cursor { sdk__::wipe::Wipe::wipe(x1__); } self.next_cursor = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for ListRemoteListenersResponse { fn schema() -> &'static sdk__::schema::Node { &S__ListRemoteListenersResponse } }
-pub static S__ListRemoteListenersResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__151);
+pub static S__ListRemoteListenersResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__154);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListRoutesRequest {
     pub cursor: ::core::option::Option<Cursor>,
@@ -903,7 +1003,7 @@ impl sdk__::typed::Encode for ListRoutesRequest { fn encode(&self, s__: &mut dyn
 impl sdk__::typed::FromValid for ListRoutesRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { cursor: match v__.get("cursor") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Cursor as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, limit: match v__.get("limit") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<u16>::try_from((x1__).as_u64()?).ok()?), ::core::option::Option::None => ::core::option::Option::None }, module: match v__.get("module") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, provider: match v__.get("provider") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for ListRoutesRequest { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.cursor { sdk__::wipe::Wipe::wipe(x1__); } self.cursor = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.limit { sdk__::wipe::Wipe::wipe(x1__); } self.limit = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.module { sdk__::wipe::Wipe::wipe(x1__); } self.module = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.provider { sdk__::wipe::Wipe::wipe(x1__); } self.provider = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for ListRoutesRequest { fn schema() -> &'static sdk__::schema::Node { &S__ListRoutesRequest } }
-pub static S__ListRoutesRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__152);
+pub static S__ListRoutesRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__155);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListRoutesResponse {
     pub next_cursor: ::core::option::Option<Cursor>,
@@ -913,7 +1013,7 @@ impl sdk__::typed::Encode for ListRoutesResponse { fn encode(&self, s__: &mut dy
 impl sdk__::typed::FromValid for ListRoutesResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { next_cursor: match v__.get("next_cursor") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Cursor as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, routes: { let xs1__ = (v__.get("routes")?).as_array()?; let mut o1__: ::std::vec::Vec<RouteRecord> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<RouteRecord as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, }) } }
 impl sdk__::wipe::Wipe for ListRoutesResponse { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.next_cursor { sdk__::wipe::Wipe::wipe(x1__); } self.next_cursor = ::core::option::Option::None; { let l1__ = &mut self.routes; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } } }
 impl sdk__::typed::Typed for ListRoutesResponse { fn schema() -> &'static sdk__::schema::Node { &S__ListRoutesResponse } }
-pub static S__ListRoutesResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__154);
+pub static S__ListRoutesResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__157);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Mode {
     Direct,
@@ -924,7 +1024,7 @@ impl sdk__::typed::Encode for Mode { fn encode(&self, s__: &mut dyn sdk__::cbor:
 impl sdk__::typed::FromValid for Mode { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__Mode, v__)? { 0 => ::core::option::Option::Some(Self::Direct), 1 => ::core::option::Option::Some(Self::LocalTransport), 2 => ::core::option::Option::Some(Self::RemoteTransport), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for Mode { fn wipe(&mut self) { match self { Self::Direct => {} Self::LocalTransport => {} Self::RemoteTransport => {} }} }
 impl sdk__::typed::Typed for Mode { fn schema() -> &'static sdk__::schema::Node { &S__Mode } }
-pub static S__Mode: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__158, &P__163);
+pub static S__Mode: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__161, &P__166);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModuleRecord {
     pub execution: ::core::option::Option<ExecutionState>,
@@ -945,7 +1045,7 @@ impl sdk__::typed::Encode for ModuleRecord { fn encode(&self, s__: &mut dyn sdk_
 impl sdk__::typed::FromValid for ModuleRecord { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { execution: match v__.get("execution") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<ExecutionState as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, extends: match v__.get("extends") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some({ let xs2__ = (x1__).as_array()?; let mut o2__: ::std::vec::Vec<sdk__::common::logos::SchemaCommitment> = ::std::vec::Vec::with_capacity(xs2__.len()); for x2__ in xs2__ { o2__.push(<sdk__::common::logos::SchemaCommitment as sdk__::typed::FromValid>::from_valid(x2__)?); } o2__ }), ::core::option::Option::None => ::core::option::Option::None }, failure: match v__.get("failure") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<FailureCode as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, implements: match v__.get("implements") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some({ let xs2__ = (x1__).as_array()?; let mut o2__: ::std::vec::Vec<sdk__::common::logos::SchemaCommitment> = ::std::vec::Vec::with_capacity(xs2__.len()); for x2__ in xs2__ { o2__.push(<sdk__::common::logos::SchemaCommitment as sdk__::typed::FromValid>::from_valid(x2__)?); } o2__ }), ::core::option::Option::None => ::core::option::Option::None }, instance: match v__.get("instance") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleInstanceId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, mode: <Mode as sdk__::typed::FromValid>::from_valid(v__.get("mode")?)?, module: <super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(v__.get("module")?)?, primary_contract: match v__.get("primary_contract") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<sdk__::common::logos::SchemaCommitment as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, provider: match v__.get("provider") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, reason: match v__.get("reason") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Reason as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, remote: match v__.get("remote") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<RemoteProviderTarget as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, state: <State as sdk__::typed::FromValid>::from_valid(v__.get("state")?)?, state_assignment: match v__.get("state_assignment") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleStateAssignmentId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for ModuleRecord { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.execution { sdk__::wipe::Wipe::wipe(x1__); } self.execution = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.extends { { let l2__ = x1__; for x2__ in l2__.iter_mut() { sdk__::wipe::Wipe::wipe(x2__); } sdk__::typed::wipe_storage(l2__); } } self.extends = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.failure { sdk__::wipe::Wipe::wipe(x1__); } self.failure = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.implements { { let l2__ = x1__; for x2__ in l2__.iter_mut() { sdk__::wipe::Wipe::wipe(x2__); } sdk__::typed::wipe_storage(l2__); } } self.implements = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.instance { sdk__::wipe::Wipe::wipe(x1__); } self.instance = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.mode); sdk__::wipe::Wipe::wipe(&mut self.module); if let ::core::option::Option::Some(x1__) = &mut self.primary_contract { sdk__::wipe::Wipe::wipe(x1__); } self.primary_contract = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.provider { sdk__::wipe::Wipe::wipe(x1__); } self.provider = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.reason { sdk__::wipe::Wipe::wipe(x1__); } self.reason = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.remote { sdk__::wipe::Wipe::wipe(x1__); } self.remote = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.state); if let ::core::option::Option::Some(x1__) = &mut self.state_assignment { sdk__::wipe::Wipe::wipe(x1__); } self.state_assignment = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for ModuleRecord { fn schema() -> &'static sdk__::schema::Node { &S__ModuleRecord } }
-pub static S__ModuleRecord: sdk__::schema::Node = sdk__::schema::Node::Map(&F__166);
+pub static S__ModuleRecord: sdk__::schema::Node = sdk__::schema::Node::Map(&F__169);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModuleStateChangedEvent {
     pub failure: ::core::option::Option<FailureCode>,
@@ -961,7 +1061,19 @@ impl sdk__::typed::FromValid for ModuleStateChangedEvent { fn from_valid(v__: &s
 impl sdk__::wipe::Wipe for ModuleStateChangedEvent { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.failure { sdk__::wipe::Wipe::wipe(x1__); } self.failure = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.instance { sdk__::wipe::Wipe::wipe(x1__); } self.instance = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.module); sdk__::wipe::Wipe::wipe(&mut self.new_state); sdk__::wipe::Wipe::wipe(&mut self.old_state); if let ::core::option::Option::Some(x1__) = &mut self.provider { sdk__::wipe::Wipe::wipe(x1__); } self.provider = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.reason { sdk__::wipe::Wipe::wipe(x1__); } self.reason = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for ModuleStateChangedEvent { fn schema() -> &'static sdk__::schema::Node { &S__ModuleStateChangedEvent } }
 impl sdk__::provider::Event for ModuleStateChangedEvent { const EVENT_ID: &'static ::core::ffi::CStr = c"logos.runtime_control.module_state_changed_event"; }
-pub static S__ModuleStateChangedEvent: sdk__::schema::Node = sdk__::schema::Node::Map(&F__167);
+pub static S__ModuleStateChangedEvent: sdk__::schema::Node = sdk__::schema::Node::Map(&F__170);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpenAdmissionResult {
+    pub admission: super::super::logos::runtime::AdmissionReference,
+    pub export: super::super::logos::runtime::ExportReference,
+    pub share_control_connection: bool,
+    pub valid_until: u64,
+}
+impl sdk__::typed::Encode for OpenAdmissionResult { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize); sdk__::cbor::write_text(s__, "export"); sdk__::typed::Encode::encode(&self.export, s__); sdk__::cbor::write_text(s__, "admission"); sdk__::typed::Encode::encode(&self.admission, s__); sdk__::cbor::write_text(s__, "valid_until"); sdk__::cbor::write_uint(s__, *(&self.valid_until)); sdk__::cbor::write_text(s__, "share_control_connection"); sdk__::cbor::write_bool(s__, *(&self.share_control_connection));  } }
+impl sdk__::typed::FromValid for OpenAdmissionResult { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { admission: <super::super::logos::runtime::AdmissionReference as sdk__::typed::FromValid>::from_valid(v__.get("admission")?)?, export: <super::super::logos::runtime::ExportReference as sdk__::typed::FromValid>::from_valid(v__.get("export")?)?, share_control_connection: (v__.get("share_control_connection")?).as_bool()?, valid_until: (v__.get("valid_until")?).as_u64()?, }) } }
+impl sdk__::wipe::Wipe for OpenAdmissionResult { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.admission); sdk__::wipe::Wipe::wipe(&mut self.export); sdk__::wipe::Wipe::wipe(&mut self.share_control_connection); sdk__::wipe::Wipe::wipe(&mut self.valid_until); } }
+impl sdk__::typed::Typed for OpenAdmissionResult { fn schema() -> &'static sdk__::schema::Node { &S__OpenAdmissionResult } }
+pub static S__OpenAdmissionResult: sdk__::schema::Node = sdk__::schema::Node::Map(&F__171);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Path(pub sdk__::typed::BoundedText<1, 4096>);
 impl sdk__::typed::Encode for Path { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
@@ -978,7 +1090,7 @@ impl sdk__::typed::Encode for PermissionSetting { fn encode(&self, s__: &mut dyn
 impl sdk__::typed::FromValid for PermissionSetting { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { constraints: <sdk__::typed::BoundedBytes<1, 1048576>>::new((v__.get("constraints")?).as_bytes()?).ok()?, permission: <sdk__::typed::BoundedText<1, 128>>::new((v__.get("permission")?).as_str()?).ok()?, }) } }
 impl sdk__::wipe::Wipe for PermissionSetting { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.constraints); sdk__::wipe::Wipe::wipe(&mut self.permission); } }
 impl sdk__::typed::Typed for PermissionSetting { fn schema() -> &'static sdk__::schema::Node { &S__PermissionSetting } }
-pub static S__PermissionSetting: sdk__::schema::Node = sdk__::schema::Node::Map(&F__170);
+pub static S__PermissionSetting: sdk__::schema::Node = sdk__::schema::Node::Map(&F__174);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PermissionSettingsChangedEvent {
     pub state: PermissionSettingsState,
@@ -989,7 +1101,7 @@ impl sdk__::typed::FromValid for PermissionSettingsChangedEvent { fn from_valid(
 impl sdk__::wipe::Wipe for PermissionSettingsChangedEvent { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.state); sdk__::wipe::Wipe::wipe(&mut self.target); } }
 impl sdk__::typed::Typed for PermissionSettingsChangedEvent { fn schema() -> &'static sdk__::schema::Node { &S__PermissionSettingsChangedEvent } }
 impl sdk__::provider::Event for PermissionSettingsChangedEvent { const EVENT_ID: &'static ::core::ffi::CStr = c"logos.runtime_control.permission_settings_changed_event"; }
-pub static S__PermissionSettingsChangedEvent: sdk__::schema::Node = sdk__::schema::Node::Map(&F__171);
+pub static S__PermissionSettingsChangedEvent: sdk__::schema::Node = sdk__::schema::Node::Map(&F__175);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PermissionSettingsState {
     pub application: PermissionSettingsState_Application,
@@ -1001,7 +1113,7 @@ impl sdk__::typed::Encode for PermissionSettingsState { fn encode(&self, s__: &m
 impl sdk__::typed::FromValid for PermissionSettingsState { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { application: <PermissionSettingsState_Application as sdk__::typed::FromValid>::from_valid(v__.get("application")?)?, failure: match v__.get("failure") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<FailureCode as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, permissions: { let xs1__ = (v__.get("permissions")?).as_array()?; let mut o1__: ::std::vec::Vec<PermissionSetting> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<PermissionSetting as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, revision: (v__.get("revision")?).as_u64()?, }) } }
 impl sdk__::wipe::Wipe for PermissionSettingsState { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.application); if let ::core::option::Option::Some(x1__) = &mut self.failure { sdk__::wipe::Wipe::wipe(x1__); } self.failure = ::core::option::Option::None; { let l1__ = &mut self.permissions; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } sdk__::wipe::Wipe::wipe(&mut self.revision); } }
 impl sdk__::typed::Typed for PermissionSettingsState { fn schema() -> &'static sdk__::schema::Node { &S__PermissionSettingsState } }
-pub static S__PermissionSettingsState: sdk__::schema::Node = sdk__::schema::Node::Map(&F__173);
+pub static S__PermissionSettingsState: sdk__::schema::Node = sdk__::schema::Node::Map(&F__177);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PermissionSettingsState_Application {
     Failed,
@@ -1012,25 +1124,18 @@ impl sdk__::typed::Encode for PermissionSettingsState_Application { fn encode(&s
 impl sdk__::typed::FromValid for PermissionSettingsState_Application { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__PermissionSettingsState_Application, v__)? { 0 => ::core::option::Option::Some(Self::Failed), 1 => ::core::option::Option::Some(Self::Applied), 2 => ::core::option::Option::Some(Self::Pending), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for PermissionSettingsState_Application { fn wipe(&mut self) { match self { Self::Failed => {} Self::Applied => {} Self::Pending => {} }} }
 impl sdk__::typed::Typed for PermissionSettingsState_Application { fn schema() -> &'static sdk__::schema::Node { &S__PermissionSettingsState_Application } }
-static S__PermissionSettingsState_Application: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__177, &P__182);
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Port(pub u16);
-impl sdk__::typed::Encode for Port { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_uint(s__, u64::from(*(&self.0))); } }
-impl sdk__::typed::FromValid for Port { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<u16>::try_from((v__).as_u64()?).ok()?)) } }
-impl sdk__::wipe::Wipe for Port { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
-impl sdk__::typed::Typed for Port { fn schema() -> &'static sdk__::schema::Node { &S__Port } }
-pub static S__Port: sdk__::schema::Node = sdk__::schema::Node::Uint(65535);
+static S__PermissionSettingsState_Application: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__181, &P__186);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProviderExportRecord {
     pub enabled: bool,
-    pub listener: RemoteListenerAddress,
+    pub listener: super::super::logos::runtime::RemoteListenerAddress,
     pub provider: super::super::logos::runtime::ModuleProviderAddress,
 }
 impl sdk__::typed::Encode for ProviderExportRecord { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize); sdk__::cbor::write_text(s__, "enabled"); sdk__::cbor::write_bool(s__, *(&self.enabled)); sdk__::cbor::write_text(s__, "listener"); sdk__::typed::Encode::encode(&self.listener, s__); sdk__::cbor::write_text(s__, "provider"); sdk__::typed::Encode::encode(&self.provider, s__);  } }
-impl sdk__::typed::FromValid for ProviderExportRecord { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { enabled: (v__.get("enabled")?).as_bool()?, listener: <RemoteListenerAddress as sdk__::typed::FromValid>::from_valid(v__.get("listener")?)?, provider: <super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(v__.get("provider")?)?, }) } }
+impl sdk__::typed::FromValid for ProviderExportRecord { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { enabled: (v__.get("enabled")?).as_bool()?, listener: <super::super::logos::runtime::RemoteListenerAddress as sdk__::typed::FromValid>::from_valid(v__.get("listener")?)?, provider: <super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(v__.get("provider")?)?, }) } }
 impl sdk__::wipe::Wipe for ProviderExportRecord { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.enabled); sdk__::wipe::Wipe::wipe(&mut self.listener); sdk__::wipe::Wipe::wipe(&mut self.provider); } }
 impl sdk__::typed::Typed for ProviderExportRecord { fn schema() -> &'static sdk__::schema::Node { &S__ProviderExportRecord } }
-pub static S__ProviderExportRecord: sdk__::schema::Node = sdk__::schema::Node::Map(&F__183);
+pub static S__ProviderExportRecord: sdk__::schema::Node = sdk__::schema::Node::Map(&F__187);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProviderRequirementCardinality {
     Single,
@@ -1040,20 +1145,7 @@ impl sdk__::typed::Encode for ProviderRequirementCardinality { fn encode(&self, 
 impl sdk__::typed::FromValid for ProviderRequirementCardinality { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__ProviderRequirementCardinality, v__)? { 0 => ::core::option::Option::Some(Self::Single), 1 => ::core::option::Option::Some(Self::AllRuntimeVisible), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for ProviderRequirementCardinality { fn wipe(&mut self) { match self { Self::Single => {} Self::AllRuntimeVisible => {} }} }
 impl sdk__::typed::Typed for ProviderRequirementCardinality { fn schema() -> &'static sdk__::schema::Node { &S__ProviderRequirementCardinality } }
-pub static S__ProviderRequirementCardinality: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__186, &P__190);
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct QuicRuntimeAddress {
-    pub alpn: ::core::option::Option<Alpn>,
-    pub host: HostName,
-    pub port: Port,
-    pub profile: ::core::option::Option<AddressProfile>,
-    pub server_name: ::core::option::Option<ServerName>,
-}
-impl sdk__::typed::Encode for QuicRuntimeAddress { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize + usize::from(self.alpn.is_some()) + usize::from(self.profile.is_some()) + usize::from(self.server_name.is_some())); if let ::core::option::Option::Some(x1__) = &self.alpn { sdk__::cbor::write_text(s__, "alpn"); sdk__::typed::Encode::encode(x1__, s__); } sdk__::cbor::write_text(s__, "host"); sdk__::typed::Encode::encode(&self.host, s__); sdk__::cbor::write_text(s__, "port"); sdk__::typed::Encode::encode(&self.port, s__); if let ::core::option::Option::Some(x1__) = &self.profile { sdk__::cbor::write_text(s__, "profile"); sdk__::typed::Encode::encode(x1__, s__); } sdk__::cbor::write_text(s__, "transport"); sdk__::cbor::write_text(s__, "quic"); if let ::core::option::Option::Some(x1__) = &self.server_name { sdk__::cbor::write_text(s__, "server_name"); sdk__::typed::Encode::encode(x1__, s__); }  } }
-impl sdk__::typed::FromValid for QuicRuntimeAddress { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { alpn: match v__.get("alpn") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Alpn as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, host: <HostName as sdk__::typed::FromValid>::from_valid(v__.get("host")?)?, port: <Port as sdk__::typed::FromValid>::from_valid(v__.get("port")?)?, profile: match v__.get("profile") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<AddressProfile as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, server_name: match v__.get("server_name") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<ServerName as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
-impl sdk__::wipe::Wipe for QuicRuntimeAddress { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.alpn { sdk__::wipe::Wipe::wipe(x1__); } self.alpn = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.host); sdk__::wipe::Wipe::wipe(&mut self.port); if let ::core::option::Option::Some(x1__) = &mut self.profile { sdk__::wipe::Wipe::wipe(x1__); } self.profile = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.server_name { sdk__::wipe::Wipe::wipe(x1__); } self.server_name = ::core::option::Option::None; } }
-impl sdk__::typed::Typed for QuicRuntimeAddress { fn schema() -> &'static sdk__::schema::Node { &S__QuicRuntimeAddress } }
-pub static S__QuicRuntimeAddress: sdk__::schema::Node = sdk__::schema::Node::Map(&F__192);
+pub static S__ProviderRequirementCardinality: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__190, &P__194);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reason(pub sdk__::typed::BoundedText<0, 512>);
 impl sdk__::typed::Encode for Reason { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
@@ -1071,7 +1163,7 @@ impl sdk__::typed::Encode for RecoverModuleRequest { fn encode(&self, s__: &mut 
 impl sdk__::typed::FromValid for RecoverModuleRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { expected_execution_revision: (v__.get("expected_execution_revision")?).as_u64()?, instance: <super::super::logos::runtime::ModuleInstanceId as sdk__::typed::FromValid>::from_valid(v__.get("instance")?)?, module: <super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(v__.get("module")?)?, }) } }
 impl sdk__::wipe::Wipe for RecoverModuleRequest { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.expected_execution_revision); sdk__::wipe::Wipe::wipe(&mut self.instance); sdk__::wipe::Wipe::wipe(&mut self.module); } }
 impl sdk__::typed::Typed for RecoverModuleRequest { fn schema() -> &'static sdk__::schema::Node { &S__RecoverModuleRequest } }
-pub static S__RecoverModuleRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__193);
+pub static S__RecoverModuleRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__195);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RecoverModuleResponse {
     MapError(RecoverModuleResponse_MapError),
@@ -1081,7 +1173,7 @@ impl sdk__::typed::Encode for RecoverModuleResponse { fn encode(&self, s__: &mut
 impl sdk__::typed::FromValid for RecoverModuleResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__RecoverModuleResponse, v__)? { 0 => ::core::option::Option::Some(Self::MapError(<RecoverModuleResponse_MapError as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::MapInstanceModuleState(<RecoverModuleResponse_MapInstanceModuleState as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for RecoverModuleResponse { fn wipe(&mut self) { match self { Self::MapError(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::MapInstanceModuleState(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
 impl sdk__::typed::Typed for RecoverModuleResponse { fn schema() -> &'static sdk__::schema::Node { &S__RecoverModuleResponse } }
-pub static S__RecoverModuleResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__194, &P__198);
+pub static S__RecoverModuleResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__196, &P__200);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecoverModuleResponse_MapError {
     pub error: Error,
@@ -1090,7 +1182,7 @@ impl sdk__::typed::Encode for RecoverModuleResponse_MapError { fn encode(&self, 
 impl sdk__::typed::FromValid for RecoverModuleResponse_MapError { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { error: <Error as sdk__::typed::FromValid>::from_valid(v__.get("error")?)?, }) } }
 impl sdk__::wipe::Wipe for RecoverModuleResponse_MapError { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.error); } }
 impl sdk__::typed::Typed for RecoverModuleResponse_MapError { fn schema() -> &'static sdk__::schema::Node { &S__RecoverModuleResponse_MapError } }
-static S__RecoverModuleResponse_MapError: sdk__::schema::Node = sdk__::schema::Node::Map(&F__199);
+static S__RecoverModuleResponse_MapError: sdk__::schema::Node = sdk__::schema::Node::Map(&F__201);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecoverModuleResponse_MapInstanceModuleState {
     pub instance: super::super::logos::runtime::ModuleInstanceId,
@@ -1101,28 +1193,18 @@ impl sdk__::typed::Encode for RecoverModuleResponse_MapInstanceModuleState { fn 
 impl sdk__::typed::FromValid for RecoverModuleResponse_MapInstanceModuleState { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { instance: <super::super::logos::runtime::ModuleInstanceId as sdk__::typed::FromValid>::from_valid(v__.get("instance")?)?, module: <super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(v__.get("module")?)?, state: <State as sdk__::typed::FromValid>::from_valid(v__.get("state")?)?, }) } }
 impl sdk__::wipe::Wipe for RecoverModuleResponse_MapInstanceModuleState { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.instance); sdk__::wipe::Wipe::wipe(&mut self.module); sdk__::wipe::Wipe::wipe(&mut self.state); } }
 impl sdk__::typed::Typed for RecoverModuleResponse_MapInstanceModuleState { fn schema() -> &'static sdk__::schema::Node { &S__RecoverModuleResponse_MapInstanceModuleState } }
-static S__RecoverModuleResponse_MapInstanceModuleState: sdk__::schema::Node = sdk__::schema::Node::Map(&F__200);
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum RemoteListenerAddress {
-    LogosNsRuntimeControlQuicRuntimeAddress(QuicRuntimeAddress),
-    LogosNsRuntimeControlTlsTcpRuntimeAddress(TlsTcpRuntimeAddress),
-}
-impl sdk__::typed::Encode for RemoteListenerAddress { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::LogosNsRuntimeControlQuicRuntimeAddress(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::LogosNsRuntimeControlTlsTcpRuntimeAddress(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } } } }
-impl sdk__::typed::FromValid for RemoteListenerAddress { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__RemoteListenerAddress, v__)? { 0 => ::core::option::Option::Some(Self::LogosNsRuntimeControlQuicRuntimeAddress(<QuicRuntimeAddress as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::LogosNsRuntimeControlTlsTcpRuntimeAddress(<TlsTcpRuntimeAddress as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
-impl sdk__::wipe::Wipe for RemoteListenerAddress { fn wipe(&mut self) { match self { Self::LogosNsRuntimeControlQuicRuntimeAddress(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::LogosNsRuntimeControlTlsTcpRuntimeAddress(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
-impl sdk__::typed::Typed for RemoteListenerAddress { fn schema() -> &'static sdk__::schema::Node { &S__RemoteListenerAddress } }
-pub static S__RemoteListenerAddress: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__201, &P__205);
+static S__RecoverModuleResponse_MapInstanceModuleState: sdk__::schema::Node = sdk__::schema::Node::Map(&F__202);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RemoteListenerRecord {
-    pub address: RemoteListenerAddress,
+    pub address: super::super::logos::runtime::RemoteListenerAddress,
     pub enabled: bool,
     pub runtime_control_enabled: bool,
 }
 impl sdk__::typed::Encode for RemoteListenerRecord { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize); sdk__::cbor::write_text(s__, "address"); sdk__::typed::Encode::encode(&self.address, s__); sdk__::cbor::write_text(s__, "enabled"); sdk__::cbor::write_bool(s__, *(&self.enabled)); sdk__::cbor::write_text(s__, "runtime_control_enabled"); sdk__::cbor::write_bool(s__, *(&self.runtime_control_enabled));  } }
-impl sdk__::typed::FromValid for RemoteListenerRecord { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { address: <RemoteListenerAddress as sdk__::typed::FromValid>::from_valid(v__.get("address")?)?, enabled: (v__.get("enabled")?).as_bool()?, runtime_control_enabled: (v__.get("runtime_control_enabled")?).as_bool()?, }) } }
+impl sdk__::typed::FromValid for RemoteListenerRecord { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { address: <super::super::logos::runtime::RemoteListenerAddress as sdk__::typed::FromValid>::from_valid(v__.get("address")?)?, enabled: (v__.get("enabled")?).as_bool()?, runtime_control_enabled: (v__.get("runtime_control_enabled")?).as_bool()?, }) } }
 impl sdk__::wipe::Wipe for RemoteListenerRecord { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.address); sdk__::wipe::Wipe::wipe(&mut self.enabled); sdk__::wipe::Wipe::wipe(&mut self.runtime_control_enabled); } }
 impl sdk__::typed::Typed for RemoteListenerRecord { fn schema() -> &'static sdk__::schema::Node { &S__RemoteListenerRecord } }
-pub static S__RemoteListenerRecord: sdk__::schema::Node = sdk__::schema::Node::Map(&F__206);
+pub static S__RemoteListenerRecord: sdk__::schema::Node = sdk__::schema::Node::Map(&F__203);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RemoteProviderTarget {
     pub module: ::core::option::Option<super::super::logos::runtime::ModuleName>,
@@ -1133,7 +1215,7 @@ impl sdk__::typed::Encode for RemoteProviderTarget { fn encode(&self, s__: &mut 
 impl sdk__::typed::FromValid for RemoteProviderTarget { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { module: match v__.get("module") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, provider: match v__.get("provider") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleProviderId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, runtime: <RuntimeEndpoint as sdk__::typed::FromValid>::from_valid(v__.get("runtime")?)?, }) } }
 impl sdk__::wipe::Wipe for RemoteProviderTarget { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.module { sdk__::wipe::Wipe::wipe(x1__); } self.module = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.provider { sdk__::wipe::Wipe::wipe(x1__); } self.provider = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.runtime); } }
 impl sdk__::typed::Typed for RemoteProviderTarget { fn schema() -> &'static sdk__::schema::Node { &S__RemoteProviderTarget } }
-pub static S__RemoteProviderTarget: sdk__::schema::Node = sdk__::schema::Node::Map(&F__207);
+pub static S__RemoteProviderTarget: sdk__::schema::Node = sdk__::schema::Node::Map(&F__204);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RenewRouteRequest {
     pub request_key: sdk__::typed::BoundedText<1, 128>,
@@ -1143,16 +1225,55 @@ impl sdk__::typed::Encode for RenewRouteRequest { fn encode(&self, s__: &mut dyn
 impl sdk__::typed::FromValid for RenewRouteRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { request_key: <sdk__::typed::BoundedText<1, 128>>::new((v__.get("request_key")?).as_str()?).ok()?, route: <super::super::logos::runtime::RouteId as sdk__::typed::FromValid>::from_valid(v__.get("route")?)?, }) } }
 impl sdk__::wipe::Wipe for RenewRouteRequest { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.request_key); sdk__::wipe::Wipe::wipe(&mut self.route); } }
 impl sdk__::typed::Typed for RenewRouteRequest { fn schema() -> &'static sdk__::schema::Node { &S__RenewRouteRequest } }
-pub static S__RenewRouteRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__209);
+pub static S__RenewRouteRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__206);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RenewRouteResponse {
     pub route: RouteRecord,
+    pub session: ::core::option::Option<RenewalSessionOutcome>,
 }
-impl sdk__::typed::Encode for RenewRouteResponse { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize); sdk__::cbor::write_text(s__, "route"); sdk__::typed::Encode::encode(&self.route, s__);  } }
-impl sdk__::typed::FromValid for RenewRouteResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { route: <RouteRecord as sdk__::typed::FromValid>::from_valid(v__.get("route")?)?, }) } }
-impl sdk__::wipe::Wipe for RenewRouteResponse { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.route); } }
+impl sdk__::typed::Encode for RenewRouteResponse { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize + usize::from(self.session.is_some())); sdk__::cbor::write_text(s__, "route"); sdk__::typed::Encode::encode(&self.route, s__); if let ::core::option::Option::Some(x1__) = &self.session { sdk__::cbor::write_text(s__, "session"); sdk__::typed::Encode::encode(x1__, s__); }  } }
+impl sdk__::typed::FromValid for RenewRouteResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { route: <RouteRecord as sdk__::typed::FromValid>::from_valid(v__.get("route")?)?, session: match v__.get("session") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<RenewalSessionOutcome as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
+impl sdk__::wipe::Wipe for RenewRouteResponse { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.route); if let ::core::option::Option::Some(x1__) = &mut self.session { sdk__::wipe::Wipe::wipe(x1__); } self.session = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for RenewRouteResponse { fn schema() -> &'static sdk__::schema::Node { &S__RenewRouteResponse } }
-pub static S__RenewRouteResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__210);
+pub static S__RenewRouteResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__207);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RenewalSessionContinued {
+    pub expires_at: u64,
+    pub revision: u64,
+    pub valid_for_ms: u64,
+}
+impl sdk__::typed::Encode for RenewalSessionContinued { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize); sdk__::cbor::write_text(s__, "outcome"); sdk__::cbor::write_text(s__, "continued"); sdk__::cbor::write_text(s__, "revision"); sdk__::cbor::write_uint(s__, *(&self.revision)); sdk__::cbor::write_text(s__, "expires_at"); sdk__::cbor::write_uint(s__, *(&self.expires_at)); sdk__::cbor::write_text(s__, "valid_for_ms"); sdk__::cbor::write_uint(s__, *(&self.valid_for_ms));  } }
+impl sdk__::typed::FromValid for RenewalSessionContinued { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { expires_at: (v__.get("expires_at")?).as_u64()?, revision: (v__.get("revision")?).as_u64()?, valid_for_ms: (v__.get("valid_for_ms")?).as_u64()?, }) } }
+impl sdk__::wipe::Wipe for RenewalSessionContinued { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.expires_at); sdk__::wipe::Wipe::wipe(&mut self.revision); sdk__::wipe::Wipe::wipe(&mut self.valid_for_ms); } }
+impl sdk__::typed::Typed for RenewalSessionContinued { fn schema() -> &'static sdk__::schema::Node { &S__RenewalSessionContinued } }
+pub static S__RenewalSessionContinued: sdk__::schema::Node = sdk__::schema::Node::Map(&F__209);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RenewalSessionNotContinued {
+}
+impl sdk__::typed::Encode for RenewalSessionNotContinued { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize); sdk__::cbor::write_text(s__, "outcome"); sdk__::cbor::write_text(s__, "not-continued");  } }
+impl sdk__::typed::FromValid for RenewalSessionNotContinued { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { }) } }
+impl sdk__::wipe::Wipe for RenewalSessionNotContinued { fn wipe(&mut self) { } }
+impl sdk__::typed::Typed for RenewalSessionNotContinued { fn schema() -> &'static sdk__::schema::Node { &S__RenewalSessionNotContinued } }
+pub static S__RenewalSessionNotContinued: sdk__::schema::Node = sdk__::schema::Node::Map(&F__211);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RenewalSessionOutcome {
+    LogosNsRuntimeControlRenewalSessionContinued(RenewalSessionContinued),
+    LogosNsRuntimeControlRenewalSessionUnconfirmed(RenewalSessionUnconfirmed),
+    LogosNsRuntimeControlRenewalSessionNotContinued(RenewalSessionNotContinued),
+}
+impl sdk__::typed::Encode for RenewalSessionOutcome { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::LogosNsRuntimeControlRenewalSessionContinued(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::LogosNsRuntimeControlRenewalSessionUnconfirmed(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::LogosNsRuntimeControlRenewalSessionNotContinued(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } } } }
+impl sdk__::typed::FromValid for RenewalSessionOutcome { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__RenewalSessionOutcome, v__)? { 0 => ::core::option::Option::Some(Self::LogosNsRuntimeControlRenewalSessionContinued(<RenewalSessionContinued as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::LogosNsRuntimeControlRenewalSessionUnconfirmed(<RenewalSessionUnconfirmed as sdk__::typed::FromValid>::from_valid(v__)?)), 2 => ::core::option::Option::Some(Self::LogosNsRuntimeControlRenewalSessionNotContinued(<RenewalSessionNotContinued as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
+impl sdk__::wipe::Wipe for RenewalSessionOutcome { fn wipe(&mut self) { match self { Self::LogosNsRuntimeControlRenewalSessionContinued(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::LogosNsRuntimeControlRenewalSessionUnconfirmed(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::LogosNsRuntimeControlRenewalSessionNotContinued(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
+impl sdk__::typed::Typed for RenewalSessionOutcome { fn schema() -> &'static sdk__::schema::Node { &S__RenewalSessionOutcome } }
+pub static S__RenewalSessionOutcome: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__212, &P__219);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RenewalSessionUnconfirmed {
+}
+impl sdk__::typed::Encode for RenewalSessionUnconfirmed { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize); sdk__::cbor::write_text(s__, "outcome"); sdk__::cbor::write_text(s__, "unconfirmed");  } }
+impl sdk__::typed::FromValid for RenewalSessionUnconfirmed { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { }) } }
+impl sdk__::wipe::Wipe for RenewalSessionUnconfirmed { fn wipe(&mut self) { } }
+impl sdk__::typed::Typed for RenewalSessionUnconfirmed { fn schema() -> &'static sdk__::schema::Node { &S__RenewalSessionUnconfirmed } }
+pub static S__RenewalSessionUnconfirmed: sdk__::schema::Node = sdk__::schema::Node::Map(&F__221);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReportFailureRequest {
     pub reason: ::core::option::Option<Reason>,
@@ -1161,7 +1282,7 @@ impl sdk__::typed::Encode for ReportFailureRequest { fn encode(&self, s__: &mut 
 impl sdk__::typed::FromValid for ReportFailureRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { reason: match v__.get("reason") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Reason as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for ReportFailureRequest { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.reason { sdk__::wipe::Wipe::wipe(x1__); } self.reason = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for ReportFailureRequest { fn schema() -> &'static sdk__::schema::Node { &S__ReportFailureRequest } }
-pub static S__ReportFailureRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__211);
+pub static S__ReportFailureRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__222);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReportFailureResponse {
 }
@@ -1169,7 +1290,7 @@ impl sdk__::typed::Encode for ReportFailureResponse { fn encode(&self, s__: &mut
 impl sdk__::typed::FromValid for ReportFailureResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { }) } }
 impl sdk__::wipe::Wipe for ReportFailureResponse { fn wipe(&mut self) { } }
 impl sdk__::typed::Typed for ReportFailureResponse { fn schema() -> &'static sdk__::schema::Node { &S__ReportFailureResponse } }
-pub static S__ReportFailureResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__212);
+pub static S__ReportFailureResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__223);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RetireModuleRequest {
     pub expected_execution_revision: u64,
@@ -1179,7 +1300,7 @@ impl sdk__::typed::Encode for RetireModuleRequest { fn encode(&self, s__: &mut d
 impl sdk__::typed::FromValid for RetireModuleRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { expected_execution_revision: (v__.get("expected_execution_revision")?).as_u64()?, target: <super::super::logos::runtime::ModuleInstanceAddress as sdk__::typed::FromValid>::from_valid(v__.get("target")?)?, }) } }
 impl sdk__::wipe::Wipe for RetireModuleRequest { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.expected_execution_revision); sdk__::wipe::Wipe::wipe(&mut self.target); } }
 impl sdk__::typed::Typed for RetireModuleRequest { fn schema() -> &'static sdk__::schema::Node { &S__RetireModuleRequest } }
-pub static S__RetireModuleRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__213);
+pub static S__RetireModuleRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__224);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RetireModuleResponse {
     Map(RetireModuleResponse_Map),
@@ -1189,7 +1310,7 @@ impl sdk__::typed::Encode for RetireModuleResponse { fn encode(&self, s__: &mut 
 impl sdk__::typed::FromValid for RetireModuleResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__RetireModuleResponse, v__)? { 0 => ::core::option::Option::Some(Self::Map(<RetireModuleResponse_Map as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::MapError(<RetireModuleResponse_MapError as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for RetireModuleResponse { fn wipe(&mut self) { match self { Self::Map(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::MapError(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
 impl sdk__::typed::Typed for RetireModuleResponse { fn schema() -> &'static sdk__::schema::Node { &S__RetireModuleResponse } }
-pub static S__RetireModuleResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__214, &P__218);
+pub static S__RetireModuleResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__225, &P__229);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RetireModuleResponse_Map {
 }
@@ -1197,7 +1318,7 @@ impl sdk__::typed::Encode for RetireModuleResponse_Map { fn encode(&self, s__: &
 impl sdk__::typed::FromValid for RetireModuleResponse_Map { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { }) } }
 impl sdk__::wipe::Wipe for RetireModuleResponse_Map { fn wipe(&mut self) { } }
 impl sdk__::typed::Typed for RetireModuleResponse_Map { fn schema() -> &'static sdk__::schema::Node { &S__RetireModuleResponse_Map } }
-static S__RetireModuleResponse_Map: sdk__::schema::Node = sdk__::schema::Node::Map(&F__219);
+static S__RetireModuleResponse_Map: sdk__::schema::Node = sdk__::schema::Node::Map(&F__230);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RetireModuleResponse_MapError {
     pub error: Error,
@@ -1206,7 +1327,7 @@ impl sdk__::typed::Encode for RetireModuleResponse_MapError { fn encode(&self, s
 impl sdk__::typed::FromValid for RetireModuleResponse_MapError { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { error: <Error as sdk__::typed::FromValid>::from_valid(v__.get("error")?)?, }) } }
 impl sdk__::wipe::Wipe for RetireModuleResponse_MapError { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.error); } }
 impl sdk__::typed::Typed for RetireModuleResponse_MapError { fn schema() -> &'static sdk__::schema::Node { &S__RetireModuleResponse_MapError } }
-static S__RetireModuleResponse_MapError: sdk__::schema::Node = sdk__::schema::Node::Map(&F__220);
+static S__RetireModuleResponse_MapError: sdk__::schema::Node = sdk__::schema::Node::Map(&F__231);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RouteAccess {
     pub methods: ::core::option::Option<::std::vec::Vec<[u8; 32]>>,
@@ -1217,7 +1338,7 @@ impl sdk__::typed::Encode for RouteAccess { fn encode(&self, s__: &mut dyn sdk__
 impl sdk__::typed::FromValid for RouteAccess { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { methods: match v__.get("methods") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some({ let xs2__ = (x1__).as_array()?; let mut o2__: ::std::vec::Vec<[u8; 32]> = ::std::vec::Vec::with_capacity(xs2__.len()); for x2__ in xs2__ { o2__.push(<[u8; 32]>::try_from((x2__).as_bytes()?).ok()?); } o2__ }), ::core::option::Option::None => ::core::option::Option::None }, publish_events: match v__.get("publish_events") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some({ let xs2__ = (x1__).as_array()?; let mut o2__: ::std::vec::Vec<[u8; 32]> = ::std::vec::Vec::with_capacity(xs2__.len()); for x2__ in xs2__ { o2__.push(<[u8; 32]>::try_from((x2__).as_bytes()?).ok()?); } o2__ }), ::core::option::Option::None => ::core::option::Option::None }, subscribe_events: match v__.get("subscribe_events") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some({ let xs2__ = (x1__).as_array()?; let mut o2__: ::std::vec::Vec<[u8; 32]> = ::std::vec::Vec::with_capacity(xs2__.len()); for x2__ in xs2__ { o2__.push(<[u8; 32]>::try_from((x2__).as_bytes()?).ok()?); } o2__ }), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for RouteAccess { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.methods { { let l2__ = x1__; for x2__ in l2__.iter_mut() { sdk__::wipe::Wipe::wipe(x2__); } sdk__::typed::wipe_storage(l2__); } } self.methods = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.publish_events { { let l2__ = x1__; for x2__ in l2__.iter_mut() { sdk__::wipe::Wipe::wipe(x2__); } sdk__::typed::wipe_storage(l2__); } } self.publish_events = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.subscribe_events { { let l2__ = x1__; for x2__ in l2__.iter_mut() { sdk__::wipe::Wipe::wipe(x2__); } sdk__::typed::wipe_storage(l2__); } } self.subscribe_events = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for RouteAccess { fn schema() -> &'static sdk__::schema::Node { &S__RouteAccess } }
-pub static S__RouteAccess: sdk__::schema::Node = sdk__::schema::Node::Map(&F__227);
+pub static S__RouteAccess: sdk__::schema::Node = sdk__::schema::Node::Map(&F__238);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RouteContinuation {
     pub provider: super::super::logos::runtime::ModuleProviderAddress,
@@ -1227,7 +1348,7 @@ impl sdk__::typed::Encode for RouteContinuation { fn encode(&self, s__: &mut dyn
 impl sdk__::typed::FromValid for RouteContinuation { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { provider: <super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(v__.get("provider")?)?, target: <RemoteProviderTarget as sdk__::typed::FromValid>::from_valid(v__.get("target")?)?, }) } }
 impl sdk__::wipe::Wipe for RouteContinuation { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.provider); sdk__::wipe::Wipe::wipe(&mut self.target); } }
 impl sdk__::typed::Typed for RouteContinuation { fn schema() -> &'static sdk__::schema::Node { &S__RouteContinuation } }
-pub static S__RouteContinuation: sdk__::schema::Node = sdk__::schema::Node::Map(&F__228);
+pub static S__RouteContinuation: sdk__::schema::Node = sdk__::schema::Node::Map(&F__239);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RouteFailure {
     pub code: FailureCode,
@@ -1237,11 +1358,11 @@ impl sdk__::typed::Encode for RouteFailure { fn encode(&self, s__: &mut dyn sdk_
 impl sdk__::typed::FromValid for RouteFailure { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { code: <FailureCode as sdk__::typed::FromValid>::from_valid(v__.get("code")?)?, message: match v__.get("message") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Reason as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for RouteFailure { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.code); if let ::core::option::Option::Some(x1__) = &mut self.message { sdk__::wipe::Wipe::wipe(x1__); } self.message = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for RouteFailure { fn schema() -> &'static sdk__::schema::Node { &S__RouteFailure } }
-pub static S__RouteFailure: sdk__::schema::Node = sdk__::schema::Node::Map(&F__229);
+pub static S__RouteFailure: sdk__::schema::Node = sdk__::schema::Node::Map(&F__240);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RouteRecord {
     pub access: RouteAccess,
-    pub consumer: super::super::logos::runtime::ModuleInstanceAddress,
+    pub consumer: super::super::logos::runtime::ConsumerReference,
     pub decision_id: ::core::option::Option<DecisionId>,
     pub expected_contract: ::core::option::Option<sdk__::common::logos::SchemaCommitment>,
     pub expires_at: ::core::option::Option<u64>,
@@ -1254,10 +1375,10 @@ pub struct RouteRecord {
     pub target_provider: super::super::logos::runtime::ModuleProviderAddress,
 }
 impl sdk__::typed::Encode for RouteRecord { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 6usize + usize::from(self.decision_id.is_some()) + usize::from(self.expected_contract.is_some()) + usize::from(self.expires_at.is_some()) + usize::from(self.failure.is_some()) + usize::from(self.instance.is_some()) + usize::from(self.invocation.is_some())); sdk__::cbor::write_text(s__, "route"); sdk__::typed::Encode::encode(&self.route, s__); sdk__::cbor::write_text(s__, "state"); sdk__::typed::Encode::encode(&self.state, s__); sdk__::cbor::write_text(s__, "access"); sdk__::typed::Encode::encode(&self.access, s__); sdk__::cbor::write_text(s__, "module"); sdk__::typed::Encode::encode(&self.module, s__); if let ::core::option::Option::Some(x1__) = &self.failure { sdk__::cbor::write_text(s__, "failure"); sdk__::typed::Encode::encode(x1__, s__); } sdk__::cbor::write_text(s__, "consumer"); sdk__::typed::Encode::encode(&self.consumer, s__); if let ::core::option::Option::Some(x1__) = &self.instance { sdk__::cbor::write_text(s__, "instance"); sdk__::typed::Encode::encode(x1__, s__); } if let ::core::option::Option::Some(x1__) = &self.expires_at { sdk__::cbor::write_text(s__, "expires_at"); sdk__::cbor::write_uint(s__, *(x1__)); } if let ::core::option::Option::Some(x1__) = &self.invocation { sdk__::cbor::write_text(s__, "invocation"); sdk__::typed::Encode::encode(x1__, s__); } if let ::core::option::Option::Some(x1__) = &self.decision_id { sdk__::cbor::write_text(s__, "decision_id"); sdk__::typed::Encode::encode(x1__, s__); } sdk__::cbor::write_text(s__, "target_provider"); sdk__::typed::Encode::encode(&self.target_provider, s__); if let ::core::option::Option::Some(x1__) = &self.expected_contract { sdk__::cbor::write_text(s__, "expected_contract"); sdk__::typed::Encode::encode(x1__, s__); }  } }
-impl sdk__::typed::FromValid for RouteRecord { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { access: <RouteAccess as sdk__::typed::FromValid>::from_valid(v__.get("access")?)?, consumer: <super::super::logos::runtime::ModuleInstanceAddress as sdk__::typed::FromValid>::from_valid(v__.get("consumer")?)?, decision_id: match v__.get("decision_id") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<DecisionId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, expected_contract: match v__.get("expected_contract") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<sdk__::common::logos::SchemaCommitment as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, expires_at: match v__.get("expires_at") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some((x1__).as_u64()?), ::core::option::Option::None => ::core::option::Option::None }, failure: match v__.get("failure") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<RouteFailure as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, instance: match v__.get("instance") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleInstanceId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, invocation: match v__.get("invocation") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<InvocationDescriptor as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, module: <super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(v__.get("module")?)?, route: <super::super::logos::runtime::RouteId as sdk__::typed::FromValid>::from_valid(v__.get("route")?)?, state: <RouteState as sdk__::typed::FromValid>::from_valid(v__.get("state")?)?, target_provider: <super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(v__.get("target_provider")?)?, }) } }
+impl sdk__::typed::FromValid for RouteRecord { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { access: <RouteAccess as sdk__::typed::FromValid>::from_valid(v__.get("access")?)?, consumer: <super::super::logos::runtime::ConsumerReference as sdk__::typed::FromValid>::from_valid(v__.get("consumer")?)?, decision_id: match v__.get("decision_id") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<DecisionId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, expected_contract: match v__.get("expected_contract") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<sdk__::common::logos::SchemaCommitment as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, expires_at: match v__.get("expires_at") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some((x1__).as_u64()?), ::core::option::Option::None => ::core::option::Option::None }, failure: match v__.get("failure") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<RouteFailure as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, instance: match v__.get("instance") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleInstanceId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, invocation: match v__.get("invocation") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<InvocationDescriptor as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, module: <super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(v__.get("module")?)?, route: <super::super::logos::runtime::RouteId as sdk__::typed::FromValid>::from_valid(v__.get("route")?)?, state: <RouteState as sdk__::typed::FromValid>::from_valid(v__.get("state")?)?, target_provider: <super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(v__.get("target_provider")?)?, }) } }
 impl sdk__::wipe::Wipe for RouteRecord { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.access); sdk__::wipe::Wipe::wipe(&mut self.consumer); if let ::core::option::Option::Some(x1__) = &mut self.decision_id { sdk__::wipe::Wipe::wipe(x1__); } self.decision_id = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.expected_contract { sdk__::wipe::Wipe::wipe(x1__); } self.expected_contract = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.expires_at { sdk__::wipe::Wipe::wipe(x1__); } self.expires_at = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.failure { sdk__::wipe::Wipe::wipe(x1__); } self.failure = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.instance { sdk__::wipe::Wipe::wipe(x1__); } self.instance = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.invocation { sdk__::wipe::Wipe::wipe(x1__); } self.invocation = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.module); sdk__::wipe::Wipe::wipe(&mut self.route); sdk__::wipe::Wipe::wipe(&mut self.state); sdk__::wipe::Wipe::wipe(&mut self.target_provider); } }
 impl sdk__::typed::Typed for RouteRecord { fn schema() -> &'static sdk__::schema::Node { &S__RouteRecord } }
-pub static S__RouteRecord: sdk__::schema::Node = sdk__::schema::Node::Map(&F__230);
+pub static S__RouteRecord: sdk__::schema::Node = sdk__::schema::Node::Map(&F__241);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RouteState {
     Ready,
@@ -1270,7 +1391,7 @@ impl sdk__::typed::Encode for RouteState { fn encode(&self, s__: &mut dyn sdk__:
 impl sdk__::typed::FromValid for RouteState { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__RouteState, v__)? { 0 => ::core::option::Option::Some(Self::Ready), 1 => ::core::option::Option::Some(Self::Closed), 2 => ::core::option::Option::Some(Self::Failed), 3 => ::core::option::Option::Some(Self::Revoked), 4 => ::core::option::Option::Some(Self::Establishing), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for RouteState { fn wipe(&mut self) { match self { Self::Ready => {} Self::Closed => {} Self::Failed => {} Self::Revoked => {} Self::Establishing => {} }} }
 impl sdk__::typed::Typed for RouteState { fn schema() -> &'static sdk__::schema::Node { &S__RouteState } }
-pub static S__RouteState: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__236, &P__243);
+pub static S__RouteState: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__247, &P__254);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RouteStateChangedEvent {
     pub module: ::core::option::Option<super::super::logos::runtime::ModuleName>,
@@ -1285,18 +1406,18 @@ impl sdk__::typed::FromValid for RouteStateChangedEvent { fn from_valid(v__: &sd
 impl sdk__::wipe::Wipe for RouteStateChangedEvent { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.module { sdk__::wipe::Wipe::wipe(x1__); } self.module = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.new_state); sdk__::wipe::Wipe::wipe(&mut self.old_state); if let ::core::option::Option::Some(x1__) = &mut self.provider { sdk__::wipe::Wipe::wipe(x1__); } self.provider = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.reason { sdk__::wipe::Wipe::wipe(x1__); } self.reason = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.route); } }
 impl sdk__::typed::Typed for RouteStateChangedEvent { fn schema() -> &'static sdk__::schema::Node { &S__RouteStateChangedEvent } }
 impl sdk__::provider::Event for RouteStateChangedEvent { const EVENT_ID: &'static ::core::ffi::CStr = c"logos.runtime_control.route_state_changed_event"; }
-pub static S__RouteStateChangedEvent: sdk__::schema::Node = sdk__::schema::Node::Map(&F__244);
+pub static S__RouteStateChangedEvent: sdk__::schema::Node = sdk__::schema::Node::Map(&F__255);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RuntimeAddress {
-    LogosNsRuntimeControlQuicRuntimeAddress(QuicRuntimeAddress),
-    LogosNsRuntimeControlTlsTcpRuntimeAddress(TlsTcpRuntimeAddress),
     LogosNsRuntimeControlUnixStreamRuntimeAddress(UnixStreamRuntimeAddress),
+    LogosNsRuntimeTlsTcpRuntimeAddress(super::super::logos::runtime::TlsTcpRuntimeAddress),
+    LogosNsRuntimeQuicRuntimeAddress(super::super::logos::runtime::QuicRuntimeAddress),
 }
-impl sdk__::typed::Encode for RuntimeAddress { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::LogosNsRuntimeControlQuicRuntimeAddress(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::LogosNsRuntimeControlTlsTcpRuntimeAddress(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::LogosNsRuntimeControlUnixStreamRuntimeAddress(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } } } }
-impl sdk__::typed::FromValid for RuntimeAddress { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__RuntimeAddress, v__)? { 0 => ::core::option::Option::Some(Self::LogosNsRuntimeControlQuicRuntimeAddress(<QuicRuntimeAddress as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::LogosNsRuntimeControlTlsTcpRuntimeAddress(<TlsTcpRuntimeAddress as sdk__::typed::FromValid>::from_valid(v__)?)), 2 => ::core::option::Option::Some(Self::LogosNsRuntimeControlUnixStreamRuntimeAddress(<UnixStreamRuntimeAddress as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
-impl sdk__::wipe::Wipe for RuntimeAddress { fn wipe(&mut self) { match self { Self::LogosNsRuntimeControlQuicRuntimeAddress(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::LogosNsRuntimeControlTlsTcpRuntimeAddress(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::LogosNsRuntimeControlUnixStreamRuntimeAddress(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
+impl sdk__::typed::Encode for RuntimeAddress { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::LogosNsRuntimeControlUnixStreamRuntimeAddress(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::LogosNsRuntimeTlsTcpRuntimeAddress(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::LogosNsRuntimeQuicRuntimeAddress(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } } } }
+impl sdk__::typed::FromValid for RuntimeAddress { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__RuntimeAddress, v__)? { 0 => ::core::option::Option::Some(Self::LogosNsRuntimeControlUnixStreamRuntimeAddress(<UnixStreamRuntimeAddress as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::LogosNsRuntimeTlsTcpRuntimeAddress(<super::super::logos::runtime::TlsTcpRuntimeAddress as sdk__::typed::FromValid>::from_valid(v__)?)), 2 => ::core::option::Option::Some(Self::LogosNsRuntimeQuicRuntimeAddress(<super::super::logos::runtime::QuicRuntimeAddress as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
+impl sdk__::wipe::Wipe for RuntimeAddress { fn wipe(&mut self) { match self { Self::LogosNsRuntimeControlUnixStreamRuntimeAddress(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::LogosNsRuntimeTlsTcpRuntimeAddress(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::LogosNsRuntimeQuicRuntimeAddress(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
 impl sdk__::typed::Typed for RuntimeAddress { fn schema() -> &'static sdk__::schema::Node { &S__RuntimeAddress } }
-pub static S__RuntimeAddress: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__245, &P__252);
+pub static S__RuntimeAddress: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__256, &P__263);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuntimeEndpoint {
     pub address: RuntimeAddress,
@@ -1306,14 +1427,7 @@ impl sdk__::typed::Encode for RuntimeEndpoint { fn encode(&self, s__: &mut dyn s
 impl sdk__::typed::FromValid for RuntimeEndpoint { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { address: <RuntimeAddress as sdk__::typed::FromValid>::from_valid(v__.get("address")?)?, runtime_instance_id: match v__.get("runtime_instance_id") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::RuntimeInstanceId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for RuntimeEndpoint { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.address); if let ::core::option::Option::Some(x1__) = &mut self.runtime_instance_id { sdk__::wipe::Wipe::wipe(x1__); } self.runtime_instance_id = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for RuntimeEndpoint { fn schema() -> &'static sdk__::schema::Node { &S__RuntimeEndpoint } }
-pub static S__RuntimeEndpoint: sdk__::schema::Node = sdk__::schema::Node::Map(&F__253);
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ServerName(pub sdk__::typed::BoundedText<1, 255>);
-impl sdk__::typed::Encode for ServerName { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
-impl sdk__::typed::FromValid for ServerName { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<1, 255>>::new((v__).as_str()?).ok()?)) } }
-impl sdk__::wipe::Wipe for ServerName { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
-impl sdk__::typed::Typed for ServerName { fn schema() -> &'static sdk__::schema::Node { &S__ServerName } }
-pub static S__ServerName: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 255 });
+pub static S__RuntimeEndpoint: sdk__::schema::Node = sdk__::schema::Node::Map(&F__264);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SetProviderExportRequest {
     pub export: ProviderExportRecord,
@@ -1322,7 +1436,7 @@ impl sdk__::typed::Encode for SetProviderExportRequest { fn encode(&self, s__: &
 impl sdk__::typed::FromValid for SetProviderExportRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { export: <ProviderExportRecord as sdk__::typed::FromValid>::from_valid(v__.get("export")?)?, }) } }
 impl sdk__::wipe::Wipe for SetProviderExportRequest { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.export); } }
 impl sdk__::typed::Typed for SetProviderExportRequest { fn schema() -> &'static sdk__::schema::Node { &S__SetProviderExportRequest } }
-pub static S__SetProviderExportRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__254);
+pub static S__SetProviderExportRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__265);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SetProviderExportResponse {
     pub export: ProviderExportRecord,
@@ -1331,7 +1445,7 @@ impl sdk__::typed::Encode for SetProviderExportResponse { fn encode(&self, s__: 
 impl sdk__::typed::FromValid for SetProviderExportResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { export: <ProviderExportRecord as sdk__::typed::FromValid>::from_valid(v__.get("export")?)?, }) } }
 impl sdk__::wipe::Wipe for SetProviderExportResponse { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.export); } }
 impl sdk__::typed::Typed for SetProviderExportResponse { fn schema() -> &'static sdk__::schema::Node { &S__SetProviderExportResponse } }
-pub static S__SetProviderExportResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__255);
+pub static S__SetProviderExportResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__266);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SetRemoteListenerRequest {
     pub listener: RemoteListenerRecord,
@@ -1340,7 +1454,7 @@ impl sdk__::typed::Encode for SetRemoteListenerRequest { fn encode(&self, s__: &
 impl sdk__::typed::FromValid for SetRemoteListenerRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { listener: <RemoteListenerRecord as sdk__::typed::FromValid>::from_valid(v__.get("listener")?)?, }) } }
 impl sdk__::wipe::Wipe for SetRemoteListenerRequest { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.listener); } }
 impl sdk__::typed::Typed for SetRemoteListenerRequest { fn schema() -> &'static sdk__::schema::Node { &S__SetRemoteListenerRequest } }
-pub static S__SetRemoteListenerRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__256);
+pub static S__SetRemoteListenerRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__267);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SetRemoteListenerResponse {
     pub listener: RemoteListenerRecord,
@@ -1349,7 +1463,7 @@ impl sdk__::typed::Encode for SetRemoteListenerResponse { fn encode(&self, s__: 
 impl sdk__::typed::FromValid for SetRemoteListenerResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { listener: <RemoteListenerRecord as sdk__::typed::FromValid>::from_valid(v__.get("listener")?)?, }) } }
 impl sdk__::wipe::Wipe for SetRemoteListenerResponse { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.listener); } }
 impl sdk__::typed::Typed for SetRemoteListenerResponse { fn schema() -> &'static sdk__::schema::Node { &S__SetRemoteListenerResponse } }
-pub static S__SetRemoteListenerResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__257);
+pub static S__SetRemoteListenerResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__268);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShutdownRuntimeRequest {
 }
@@ -1357,7 +1471,7 @@ impl sdk__::typed::Encode for ShutdownRuntimeRequest { fn encode(&self, s__: &mu
 impl sdk__::typed::FromValid for ShutdownRuntimeRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { }) } }
 impl sdk__::wipe::Wipe for ShutdownRuntimeRequest { fn wipe(&mut self) { } }
 impl sdk__::typed::Typed for ShutdownRuntimeRequest { fn schema() -> &'static sdk__::schema::Node { &S__ShutdownRuntimeRequest } }
-pub static S__ShutdownRuntimeRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__258);
+pub static S__ShutdownRuntimeRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__269);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShutdownRuntimeResponse {
 }
@@ -1365,19 +1479,20 @@ impl sdk__::typed::Encode for ShutdownRuntimeResponse { fn encode(&self, s__: &m
 impl sdk__::typed::FromValid for ShutdownRuntimeResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { }) } }
 impl sdk__::wipe::Wipe for ShutdownRuntimeResponse { fn wipe(&mut self) { } }
 impl sdk__::typed::Typed for ShutdownRuntimeResponse { fn schema() -> &'static sdk__::schema::Node { &S__ShutdownRuntimeResponse } }
-pub static S__ShutdownRuntimeResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__259);
+pub static S__ShutdownRuntimeResponse: sdk__::schema::Node = sdk__::schema::Node::Map(&F__270);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StartModuleRequest {
     pub expected_execution_revision: ::core::option::Option<u64>,
     pub instance: ::core::option::Option<super::super::logos::runtime::ModuleInstanceId>,
     pub module: super::super::logos::runtime::ModuleName,
     pub provider: ::core::option::Option<super::super::logos::runtime::ModuleProviderAddress>,
+    pub request_key: ::core::option::Option<sdk__::typed::BoundedText<1, 128>>,
 }
-impl sdk__::typed::Encode for StartModuleRequest { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize + usize::from(self.expected_execution_revision.is_some()) + usize::from(self.instance.is_some()) + usize::from(self.provider.is_some())); sdk__::cbor::write_text(s__, "module"); sdk__::typed::Encode::encode(&self.module, s__); if let ::core::option::Option::Some(x1__) = &self.instance { sdk__::cbor::write_text(s__, "instance"); sdk__::typed::Encode::encode(x1__, s__); } if let ::core::option::Option::Some(x1__) = &self.provider { sdk__::cbor::write_text(s__, "provider"); sdk__::typed::Encode::encode(x1__, s__); } if let ::core::option::Option::Some(x1__) = &self.expected_execution_revision { sdk__::cbor::write_text(s__, "expected_execution_revision"); sdk__::cbor::write_uint(s__, *(x1__)); }  } }
-impl sdk__::typed::FromValid for StartModuleRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { expected_execution_revision: match v__.get("expected_execution_revision") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some((x1__).as_u64()?), ::core::option::Option::None => ::core::option::Option::None }, instance: match v__.get("instance") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleInstanceId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, module: <super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(v__.get("module")?)?, provider: match v__.get("provider") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
-impl sdk__::wipe::Wipe for StartModuleRequest { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.expected_execution_revision { sdk__::wipe::Wipe::wipe(x1__); } self.expected_execution_revision = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.instance { sdk__::wipe::Wipe::wipe(x1__); } self.instance = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.module); if let ::core::option::Option::Some(x1__) = &mut self.provider { sdk__::wipe::Wipe::wipe(x1__); } self.provider = ::core::option::Option::None; } }
+impl sdk__::typed::Encode for StartModuleRequest { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize + usize::from(self.expected_execution_revision.is_some()) + usize::from(self.instance.is_some()) + usize::from(self.provider.is_some()) + usize::from(self.request_key.is_some())); sdk__::cbor::write_text(s__, "module"); sdk__::typed::Encode::encode(&self.module, s__); if let ::core::option::Option::Some(x1__) = &self.instance { sdk__::cbor::write_text(s__, "instance"); sdk__::typed::Encode::encode(x1__, s__); } if let ::core::option::Option::Some(x1__) = &self.provider { sdk__::cbor::write_text(s__, "provider"); sdk__::typed::Encode::encode(x1__, s__); } if let ::core::option::Option::Some(x1__) = &self.request_key { sdk__::cbor::write_text(s__, "request_key"); sdk__::cbor::write_text(s__, (x1__).as_str()); } if let ::core::option::Option::Some(x1__) = &self.expected_execution_revision { sdk__::cbor::write_text(s__, "expected_execution_revision"); sdk__::cbor::write_uint(s__, *(x1__)); }  } }
+impl sdk__::typed::FromValid for StartModuleRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { expected_execution_revision: match v__.get("expected_execution_revision") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some((x1__).as_u64()?), ::core::option::Option::None => ::core::option::Option::None }, instance: match v__.get("instance") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleInstanceId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, module: <super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(v__.get("module")?)?, provider: match v__.get("provider") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, request_key: match v__.get("request_key") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<sdk__::typed::BoundedText<1, 128>>::new((x1__).as_str()?).ok()?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
+impl sdk__::wipe::Wipe for StartModuleRequest { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.expected_execution_revision { sdk__::wipe::Wipe::wipe(x1__); } self.expected_execution_revision = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.instance { sdk__::wipe::Wipe::wipe(x1__); } self.instance = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.module); if let ::core::option::Option::Some(x1__) = &mut self.provider { sdk__::wipe::Wipe::wipe(x1__); } self.provider = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.request_key { sdk__::wipe::Wipe::wipe(x1__); } self.request_key = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for StartModuleRequest { fn schema() -> &'static sdk__::schema::Node { &S__StartModuleRequest } }
-pub static S__StartModuleRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__260);
+pub static S__StartModuleRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__272);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StartModuleResponse {
     MapError(StartModuleResponse_MapError),
@@ -1387,7 +1502,7 @@ impl sdk__::typed::Encode for StartModuleResponse { fn encode(&self, s__: &mut d
 impl sdk__::typed::FromValid for StartModuleResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__StartModuleResponse, v__)? { 0 => ::core::option::Option::Some(Self::MapError(<StartModuleResponse_MapError as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::MapModuleState(<StartModuleResponse_MapModuleState as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for StartModuleResponse { fn wipe(&mut self) { match self { Self::MapError(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::MapModuleState(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
 impl sdk__::typed::Typed for StartModuleResponse { fn schema() -> &'static sdk__::schema::Node { &S__StartModuleResponse } }
-pub static S__StartModuleResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__261, &P__265);
+pub static S__StartModuleResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__273, &P__277);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StartModuleResponse_MapError {
     pub error: Error,
@@ -1396,7 +1511,7 @@ impl sdk__::typed::Encode for StartModuleResponse_MapError { fn encode(&self, s_
 impl sdk__::typed::FromValid for StartModuleResponse_MapError { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { error: <Error as sdk__::typed::FromValid>::from_valid(v__.get("error")?)?, }) } }
 impl sdk__::wipe::Wipe for StartModuleResponse_MapError { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.error); } }
 impl sdk__::typed::Typed for StartModuleResponse_MapError { fn schema() -> &'static sdk__::schema::Node { &S__StartModuleResponse_MapError } }
-static S__StartModuleResponse_MapError: sdk__::schema::Node = sdk__::schema::Node::Map(&F__266);
+static S__StartModuleResponse_MapError: sdk__::schema::Node = sdk__::schema::Node::Map(&F__278);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StartModuleResponse_MapModuleState {
     pub instance: ::core::option::Option<super::super::logos::runtime::ModuleInstanceId>,
@@ -1408,7 +1523,7 @@ impl sdk__::typed::Encode for StartModuleResponse_MapModuleState { fn encode(&se
 impl sdk__::typed::FromValid for StartModuleResponse_MapModuleState { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { instance: match v__.get("instance") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleInstanceId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, module: <super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(v__.get("module")?)?, provider: match v__.get("provider") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, state: <State as sdk__::typed::FromValid>::from_valid(v__.get("state")?)?, }) } }
 impl sdk__::wipe::Wipe for StartModuleResponse_MapModuleState { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.instance { sdk__::wipe::Wipe::wipe(x1__); } self.instance = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.module); if let ::core::option::Option::Some(x1__) = &mut self.provider { sdk__::wipe::Wipe::wipe(x1__); } self.provider = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.state); } }
 impl sdk__::typed::Typed for StartModuleResponse_MapModuleState { fn schema() -> &'static sdk__::schema::Node { &S__StartModuleResponse_MapModuleState } }
-static S__StartModuleResponse_MapModuleState: sdk__::schema::Node = sdk__::schema::Node::Map(&F__267);
+static S__StartModuleResponse_MapModuleState: sdk__::schema::Node = sdk__::schema::Node::Map(&F__279);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
     Error,
@@ -1421,7 +1536,7 @@ impl sdk__::typed::Encode for State { fn encode(&self, s__: &mut dyn sdk__::cbor
 impl sdk__::typed::FromValid for State { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__State, v__)? { 0 => ::core::option::Option::Some(Self::Error), 1 => ::core::option::Option::Some(Self::Ready), 2 => ::core::option::Option::Some(Self::Loaded), 3 => ::core::option::Option::Some(Self::Stopping), 4 => ::core::option::Option::Some(Self::Unloaded), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for State { fn wipe(&mut self) { match self { Self::Error => {} Self::Ready => {} Self::Loaded => {} Self::Stopping => {} Self::Unloaded => {} }} }
 impl sdk__::typed::Typed for State { fn schema() -> &'static sdk__::schema::Node { &S__State } }
-pub static S__State: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__273, &P__280);
+pub static S__State: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__285, &P__292);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StopModuleRequest {
     pub expected_execution_revision: ::core::option::Option<u64>,
@@ -1433,7 +1548,7 @@ impl sdk__::typed::Encode for StopModuleRequest { fn encode(&self, s__: &mut dyn
 impl sdk__::typed::FromValid for StopModuleRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { expected_execution_revision: match v__.get("expected_execution_revision") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some((x1__).as_u64()?), ::core::option::Option::None => ::core::option::Option::None }, instance: match v__.get("instance") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleInstanceId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, module: <super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(v__.get("module")?)?, provider: match v__.get("provider") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for StopModuleRequest { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.expected_execution_revision { sdk__::wipe::Wipe::wipe(x1__); } self.expected_execution_revision = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.instance { sdk__::wipe::Wipe::wipe(x1__); } self.instance = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.module); if let ::core::option::Option::Some(x1__) = &mut self.provider { sdk__::wipe::Wipe::wipe(x1__); } self.provider = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for StopModuleRequest { fn schema() -> &'static sdk__::schema::Node { &S__StopModuleRequest } }
-pub static S__StopModuleRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__281);
+pub static S__StopModuleRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__293);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StopModuleResponse {
     MapError(StopModuleResponse_MapError),
@@ -1443,7 +1558,7 @@ impl sdk__::typed::Encode for StopModuleResponse { fn encode(&self, s__: &mut dy
 impl sdk__::typed::FromValid for StopModuleResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__StopModuleResponse, v__)? { 0 => ::core::option::Option::Some(Self::MapError(<StopModuleResponse_MapError as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::MapModuleState(<StopModuleResponse_MapModuleState as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for StopModuleResponse { fn wipe(&mut self) { match self { Self::MapError(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::MapModuleState(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
 impl sdk__::typed::Typed for StopModuleResponse { fn schema() -> &'static sdk__::schema::Node { &S__StopModuleResponse } }
-pub static S__StopModuleResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__282, &P__286);
+pub static S__StopModuleResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__294, &P__298);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StopModuleResponse_MapError {
     pub error: Error,
@@ -1452,7 +1567,7 @@ impl sdk__::typed::Encode for StopModuleResponse_MapError { fn encode(&self, s__
 impl sdk__::typed::FromValid for StopModuleResponse_MapError { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { error: <Error as sdk__::typed::FromValid>::from_valid(v__.get("error")?)?, }) } }
 impl sdk__::wipe::Wipe for StopModuleResponse_MapError { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.error); } }
 impl sdk__::typed::Typed for StopModuleResponse_MapError { fn schema() -> &'static sdk__::schema::Node { &S__StopModuleResponse_MapError } }
-static S__StopModuleResponse_MapError: sdk__::schema::Node = sdk__::schema::Node::Map(&F__287);
+static S__StopModuleResponse_MapError: sdk__::schema::Node = sdk__::schema::Node::Map(&F__299);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StopModuleResponse_MapModuleState {
     pub instance: ::core::option::Option<super::super::logos::runtime::ModuleInstanceId>,
@@ -1464,29 +1579,17 @@ impl sdk__::typed::Encode for StopModuleResponse_MapModuleState { fn encode(&sel
 impl sdk__::typed::FromValid for StopModuleResponse_MapModuleState { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { instance: match v__.get("instance") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleInstanceId as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, module: <super::super::logos::runtime::ModuleName as sdk__::typed::FromValid>::from_valid(v__.get("module")?)?, provider: match v__.get("provider") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::ModuleProviderAddress as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, state: <State as sdk__::typed::FromValid>::from_valid(v__.get("state")?)?, }) } }
 impl sdk__::wipe::Wipe for StopModuleResponse_MapModuleState { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.instance { sdk__::wipe::Wipe::wipe(x1__); } self.instance = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.module); if let ::core::option::Option::Some(x1__) = &mut self.provider { sdk__::wipe::Wipe::wipe(x1__); } self.provider = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.state); } }
 impl sdk__::typed::Typed for StopModuleResponse_MapModuleState { fn schema() -> &'static sdk__::schema::Node { &S__StopModuleResponse_MapModuleState } }
-static S__StopModuleResponse_MapModuleState: sdk__::schema::Node = sdk__::schema::Node::Map(&F__288);
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TlsTcpRuntimeAddress {
-    pub host: HostName,
-    pub port: Port,
-    pub profile: ::core::option::Option<AddressProfile>,
-    pub server_name: ::core::option::Option<ServerName>,
-}
-impl sdk__::typed::Encode for TlsTcpRuntimeAddress { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize + usize::from(self.profile.is_some()) + usize::from(self.server_name.is_some())); sdk__::cbor::write_text(s__, "host"); sdk__::typed::Encode::encode(&self.host, s__); sdk__::cbor::write_text(s__, "port"); sdk__::typed::Encode::encode(&self.port, s__); if let ::core::option::Option::Some(x1__) = &self.profile { sdk__::cbor::write_text(s__, "profile"); sdk__::typed::Encode::encode(x1__, s__); } sdk__::cbor::write_text(s__, "transport"); sdk__::cbor::write_text(s__, "tls-tcp"); if let ::core::option::Option::Some(x1__) = &self.server_name { sdk__::cbor::write_text(s__, "server_name"); sdk__::typed::Encode::encode(x1__, s__); }  } }
-impl sdk__::typed::FromValid for TlsTcpRuntimeAddress { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { host: <HostName as sdk__::typed::FromValid>::from_valid(v__.get("host")?)?, port: <Port as sdk__::typed::FromValid>::from_valid(v__.get("port")?)?, profile: match v__.get("profile") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<AddressProfile as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, server_name: match v__.get("server_name") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<ServerName as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
-impl sdk__::wipe::Wipe for TlsTcpRuntimeAddress { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.host); sdk__::wipe::Wipe::wipe(&mut self.port); if let ::core::option::Option::Some(x1__) = &mut self.profile { sdk__::wipe::Wipe::wipe(x1__); } self.profile = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.server_name { sdk__::wipe::Wipe::wipe(x1__); } self.server_name = ::core::option::Option::None; } }
-impl sdk__::typed::Typed for TlsTcpRuntimeAddress { fn schema() -> &'static sdk__::schema::Node { &S__TlsTcpRuntimeAddress } }
-pub static S__TlsTcpRuntimeAddress: sdk__::schema::Node = sdk__::schema::Node::Map(&F__290);
+static S__StopModuleResponse_MapModuleState: sdk__::schema::Node = sdk__::schema::Node::Map(&F__300);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnixStreamRuntimeAddress {
     pub path: Path,
-    pub profile: ::core::option::Option<AddressProfile>,
+    pub profile: ::core::option::Option<super::super::logos::runtime::AddressProfile>,
 }
 impl sdk__::typed::Encode for UnixStreamRuntimeAddress { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 2usize + usize::from(self.profile.is_some())); sdk__::cbor::write_text(s__, "path"); sdk__::typed::Encode::encode(&self.path, s__); if let ::core::option::Option::Some(x1__) = &self.profile { sdk__::cbor::write_text(s__, "profile"); sdk__::typed::Encode::encode(x1__, s__); } sdk__::cbor::write_text(s__, "transport"); sdk__::cbor::write_text(s__, "unix-stream");  } }
-impl sdk__::typed::FromValid for UnixStreamRuntimeAddress { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { path: <Path as sdk__::typed::FromValid>::from_valid(v__.get("path")?)?, profile: match v__.get("profile") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<AddressProfile as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
+impl sdk__::typed::FromValid for UnixStreamRuntimeAddress { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { path: <Path as sdk__::typed::FromValid>::from_valid(v__.get("path")?)?, profile: match v__.get("profile") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::runtime::AddressProfile as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for UnixStreamRuntimeAddress { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.path); if let ::core::option::Option::Some(x1__) = &mut self.profile { sdk__::wipe::Wipe::wipe(x1__); } self.profile = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for UnixStreamRuntimeAddress { fn schema() -> &'static sdk__::schema::Node { &S__UnixStreamRuntimeAddress } }
-pub static S__UnixStreamRuntimeAddress: sdk__::schema::Node = sdk__::schema::Node::Map(&F__292);
+pub static S__UnixStreamRuntimeAddress: sdk__::schema::Node = sdk__::schema::Node::Map(&F__302);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UpdateConfigurationRequest {
     Discard(UpdateConfigurationRequest_Discard),
@@ -1496,7 +1599,7 @@ impl sdk__::typed::Encode for UpdateConfigurationRequest { fn encode(&self, s__:
 impl sdk__::typed::FromValid for UpdateConfigurationRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__UpdateConfigurationRequest, v__)? { 0 => ::core::option::Option::Some(Self::Discard(<UpdateConfigurationRequest_Discard as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::Stage(<UpdateConfigurationRequest_Stage as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for UpdateConfigurationRequest { fn wipe(&mut self) { match self { Self::Discard(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Stage(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
 impl sdk__::typed::Typed for UpdateConfigurationRequest { fn schema() -> &'static sdk__::schema::Node { &S__UpdateConfigurationRequest } }
-pub static S__UpdateConfigurationRequest: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__293, &P__297);
+pub static S__UpdateConfigurationRequest: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__303, &P__307);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UpdateConfigurationRequest_Discard {
     pub expected_schema_commitment: super::super::logos::module_configuration::SchemaCommitment,
@@ -1507,7 +1610,7 @@ impl sdk__::typed::Encode for UpdateConfigurationRequest_Discard { fn encode(&se
 impl sdk__::typed::FromValid for UpdateConfigurationRequest_Discard { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { expected_schema_commitment: <super::super::logos::module_configuration::SchemaCommitment as sdk__::typed::FromValid>::from_valid(v__.get("expected_schema_commitment")?)?, expected_state_revision: (v__.get("expected_state_revision")?).as_u64()?, target: <super::super::logos::runtime::ModuleInstanceAddress as sdk__::typed::FromValid>::from_valid(v__.get("target")?)?, }) } }
 impl sdk__::wipe::Wipe for UpdateConfigurationRequest_Discard { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.expected_schema_commitment); sdk__::wipe::Wipe::wipe(&mut self.expected_state_revision); sdk__::wipe::Wipe::wipe(&mut self.target); } }
 impl sdk__::typed::Typed for UpdateConfigurationRequest_Discard { fn schema() -> &'static sdk__::schema::Node { &S__UpdateConfigurationRequest_Discard } }
-static S__UpdateConfigurationRequest_Discard: sdk__::schema::Node = sdk__::schema::Node::Map(&F__299);
+static S__UpdateConfigurationRequest_Discard: sdk__::schema::Node = sdk__::schema::Node::Map(&F__309);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UpdateConfigurationRequest_Stage {
     pub expected_schema_commitment: super::super::logos::module_configuration::SchemaCommitment,
@@ -1519,7 +1622,7 @@ impl sdk__::typed::Encode for UpdateConfigurationRequest_Stage { fn encode(&self
 impl sdk__::typed::FromValid for UpdateConfigurationRequest_Stage { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { expected_schema_commitment: <super::super::logos::module_configuration::SchemaCommitment as sdk__::typed::FromValid>::from_valid(v__.get("expected_schema_commitment")?)?, expected_state_revision: (v__.get("expected_state_revision")?).as_u64()?, target: <super::super::logos::runtime::ModuleInstanceAddress as sdk__::typed::FromValid>::from_valid(v__.get("target")?)?, value: <super::super::logos::module_configuration::ConfigurationValue as sdk__::typed::FromValid>::from_valid(v__.get("value")?)?, }) } }
 impl sdk__::wipe::Wipe for UpdateConfigurationRequest_Stage { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.expected_schema_commitment); sdk__::wipe::Wipe::wipe(&mut self.expected_state_revision); sdk__::wipe::Wipe::wipe(&mut self.target); sdk__::wipe::Wipe::wipe(&mut self.value); } }
 impl sdk__::typed::Typed for UpdateConfigurationRequest_Stage { fn schema() -> &'static sdk__::schema::Node { &S__UpdateConfigurationRequest_Stage } }
-static S__UpdateConfigurationRequest_Stage: sdk__::schema::Node = sdk__::schema::Node::Map(&F__301);
+static S__UpdateConfigurationRequest_Stage: sdk__::schema::Node = sdk__::schema::Node::Map(&F__311);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UpdateConfigurationResponse {
     MapError(UpdateConfigurationResponse_MapError),
@@ -1529,7 +1632,7 @@ impl sdk__::typed::Encode for UpdateConfigurationResponse { fn encode(&self, s__
 impl sdk__::typed::FromValid for UpdateConfigurationResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__UpdateConfigurationResponse, v__)? { 0 => ::core::option::Option::Some(Self::MapError(<UpdateConfigurationResponse_MapError as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::MapStateRevisionTarget(<UpdateConfigurationResponse_MapStateRevisionTarget as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for UpdateConfigurationResponse { fn wipe(&mut self) { match self { Self::MapError(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::MapStateRevisionTarget(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
 impl sdk__::typed::Typed for UpdateConfigurationResponse { fn schema() -> &'static sdk__::schema::Node { &S__UpdateConfigurationResponse } }
-pub static S__UpdateConfigurationResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__302, &P__306);
+pub static S__UpdateConfigurationResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__312, &P__316);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UpdateConfigurationResponse_MapError {
     pub error: Error,
@@ -1538,7 +1641,7 @@ impl sdk__::typed::Encode for UpdateConfigurationResponse_MapError { fn encode(&
 impl sdk__::typed::FromValid for UpdateConfigurationResponse_MapError { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { error: <Error as sdk__::typed::FromValid>::from_valid(v__.get("error")?)?, }) } }
 impl sdk__::wipe::Wipe for UpdateConfigurationResponse_MapError { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.error); } }
 impl sdk__::typed::Typed for UpdateConfigurationResponse_MapError { fn schema() -> &'static sdk__::schema::Node { &S__UpdateConfigurationResponse_MapError } }
-static S__UpdateConfigurationResponse_MapError: sdk__::schema::Node = sdk__::schema::Node::Map(&F__307);
+static S__UpdateConfigurationResponse_MapError: sdk__::schema::Node = sdk__::schema::Node::Map(&F__317);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UpdateConfigurationResponse_MapStateRevisionTarget {
     pub staged: ::core::option::Option<super::super::logos::module_configuration::ValueRecord>,
@@ -1549,7 +1652,7 @@ impl sdk__::typed::Encode for UpdateConfigurationResponse_MapStateRevisionTarget
 impl sdk__::typed::FromValid for UpdateConfigurationResponse_MapStateRevisionTarget { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { staged: match v__.get("staged") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<super::super::logos::module_configuration::ValueRecord as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, state_revision: (v__.get("state_revision")?).as_u64()?, target: <super::super::logos::runtime::ModuleInstanceAddress as sdk__::typed::FromValid>::from_valid(v__.get("target")?)?, }) } }
 impl sdk__::wipe::Wipe for UpdateConfigurationResponse_MapStateRevisionTarget { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.staged { sdk__::wipe::Wipe::wipe(x1__); } self.staged = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.state_revision); sdk__::wipe::Wipe::wipe(&mut self.target); } }
 impl sdk__::typed::Typed for UpdateConfigurationResponse_MapStateRevisionTarget { fn schema() -> &'static sdk__::schema::Node { &S__UpdateConfigurationResponse_MapStateRevisionTarget } }
-static S__UpdateConfigurationResponse_MapStateRevisionTarget: sdk__::schema::Node = sdk__::schema::Node::Map(&F__308);
+static S__UpdateConfigurationResponse_MapStateRevisionTarget: sdk__::schema::Node = sdk__::schema::Node::Map(&F__318);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UpdatePermissionSettingsRequest {
     pub expected_revision: u64,
@@ -1560,7 +1663,7 @@ impl sdk__::typed::Encode for UpdatePermissionSettingsRequest { fn encode(&self,
 impl sdk__::typed::FromValid for UpdatePermissionSettingsRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { expected_revision: (v__.get("expected_revision")?).as_u64()?, permissions: { let xs1__ = (v__.get("permissions")?).as_array()?; let mut o1__: ::std::vec::Vec<PermissionSetting> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<PermissionSetting as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, target: <super::super::logos::runtime::ModuleInstanceAddress as sdk__::typed::FromValid>::from_valid(v__.get("target")?)?, }) } }
 impl sdk__::wipe::Wipe for UpdatePermissionSettingsRequest { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.expected_revision); { let l1__ = &mut self.permissions; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } sdk__::wipe::Wipe::wipe(&mut self.target); } }
 impl sdk__::typed::Typed for UpdatePermissionSettingsRequest { fn schema() -> &'static sdk__::schema::Node { &S__UpdatePermissionSettingsRequest } }
-pub static S__UpdatePermissionSettingsRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__310);
+pub static S__UpdatePermissionSettingsRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__320);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UpdatePermissionSettingsResponse {
     MapError(UpdatePermissionSettingsResponse_MapError),
@@ -1570,7 +1673,7 @@ impl sdk__::typed::Encode for UpdatePermissionSettingsResponse { fn encode(&self
 impl sdk__::typed::FromValid for UpdatePermissionSettingsResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__UpdatePermissionSettingsResponse, v__)? { 0 => ::core::option::Option::Some(Self::MapError(<UpdatePermissionSettingsResponse_MapError as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::MapStateTarget(<UpdatePermissionSettingsResponse_MapStateTarget as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for UpdatePermissionSettingsResponse { fn wipe(&mut self) { match self { Self::MapError(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::MapStateTarget(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
 impl sdk__::typed::Typed for UpdatePermissionSettingsResponse { fn schema() -> &'static sdk__::schema::Node { &S__UpdatePermissionSettingsResponse } }
-pub static S__UpdatePermissionSettingsResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__311, &P__315);
+pub static S__UpdatePermissionSettingsResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__321, &P__325);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UpdatePermissionSettingsResponse_MapError {
     pub error: Error,
@@ -1579,7 +1682,7 @@ impl sdk__::typed::Encode for UpdatePermissionSettingsResponse_MapError { fn enc
 impl sdk__::typed::FromValid for UpdatePermissionSettingsResponse_MapError { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { error: <Error as sdk__::typed::FromValid>::from_valid(v__.get("error")?)?, }) } }
 impl sdk__::wipe::Wipe for UpdatePermissionSettingsResponse_MapError { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.error); } }
 impl sdk__::typed::Typed for UpdatePermissionSettingsResponse_MapError { fn schema() -> &'static sdk__::schema::Node { &S__UpdatePermissionSettingsResponse_MapError } }
-static S__UpdatePermissionSettingsResponse_MapError: sdk__::schema::Node = sdk__::schema::Node::Map(&F__316);
+static S__UpdatePermissionSettingsResponse_MapError: sdk__::schema::Node = sdk__::schema::Node::Map(&F__326);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UpdatePermissionSettingsResponse_MapStateTarget {
     pub state: PermissionSettingsState,
@@ -1589,7 +1692,7 @@ impl sdk__::typed::Encode for UpdatePermissionSettingsResponse_MapStateTarget { 
 impl sdk__::typed::FromValid for UpdatePermissionSettingsResponse_MapStateTarget { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { state: <PermissionSettingsState as sdk__::typed::FromValid>::from_valid(v__.get("state")?)?, target: <super::super::logos::runtime::ModuleInstanceAddress as sdk__::typed::FromValid>::from_valid(v__.get("target")?)?, }) } }
 impl sdk__::wipe::Wipe for UpdatePermissionSettingsResponse_MapStateTarget { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.state); sdk__::wipe::Wipe::wipe(&mut self.target); } }
 impl sdk__::typed::Typed for UpdatePermissionSettingsResponse_MapStateTarget { fn schema() -> &'static sdk__::schema::Node { &S__UpdatePermissionSettingsResponse_MapStateTarget } }
-static S__UpdatePermissionSettingsResponse_MapStateTarget: sdk__::schema::Node = sdk__::schema::Node::Map(&F__317);
+static S__UpdatePermissionSettingsResponse_MapStateTarget: sdk__::schema::Node = sdk__::schema::Node::Map(&F__327);
 static F__1: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "expected_state_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
 static I__2: [&sdk__::schema::Node; 2] = [&S__ApplyConfigurationResponse_MapError, &S__ApplyConfigurationResponse_MapAppliedValueRevisionStateRevisionTarget];
 static P__3: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
@@ -1708,205 +1811,215 @@ static F__115: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "instan
 static F__116: [sdk__::schema::Field; 7] = [sdk__::schema::Field { name: "execution", optional: true, node: &S__ExecutionState }, sdk__::schema::Field { name: "failure", optional: true, node: &S__FailureCode }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "reason", optional: true, node: &S__Reason }, sdk__::schema::Field { name: "state", optional: false, node: &S__State }];
 static F__117: [sdk__::schema::Field; 0] = [];
 static F__118: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "consumer", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
-static F__119: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "collection", optional: false, node: &S__InventoryCollection }];
-static N__120: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("routes"));
-static N__121: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("modules"));
-static N__122: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("provider-exports"));
-static N__123: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("remote-listeners"));
-static I__124: [&sdk__::schema::Node; 4] = [&N__120, &N__121, &N__122, &N__123];
-static P__125: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static P__126: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static P__127: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
-static P__128: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(3);
-static B__129: [sdk__::schema::Branch; 6] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("routes")), next: ::core::option::Option::Some(&P__125) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("modules")), next: ::core::option::Option::Some(&P__126) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("provider-exports")), next: ::core::option::Option::Some(&P__127) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("remote-listeners")), next: ::core::option::Option::Some(&P__128) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__130: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__129);
-static I__131: [&sdk__::schema::Node; 2] = [&S__InvocationDescriptor_Arm0, &S__InvocationDescriptor_Arm1];
-static P__132: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static P__133: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static B__134: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__132) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__133) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__135: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "endpoint", &B__134);
-static N__136: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("local-transport"));
-static N__137: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("logos.local.unix-stream"));
-static N__138: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
-static F__139: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "kind", optional: false, node: &N__136 }, sdk__::schema::Field { name: "path", optional: false, node: &S__Path }, sdk__::schema::Field { name: "profile", optional: false, node: &N__137 }, sdk__::schema::Field { name: "ticket", optional: false, node: &N__138 }];
-static N__140: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("remote-transport"));
+static N__119: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 128 });
+static F__120: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "request_key", optional: false, node: &N__119 }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
+static F__121: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "intent_revision", optional: true, node: &sdk__::schema::UINT64 }];
+static F__122: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "collection", optional: false, node: &S__InventoryCollection }];
+static N__123: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("routes"));
+static N__124: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("modules"));
+static N__125: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("provider-exports"));
+static N__126: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("remote-listeners"));
+static I__127: [&sdk__::schema::Node; 4] = [&N__123, &N__124, &N__125, &N__126];
+static P__128: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__129: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__130: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
+static P__131: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(3);
+static B__132: [sdk__::schema::Branch; 6] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("routes")), next: ::core::option::Option::Some(&P__128) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("modules")), next: ::core::option::Option::Some(&P__129) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("provider-exports")), next: ::core::option::Option::Some(&P__130) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("remote-listeners")), next: ::core::option::Option::Some(&P__131) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__133: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__132);
+static I__134: [&sdk__::schema::Node; 2] = [&S__InvocationDescriptor_Arm0, &S__InvocationDescriptor_Arm1];
+static P__135: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__136: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static B__137: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__135) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__136) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__138: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "endpoint", &B__137);
+static N__139: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("local-transport"));
+static N__140: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("logos.local.unix-stream"));
 static N__141: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
-static F__142: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "endpoint", optional: false, node: &S__RemoteListenerAddress }, sdk__::schema::Field { name: "kind", optional: false, node: &N__140 }, sdk__::schema::Field { name: "provider", optional: false, node: &super::super::logos::runtime::S__ModuleProviderId }, sdk__::schema::Field { name: "runtime", optional: false, node: &super::super::logos::runtime::S__RuntimeInstanceId }, sdk__::schema::Field { name: "ticket", optional: false, node: &N__141 }];
-static F__143: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "cursor", optional: true, node: &S__Cursor }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "limit", optional: true, node: &sdk__::schema::UINT16 }, sdk__::schema::Field { name: "module", optional: true, node: &super::super::logos::runtime::S__ModuleName }];
-static N__144: sdk__::schema::Node = sdk__::schema::Node::List(&S__ModuleRecord);
-static F__145: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "modules", optional: false, node: &N__144 }, sdk__::schema::Field { name: "next_cursor", optional: true, node: &S__Cursor }];
-static F__146: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "cursor", optional: true, node: &S__Cursor }, sdk__::schema::Field { name: "limit", optional: true, node: &sdk__::schema::UINT16 }, sdk__::schema::Field { name: "listener", optional: true, node: &S__RemoteListenerAddress }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }];
-static N__147: sdk__::schema::Node = sdk__::schema::Node::List(&S__ProviderExportRecord);
-static F__148: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "exports", optional: false, node: &N__147 }, sdk__::schema::Field { name: "next_cursor", optional: true, node: &S__Cursor }];
-static F__149: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "cursor", optional: true, node: &S__Cursor }, sdk__::schema::Field { name: "limit", optional: true, node: &sdk__::schema::UINT16 }];
-static N__150: sdk__::schema::Node = sdk__::schema::Node::List(&S__RemoteListenerRecord);
-static F__151: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "listeners", optional: false, node: &N__150 }, sdk__::schema::Field { name: "next_cursor", optional: true, node: &S__Cursor }];
-static F__152: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "cursor", optional: true, node: &S__Cursor }, sdk__::schema::Field { name: "limit", optional: true, node: &sdk__::schema::UINT16 }, sdk__::schema::Field { name: "module", optional: true, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }];
-static N__153: sdk__::schema::Node = sdk__::schema::Node::List(&S__RouteRecord);
-static F__154: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "next_cursor", optional: true, node: &S__Cursor }, sdk__::schema::Field { name: "routes", optional: false, node: &N__153 }];
-static N__155: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("direct"));
-static N__156: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("local-transport"));
-static N__157: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("remote-transport"));
-static I__158: [&sdk__::schema::Node; 3] = [&N__155, &N__156, &N__157];
-static P__159: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static P__160: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static P__161: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
-static B__162: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("direct")), next: ::core::option::Option::Some(&P__159) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("local-transport")), next: ::core::option::Option::Some(&P__160) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("remote-transport")), next: ::core::option::Option::Some(&P__161) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__163: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__162);
-static N__164: sdk__::schema::Node = sdk__::schema::Node::List(&sdk__::common::logos::S__SchemaCommitment);
-static N__165: sdk__::schema::Node = sdk__::schema::Node::List(&sdk__::common::logos::S__SchemaCommitment);
-static F__166: [sdk__::schema::Field; 13] = [sdk__::schema::Field { name: "execution", optional: true, node: &S__ExecutionState }, sdk__::schema::Field { name: "extends", optional: true, node: &N__164 }, sdk__::schema::Field { name: "failure", optional: true, node: &S__FailureCode }, sdk__::schema::Field { name: "implements", optional: true, node: &N__165 }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "mode", optional: false, node: &S__Mode }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "primary_contract", optional: true, node: &sdk__::common::logos::S__SchemaCommitment }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "reason", optional: true, node: &S__Reason }, sdk__::schema::Field { name: "remote", optional: true, node: &S__RemoteProviderTarget }, sdk__::schema::Field { name: "state", optional: false, node: &S__State }, sdk__::schema::Field { name: "state_assignment", optional: true, node: &super::super::logos::runtime::S__ModuleStateAssignmentId }];
-static F__167: [sdk__::schema::Field; 7] = [sdk__::schema::Field { name: "failure", optional: true, node: &S__FailureCode }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "new_state", optional: false, node: &S__State }, sdk__::schema::Field { name: "old_state", optional: false, node: &S__State }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "reason", optional: true, node: &S__Reason }];
-static N__168: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 1, max: 1048576 });
-static N__169: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 128 });
-static F__170: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "constraints", optional: false, node: &N__168 }, sdk__::schema::Field { name: "permission", optional: false, node: &N__169 }];
-static F__171: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "state", optional: false, node: &S__PermissionSettingsState }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
-static N__172: sdk__::schema::Node = sdk__::schema::Node::List(&S__PermissionSetting);
-static F__173: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "application", optional: false, node: &S__PermissionSettingsState_Application }, sdk__::schema::Field { name: "failure", optional: true, node: &S__FailureCode }, sdk__::schema::Field { name: "permissions", optional: false, node: &N__172 }, sdk__::schema::Field { name: "revision", optional: false, node: &sdk__::schema::UINT64 }];
-static N__174: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("failed"));
-static N__175: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("applied"));
-static N__176: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("pending"));
-static I__177: [&sdk__::schema::Node; 3] = [&N__174, &N__175, &N__176];
-static P__178: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static P__179: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static P__180: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
-static B__181: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("failed")), next: ::core::option::Option::Some(&P__178) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("applied")), next: ::core::option::Option::Some(&P__179) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("pending")), next: ::core::option::Option::Some(&P__180) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__182: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__181);
-static F__183: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "enabled", optional: false, node: &sdk__::schema::BOOL }, sdk__::schema::Field { name: "listener", optional: false, node: &S__RemoteListenerAddress }, sdk__::schema::Field { name: "provider", optional: false, node: &super::super::logos::runtime::S__ModuleProviderAddress }];
-static N__184: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("single"));
-static N__185: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("all-runtime-visible"));
-static I__186: [&sdk__::schema::Node; 2] = [&N__184, &N__185];
-static P__187: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static P__188: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static B__189: [sdk__::schema::Branch; 4] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("single")), next: ::core::option::Option::Some(&P__187) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("all-runtime-visible")), next: ::core::option::Option::Some(&P__188) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__190: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__189);
-static N__191: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("quic"));
-static F__192: [sdk__::schema::Field; 6] = [sdk__::schema::Field { name: "alpn", optional: true, node: &S__Alpn }, sdk__::schema::Field { name: "host", optional: false, node: &S__HostName }, sdk__::schema::Field { name: "port", optional: false, node: &S__Port }, sdk__::schema::Field { name: "profile", optional: true, node: &S__AddressProfile }, sdk__::schema::Field { name: "server_name", optional: true, node: &S__ServerName }, sdk__::schema::Field { name: "transport", optional: false, node: &N__191 }];
-static F__193: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "expected_execution_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "instance", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }];
-static I__194: [&sdk__::schema::Node; 2] = [&S__RecoverModuleResponse_MapError, &S__RecoverModuleResponse_MapInstanceModuleState];
-static P__195: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static P__196: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static B__197: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__195) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__196) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__198: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "error", &B__197);
-static F__199: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "error", optional: false, node: &S__Error }];
-static F__200: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "instance", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "state", optional: false, node: &S__State }];
-static I__201: [&sdk__::schema::Node; 2] = [&S__QuicRuntimeAddress, &S__TlsTcpRuntimeAddress];
-static P__202: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static P__203: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static B__204: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("quic")), next: ::core::option::Option::Some(&P__202) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("tls-tcp")), next: ::core::option::Option::Some(&P__203) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__205: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "transport", &B__204);
-static F__206: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "address", optional: false, node: &S__RemoteListenerAddress }, sdk__::schema::Field { name: "enabled", optional: false, node: &sdk__::schema::BOOL }, sdk__::schema::Field { name: "runtime_control_enabled", optional: false, node: &sdk__::schema::BOOL }];
-static F__207: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "module", optional: true, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderId }, sdk__::schema::Field { name: "runtime", optional: false, node: &S__RuntimeEndpoint }];
-static N__208: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 128 });
-static F__209: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "request_key", optional: false, node: &N__208 }, sdk__::schema::Field { name: "route", optional: false, node: &super::super::logos::runtime::S__RouteId }];
-static F__210: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "route", optional: false, node: &S__RouteRecord }];
-static F__211: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "reason", optional: true, node: &S__Reason }];
-static F__212: [sdk__::schema::Field; 0] = [];
-static F__213: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "expected_execution_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
-static I__214: [&sdk__::schema::Node; 2] = [&S__RetireModuleResponse_Map, &S__RetireModuleResponse_MapError];
-static P__215: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static P__216: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static B__217: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__215) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__216) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__218: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "error", &B__217);
-static F__219: [sdk__::schema::Field; 0] = [];
-static F__220: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "error", optional: false, node: &S__Error }];
-static N__221: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
-static N__222: sdk__::schema::Node = sdk__::schema::Node::List(&N__221);
-static N__223: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
-static N__224: sdk__::schema::Node = sdk__::schema::Node::List(&N__223);
-static N__225: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
-static N__226: sdk__::schema::Node = sdk__::schema::Node::List(&N__225);
-static F__227: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "methods", optional: true, node: &N__222 }, sdk__::schema::Field { name: "publish_events", optional: true, node: &N__224 }, sdk__::schema::Field { name: "subscribe_events", optional: true, node: &N__226 }];
-static F__228: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "provider", optional: false, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "target", optional: false, node: &S__RemoteProviderTarget }];
-static F__229: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "code", optional: false, node: &S__FailureCode }, sdk__::schema::Field { name: "message", optional: true, node: &S__Reason }];
-static F__230: [sdk__::schema::Field; 12] = [sdk__::schema::Field { name: "access", optional: false, node: &S__RouteAccess }, sdk__::schema::Field { name: "consumer", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }, sdk__::schema::Field { name: "decision_id", optional: true, node: &S__DecisionId }, sdk__::schema::Field { name: "expected_contract", optional: true, node: &sdk__::common::logos::S__SchemaCommitment }, sdk__::schema::Field { name: "expires_at", optional: true, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "failure", optional: true, node: &S__RouteFailure }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "invocation", optional: true, node: &S__InvocationDescriptor }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "route", optional: false, node: &super::super::logos::runtime::S__RouteId }, sdk__::schema::Field { name: "state", optional: false, node: &S__RouteState }, sdk__::schema::Field { name: "target_provider", optional: false, node: &super::super::logos::runtime::S__ModuleProviderAddress }];
-static N__231: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("ready"));
-static N__232: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("closed"));
-static N__233: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("failed"));
-static N__234: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("revoked"));
-static N__235: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("establishing"));
-static I__236: [&sdk__::schema::Node; 5] = [&N__231, &N__232, &N__233, &N__234, &N__235];
-static P__237: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static P__238: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static P__239: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
-static P__240: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(3);
-static P__241: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(4);
-static B__242: [sdk__::schema::Branch; 7] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("ready")), next: ::core::option::Option::Some(&P__237) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("closed")), next: ::core::option::Option::Some(&P__238) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("failed")), next: ::core::option::Option::Some(&P__239) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("revoked")), next: ::core::option::Option::Some(&P__240) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("establishing")), next: ::core::option::Option::Some(&P__241) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__243: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__242);
-static F__244: [sdk__::schema::Field; 6] = [sdk__::schema::Field { name: "module", optional: true, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "new_state", optional: false, node: &S__RouteState }, sdk__::schema::Field { name: "old_state", optional: false, node: &S__RouteState }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "reason", optional: true, node: &S__Reason }, sdk__::schema::Field { name: "route", optional: false, node: &super::super::logos::runtime::S__RouteId }];
-static I__245: [&sdk__::schema::Node; 3] = [&S__QuicRuntimeAddress, &S__TlsTcpRuntimeAddress, &S__UnixStreamRuntimeAddress];
-static P__246: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
-static P__247: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static P__248: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static B__249: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("quic")), next: ::core::option::Option::Some(&P__247) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("tls-tcp")), next: ::core::option::Option::Some(&P__248) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__250: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "transport", &B__249);
-static B__251: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__246) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__250) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__252: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "host", &B__251);
-static F__253: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "address", optional: false, node: &S__RuntimeAddress }, sdk__::schema::Field { name: "runtime_instance_id", optional: true, node: &super::super::logos::runtime::S__RuntimeInstanceId }];
-static F__254: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "export", optional: false, node: &S__ProviderExportRecord }];
-static F__255: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "export", optional: false, node: &S__ProviderExportRecord }];
-static F__256: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "listener", optional: false, node: &S__RemoteListenerRecord }];
-static F__257: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "listener", optional: false, node: &S__RemoteListenerRecord }];
-static F__258: [sdk__::schema::Field; 0] = [];
-static F__259: [sdk__::schema::Field; 0] = [];
-static F__260: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "expected_execution_revision", optional: true, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }];
-static I__261: [&sdk__::schema::Node; 2] = [&S__StartModuleResponse_MapError, &S__StartModuleResponse_MapModuleState];
-static P__262: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static P__263: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static B__264: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__262) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__263) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__265: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "error", &B__264);
-static F__266: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "error", optional: false, node: &S__Error }];
-static F__267: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "state", optional: false, node: &S__State }];
-static N__268: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("error"));
-static N__269: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("ready"));
-static N__270: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("loaded"));
-static N__271: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("stopping"));
-static N__272: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("unloaded"));
-static I__273: [&sdk__::schema::Node; 5] = [&N__268, &N__269, &N__270, &N__271, &N__272];
-static P__274: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static P__275: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static P__276: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
-static P__277: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(3);
-static P__278: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(4);
-static B__279: [sdk__::schema::Branch; 7] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("error")), next: ::core::option::Option::Some(&P__274) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("ready")), next: ::core::option::Option::Some(&P__275) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("loaded")), next: ::core::option::Option::Some(&P__276) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("stopping")), next: ::core::option::Option::Some(&P__277) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("unloaded")), next: ::core::option::Option::Some(&P__278) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__280: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__279);
-static F__281: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "expected_execution_revision", optional: true, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }];
-static I__282: [&sdk__::schema::Node; 2] = [&S__StopModuleResponse_MapError, &S__StopModuleResponse_MapModuleState];
-static P__283: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static P__284: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static B__285: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__283) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__284) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__286: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "error", &B__285);
-static F__287: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "error", optional: false, node: &S__Error }];
-static F__288: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "state", optional: false, node: &S__State }];
-static N__289: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("tls-tcp"));
-static F__290: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "host", optional: false, node: &S__HostName }, sdk__::schema::Field { name: "port", optional: false, node: &S__Port }, sdk__::schema::Field { name: "profile", optional: true, node: &S__AddressProfile }, sdk__::schema::Field { name: "server_name", optional: true, node: &S__ServerName }, sdk__::schema::Field { name: "transport", optional: false, node: &N__289 }];
-static N__291: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("unix-stream"));
-static F__292: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "path", optional: false, node: &S__Path }, sdk__::schema::Field { name: "profile", optional: true, node: &S__AddressProfile }, sdk__::schema::Field { name: "transport", optional: false, node: &N__291 }];
-static I__293: [&sdk__::schema::Node; 2] = [&S__UpdateConfigurationRequest_Discard, &S__UpdateConfigurationRequest_Stage];
-static P__294: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static P__295: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static B__296: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("stage")), next: ::core::option::Option::Some(&P__294) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("discard")), next: ::core::option::Option::Some(&P__295) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__297: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "action", &B__296);
-static N__298: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("discard"));
-static F__299: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "action", optional: false, node: &N__298 }, sdk__::schema::Field { name: "expected_schema_commitment", optional: false, node: &super::super::logos::module_configuration::S__SchemaCommitment }, sdk__::schema::Field { name: "expected_state_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
-static N__300: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("stage"));
-static F__301: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "action", optional: false, node: &N__300 }, sdk__::schema::Field { name: "expected_schema_commitment", optional: false, node: &super::super::logos::module_configuration::S__SchemaCommitment }, sdk__::schema::Field { name: "expected_state_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }, sdk__::schema::Field { name: "value", optional: false, node: &super::super::logos::module_configuration::S__ConfigurationValue }];
-static I__302: [&sdk__::schema::Node; 2] = [&S__UpdateConfigurationResponse_MapError, &S__UpdateConfigurationResponse_MapStateRevisionTarget];
-static P__303: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static P__304: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static B__305: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__303) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__304) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__306: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "error", &B__305);
-static F__307: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "error", optional: false, node: &S__Error }];
-static F__308: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "staged", optional: true, node: &super::super::logos::module_configuration::S__ValueRecord }, sdk__::schema::Field { name: "state_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
-static N__309: sdk__::schema::Node = sdk__::schema::Node::List(&S__PermissionSetting);
-static F__310: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "expected_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "permissions", optional: false, node: &N__309 }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
-static I__311: [&sdk__::schema::Node; 2] = [&S__UpdatePermissionSettingsResponse_MapError, &S__UpdatePermissionSettingsResponse_MapStateTarget];
-static P__312: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static P__313: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static B__314: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__312) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__313) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
-static P__315: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "error", &B__314);
-static F__316: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "error", optional: false, node: &S__Error }];
-static F__317: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "state", optional: false, node: &S__PermissionSettingsState }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
+static F__142: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "kind", optional: false, node: &N__139 }, sdk__::schema::Field { name: "path", optional: false, node: &S__Path }, sdk__::schema::Field { name: "profile", optional: false, node: &N__140 }, sdk__::schema::Field { name: "ticket", optional: false, node: &N__141 }];
+static N__143: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("remote-transport"));
+static N__144: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
+static F__145: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "endpoint", optional: false, node: &super::super::logos::runtime::S__RemoteListenerAddress }, sdk__::schema::Field { name: "kind", optional: false, node: &N__143 }, sdk__::schema::Field { name: "provider", optional: false, node: &super::super::logos::runtime::S__ModuleProviderId }, sdk__::schema::Field { name: "runtime", optional: false, node: &super::super::logos::runtime::S__RuntimeInstanceId }, sdk__::schema::Field { name: "ticket", optional: false, node: &N__144 }];
+static F__146: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "cursor", optional: true, node: &S__Cursor }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "limit", optional: true, node: &sdk__::schema::UINT16 }, sdk__::schema::Field { name: "module", optional: true, node: &super::super::logos::runtime::S__ModuleName }];
+static N__147: sdk__::schema::Node = sdk__::schema::Node::List(&S__ModuleRecord);
+static F__148: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "modules", optional: false, node: &N__147 }, sdk__::schema::Field { name: "next_cursor", optional: true, node: &S__Cursor }];
+static F__149: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "cursor", optional: true, node: &S__Cursor }, sdk__::schema::Field { name: "limit", optional: true, node: &sdk__::schema::UINT16 }, sdk__::schema::Field { name: "listener", optional: true, node: &super::super::logos::runtime::S__RemoteListenerAddress }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }];
+static N__150: sdk__::schema::Node = sdk__::schema::Node::List(&S__ProviderExportRecord);
+static F__151: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "exports", optional: false, node: &N__150 }, sdk__::schema::Field { name: "next_cursor", optional: true, node: &S__Cursor }];
+static F__152: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "cursor", optional: true, node: &S__Cursor }, sdk__::schema::Field { name: "limit", optional: true, node: &sdk__::schema::UINT16 }];
+static N__153: sdk__::schema::Node = sdk__::schema::Node::List(&S__RemoteListenerRecord);
+static F__154: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "listeners", optional: false, node: &N__153 }, sdk__::schema::Field { name: "next_cursor", optional: true, node: &S__Cursor }];
+static F__155: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "cursor", optional: true, node: &S__Cursor }, sdk__::schema::Field { name: "limit", optional: true, node: &sdk__::schema::UINT16 }, sdk__::schema::Field { name: "module", optional: true, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }];
+static N__156: sdk__::schema::Node = sdk__::schema::Node::List(&S__RouteRecord);
+static F__157: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "next_cursor", optional: true, node: &S__Cursor }, sdk__::schema::Field { name: "routes", optional: false, node: &N__156 }];
+static N__158: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("direct"));
+static N__159: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("local-transport"));
+static N__160: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("remote-transport"));
+static I__161: [&sdk__::schema::Node; 3] = [&N__158, &N__159, &N__160];
+static P__162: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__163: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__164: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
+static B__165: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("direct")), next: ::core::option::Option::Some(&P__162) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("local-transport")), next: ::core::option::Option::Some(&P__163) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("remote-transport")), next: ::core::option::Option::Some(&P__164) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__166: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__165);
+static N__167: sdk__::schema::Node = sdk__::schema::Node::List(&sdk__::common::logos::S__SchemaCommitment);
+static N__168: sdk__::schema::Node = sdk__::schema::Node::List(&sdk__::common::logos::S__SchemaCommitment);
+static F__169: [sdk__::schema::Field; 13] = [sdk__::schema::Field { name: "execution", optional: true, node: &S__ExecutionState }, sdk__::schema::Field { name: "extends", optional: true, node: &N__167 }, sdk__::schema::Field { name: "failure", optional: true, node: &S__FailureCode }, sdk__::schema::Field { name: "implements", optional: true, node: &N__168 }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "mode", optional: false, node: &S__Mode }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "primary_contract", optional: true, node: &sdk__::common::logos::S__SchemaCommitment }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "reason", optional: true, node: &S__Reason }, sdk__::schema::Field { name: "remote", optional: true, node: &S__RemoteProviderTarget }, sdk__::schema::Field { name: "state", optional: false, node: &S__State }, sdk__::schema::Field { name: "state_assignment", optional: true, node: &super::super::logos::runtime::S__ModuleStateAssignmentId }];
+static F__170: [sdk__::schema::Field; 7] = [sdk__::schema::Field { name: "failure", optional: true, node: &S__FailureCode }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "new_state", optional: false, node: &S__State }, sdk__::schema::Field { name: "old_state", optional: false, node: &S__State }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "reason", optional: true, node: &S__Reason }];
+static F__171: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "admission", optional: false, node: &super::super::logos::runtime::S__AdmissionReference }, sdk__::schema::Field { name: "export", optional: false, node: &super::super::logos::runtime::S__ExportReference }, sdk__::schema::Field { name: "share_control_connection", optional: false, node: &sdk__::schema::BOOL }, sdk__::schema::Field { name: "valid_until", optional: false, node: &sdk__::schema::UINT64 }];
+static N__172: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 1, max: 1048576 });
+static N__173: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 128 });
+static F__174: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "constraints", optional: false, node: &N__172 }, sdk__::schema::Field { name: "permission", optional: false, node: &N__173 }];
+static F__175: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "state", optional: false, node: &S__PermissionSettingsState }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
+static N__176: sdk__::schema::Node = sdk__::schema::Node::List(&S__PermissionSetting);
+static F__177: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "application", optional: false, node: &S__PermissionSettingsState_Application }, sdk__::schema::Field { name: "failure", optional: true, node: &S__FailureCode }, sdk__::schema::Field { name: "permissions", optional: false, node: &N__176 }, sdk__::schema::Field { name: "revision", optional: false, node: &sdk__::schema::UINT64 }];
+static N__178: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("failed"));
+static N__179: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("applied"));
+static N__180: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("pending"));
+static I__181: [&sdk__::schema::Node; 3] = [&N__178, &N__179, &N__180];
+static P__182: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__183: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__184: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
+static B__185: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("failed")), next: ::core::option::Option::Some(&P__182) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("applied")), next: ::core::option::Option::Some(&P__183) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("pending")), next: ::core::option::Option::Some(&P__184) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__186: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__185);
+static F__187: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "enabled", optional: false, node: &sdk__::schema::BOOL }, sdk__::schema::Field { name: "listener", optional: false, node: &super::super::logos::runtime::S__RemoteListenerAddress }, sdk__::schema::Field { name: "provider", optional: false, node: &super::super::logos::runtime::S__ModuleProviderAddress }];
+static N__188: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("single"));
+static N__189: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("all-runtime-visible"));
+static I__190: [&sdk__::schema::Node; 2] = [&N__188, &N__189];
+static P__191: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__192: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static B__193: [sdk__::schema::Branch; 4] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("single")), next: ::core::option::Option::Some(&P__191) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("all-runtime-visible")), next: ::core::option::Option::Some(&P__192) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__194: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__193);
+static F__195: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "expected_execution_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "instance", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }];
+static I__196: [&sdk__::schema::Node; 2] = [&S__RecoverModuleResponse_MapError, &S__RecoverModuleResponse_MapInstanceModuleState];
+static P__197: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__198: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static B__199: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__197) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__198) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__200: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "error", &B__199);
+static F__201: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "error", optional: false, node: &S__Error }];
+static F__202: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "instance", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "state", optional: false, node: &S__State }];
+static F__203: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "address", optional: false, node: &super::super::logos::runtime::S__RemoteListenerAddress }, sdk__::schema::Field { name: "enabled", optional: false, node: &sdk__::schema::BOOL }, sdk__::schema::Field { name: "runtime_control_enabled", optional: false, node: &sdk__::schema::BOOL }];
+static F__204: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "module", optional: true, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderId }, sdk__::schema::Field { name: "runtime", optional: false, node: &S__RuntimeEndpoint }];
+static N__205: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 128 });
+static F__206: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "request_key", optional: false, node: &N__205 }, sdk__::schema::Field { name: "route", optional: false, node: &super::super::logos::runtime::S__RouteId }];
+static F__207: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "route", optional: false, node: &S__RouteRecord }, sdk__::schema::Field { name: "session", optional: true, node: &S__RenewalSessionOutcome }];
+static N__208: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("continued"));
+static F__209: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "expires_at", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "outcome", optional: false, node: &N__208 }, sdk__::schema::Field { name: "revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "valid_for_ms", optional: false, node: &sdk__::schema::UINT64 }];
+static N__210: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("not-continued"));
+static F__211: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "outcome", optional: false, node: &N__210 }];
+static I__212: [&sdk__::schema::Node; 3] = [&S__RenewalSessionContinued, &S__RenewalSessionUnconfirmed, &S__RenewalSessionNotContinued];
+static P__213: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__214: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
+static B__215: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("unconfirmed")), next: ::core::option::Option::Some(&P__213) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("not-continued")), next: ::core::option::Option::Some(&P__214) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__216: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "outcome", &B__215);
+static P__217: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static B__218: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__216) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__217) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__219: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "expires_at", &B__218);
+static N__220: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("unconfirmed"));
+static F__221: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "outcome", optional: false, node: &N__220 }];
+static F__222: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "reason", optional: true, node: &S__Reason }];
+static F__223: [sdk__::schema::Field; 0] = [];
+static F__224: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "expected_execution_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
+static I__225: [&sdk__::schema::Node; 2] = [&S__RetireModuleResponse_Map, &S__RetireModuleResponse_MapError];
+static P__226: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__227: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static B__228: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__226) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__227) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__229: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "error", &B__228);
+static F__230: [sdk__::schema::Field; 0] = [];
+static F__231: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "error", optional: false, node: &S__Error }];
+static N__232: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
+static N__233: sdk__::schema::Node = sdk__::schema::Node::List(&N__232);
+static N__234: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
+static N__235: sdk__::schema::Node = sdk__::schema::Node::List(&N__234);
+static N__236: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
+static N__237: sdk__::schema::Node = sdk__::schema::Node::List(&N__236);
+static F__238: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "methods", optional: true, node: &N__233 }, sdk__::schema::Field { name: "publish_events", optional: true, node: &N__235 }, sdk__::schema::Field { name: "subscribe_events", optional: true, node: &N__237 }];
+static F__239: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "provider", optional: false, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "target", optional: false, node: &S__RemoteProviderTarget }];
+static F__240: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "code", optional: false, node: &S__FailureCode }, sdk__::schema::Field { name: "message", optional: true, node: &S__Reason }];
+static F__241: [sdk__::schema::Field; 12] = [sdk__::schema::Field { name: "access", optional: false, node: &S__RouteAccess }, sdk__::schema::Field { name: "consumer", optional: false, node: &super::super::logos::runtime::S__ConsumerReference }, sdk__::schema::Field { name: "decision_id", optional: true, node: &S__DecisionId }, sdk__::schema::Field { name: "expected_contract", optional: true, node: &sdk__::common::logos::S__SchemaCommitment }, sdk__::schema::Field { name: "expires_at", optional: true, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "failure", optional: true, node: &S__RouteFailure }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "invocation", optional: true, node: &S__InvocationDescriptor }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "route", optional: false, node: &super::super::logos::runtime::S__RouteId }, sdk__::schema::Field { name: "state", optional: false, node: &S__RouteState }, sdk__::schema::Field { name: "target_provider", optional: false, node: &super::super::logos::runtime::S__ModuleProviderAddress }];
+static N__242: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("ready"));
+static N__243: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("closed"));
+static N__244: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("failed"));
+static N__245: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("revoked"));
+static N__246: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("establishing"));
+static I__247: [&sdk__::schema::Node; 5] = [&N__242, &N__243, &N__244, &N__245, &N__246];
+static P__248: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__249: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__250: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
+static P__251: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(3);
+static P__252: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(4);
+static B__253: [sdk__::schema::Branch; 7] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("ready")), next: ::core::option::Option::Some(&P__248) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("closed")), next: ::core::option::Option::Some(&P__249) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("failed")), next: ::core::option::Option::Some(&P__250) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("revoked")), next: ::core::option::Option::Some(&P__251) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("establishing")), next: ::core::option::Option::Some(&P__252) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__254: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__253);
+static F__255: [sdk__::schema::Field; 6] = [sdk__::schema::Field { name: "module", optional: true, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "new_state", optional: false, node: &S__RouteState }, sdk__::schema::Field { name: "old_state", optional: false, node: &S__RouteState }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "reason", optional: true, node: &S__Reason }, sdk__::schema::Field { name: "route", optional: false, node: &super::super::logos::runtime::S__RouteId }];
+static I__256: [&sdk__::schema::Node; 3] = [&S__UnixStreamRuntimeAddress, &super::super::logos::runtime::S__TlsTcpRuntimeAddress, &super::super::logos::runtime::S__QuicRuntimeAddress];
+static P__257: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__258: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
+static P__259: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static B__260: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("quic")), next: ::core::option::Option::Some(&P__258) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("tls-tcp")), next: ::core::option::Option::Some(&P__259) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__261: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "transport", &B__260);
+static B__262: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__257) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__261) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__263: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "host", &B__262);
+static F__264: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "address", optional: false, node: &S__RuntimeAddress }, sdk__::schema::Field { name: "runtime_instance_id", optional: true, node: &super::super::logos::runtime::S__RuntimeInstanceId }];
+static F__265: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "export", optional: false, node: &S__ProviderExportRecord }];
+static F__266: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "export", optional: false, node: &S__ProviderExportRecord }];
+static F__267: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "listener", optional: false, node: &S__RemoteListenerRecord }];
+static F__268: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "listener", optional: false, node: &S__RemoteListenerRecord }];
+static F__269: [sdk__::schema::Field; 0] = [];
+static F__270: [sdk__::schema::Field; 0] = [];
+static N__271: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 128 });
+static F__272: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "expected_execution_revision", optional: true, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "request_key", optional: true, node: &N__271 }];
+static I__273: [&sdk__::schema::Node; 2] = [&S__StartModuleResponse_MapError, &S__StartModuleResponse_MapModuleState];
+static P__274: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__275: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static B__276: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__274) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__275) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__277: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "error", &B__276);
+static F__278: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "error", optional: false, node: &S__Error }];
+static F__279: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "state", optional: false, node: &S__State }];
+static N__280: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("error"));
+static N__281: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("ready"));
+static N__282: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("loaded"));
+static N__283: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("stopping"));
+static N__284: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("unloaded"));
+static I__285: [&sdk__::schema::Node; 5] = [&N__280, &N__281, &N__282, &N__283, &N__284];
+static P__286: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__287: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__288: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
+static P__289: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(3);
+static P__290: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(4);
+static B__291: [sdk__::schema::Branch; 7] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("error")), next: ::core::option::Option::Some(&P__286) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("ready")), next: ::core::option::Option::Some(&P__287) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("loaded")), next: ::core::option::Option::Some(&P__288) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("stopping")), next: ::core::option::Option::Some(&P__289) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("unloaded")), next: ::core::option::Option::Some(&P__290) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__292: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__291);
+static F__293: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "expected_execution_revision", optional: true, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }];
+static I__294: [&sdk__::schema::Node; 2] = [&S__StopModuleResponse_MapError, &S__StopModuleResponse_MapModuleState];
+static P__295: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__296: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static B__297: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__295) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__296) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__298: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "error", &B__297);
+static F__299: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "error", optional: false, node: &S__Error }];
+static F__300: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "state", optional: false, node: &S__State }];
+static N__301: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("unix-stream"));
+static F__302: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "path", optional: false, node: &S__Path }, sdk__::schema::Field { name: "profile", optional: true, node: &super::super::logos::runtime::S__AddressProfile }, sdk__::schema::Field { name: "transport", optional: false, node: &N__301 }];
+static I__303: [&sdk__::schema::Node; 2] = [&S__UpdateConfigurationRequest_Discard, &S__UpdateConfigurationRequest_Stage];
+static P__304: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__305: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static B__306: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("stage")), next: ::core::option::Option::Some(&P__304) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("discard")), next: ::core::option::Option::Some(&P__305) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__307: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "action", &B__306);
+static N__308: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("discard"));
+static F__309: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "action", optional: false, node: &N__308 }, sdk__::schema::Field { name: "expected_schema_commitment", optional: false, node: &super::super::logos::module_configuration::S__SchemaCommitment }, sdk__::schema::Field { name: "expected_state_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
+static N__310: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("stage"));
+static F__311: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "action", optional: false, node: &N__310 }, sdk__::schema::Field { name: "expected_schema_commitment", optional: false, node: &super::super::logos::module_configuration::S__SchemaCommitment }, sdk__::schema::Field { name: "expected_state_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }, sdk__::schema::Field { name: "value", optional: false, node: &super::super::logos::module_configuration::S__ConfigurationValue }];
+static I__312: [&sdk__::schema::Node; 2] = [&S__UpdateConfigurationResponse_MapError, &S__UpdateConfigurationResponse_MapStateRevisionTarget];
+static P__313: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__314: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static B__315: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__313) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__314) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__316: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "error", &B__315);
+static F__317: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "error", optional: false, node: &S__Error }];
+static F__318: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "staged", optional: true, node: &super::super::logos::module_configuration::S__ValueRecord }, sdk__::schema::Field { name: "state_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
+static N__319: sdk__::schema::Node = sdk__::schema::Node::List(&S__PermissionSetting);
+static F__320: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "expected_revision", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "permissions", optional: false, node: &N__319 }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
+static I__321: [&sdk__::schema::Node; 2] = [&S__UpdatePermissionSettingsResponse_MapError, &S__UpdatePermissionSettingsResponse_MapStateTarget];
+static P__322: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__323: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static B__324: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__322) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__323) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__325: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "error", &B__324);
+static F__326: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "error", optional: false, node: &S__Error }];
+static F__327: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "state", optional: false, node: &S__PermissionSettingsState }, sdk__::schema::Field { name: "target", optional: false, node: &super::super::logos::runtime::S__ModuleInstanceAddress }];
 }
 }
 /// The C mirror of logos_runtime_control_types.h: its declarations, laid out as the C compiler lays them out.
@@ -1946,20 +2059,16 @@ pub struct logos_logos_NS_module_configuration_Schema_commitment_t {
     pub schema_root: [u8; 32],
     pub schema_subtree_root: [u8; 32],
 }
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct logos_logos_NS_module_configuration_Value_commitment_t {
-    pub schema_subtree_root: [u8; 32],
-    pub value_root: [u8; 32],
-}
+pub type logos_logos_NS_runtime_Address_profile_t = logos_tstr_size_1_128_t;
+pub type logos_logos_NS_runtime_Host_name_t = logos_tstr_size_1_255_t;
 pub type logos_logos_NS_runtime_Module_instance_id_t = logos_tstr_size_1_128_t;
 pub type logos_logos_NS_runtime_Module_name_t = logos_tstr_size_1_64_t;
 pub type logos_logos_NS_runtime_Module_provider_id_t = logos_tstr_size_1_128_t;
 pub type logos_logos_NS_runtime_Module_state_assignment_id_t = logos_tstr_size_1_128_t;
+pub type logos_logos_NS_runtime_Port_t = u16;
 pub type logos_logos_NS_runtime_Route_id_t = logos_tstr_size_1_128_t;
 pub type logos_logos_NS_runtime_Runtime_instance_id_t = logos_tstr_size_1_128_t;
-pub type logos_logos_NS_runtime_control_Address_profile_t = logos_tstr_size_1_128_t;
-pub type logos_logos_NS_runtime_control_Alpn_t = logos_tstr_size_1_255_t;
+pub type logos_logos_NS_runtime_Server_name_t = logos_tstr_size_1_255_t;
 pub type logos_logos_NS_runtime_control_Cursor_t = logos_tstr_size_1_512_t;
 pub type logos_logos_NS_runtime_control_Decision_id_t = logos_tstr_size_1_128_t;
 pub type logos_logos_NS_runtime_control_Error_code_KIND_t = u32;
@@ -2031,7 +2140,6 @@ pub const LOGOS_ARM_logos_NS_runtime_control_Get_execution_summary_response_Real
 pub struct logos_logos_NS_runtime_control_Get_execution_summary_response_Realization_t {
     pub kind: logos_logos_NS_runtime_control_Get_execution_summary_response_Realization_KIND_t,
 }
-pub type logos_logos_NS_runtime_control_Host_name_t = logos_tstr_size_1_255_t;
 pub type logos_logos_NS_runtime_control_Inventory_collection_KIND_t = u32;
 pub const LOGOS_ARM_logos_NS_runtime_control_Inventory_collection_CASE_Modules: logos_logos_NS_runtime_control_Inventory_collection_KIND_t = 0;
 pub const LOGOS_ARM_logos_NS_runtime_control_Inventory_collection_CASE_Provider_exports: logos_logos_NS_runtime_control_Inventory_collection_KIND_t = 1;
@@ -2068,7 +2176,6 @@ pub const LOGOS_ARM_logos_NS_runtime_control_Permission_settings_state_Applicati
 pub struct logos_logos_NS_runtime_control_Permission_settings_state_Application_t {
     pub kind: logos_logos_NS_runtime_control_Permission_settings_state_Application_KIND_t,
 }
-pub type logos_logos_NS_runtime_control_Port_t = u16;
 pub type logos_logos_NS_runtime_control_Provider_requirement_cardinality_KIND_t = u32;
 pub const LOGOS_ARM_logos_NS_runtime_control_Provider_requirement_cardinality_CASE_All_runtime_visible: logos_logos_NS_runtime_control_Provider_requirement_cardinality_KIND_t = 0;
 pub const LOGOS_ARM_logos_NS_runtime_control_Provider_requirement_cardinality_CASE_Single: logos_logos_NS_runtime_control_Provider_requirement_cardinality_KIND_t = 1;
@@ -2078,6 +2185,24 @@ pub struct logos_logos_NS_runtime_control_Provider_requirement_cardinality_t {
     pub kind: logos_logos_NS_runtime_control_Provider_requirement_cardinality_KIND_t,
 }
 pub type logos_logos_NS_runtime_control_Reason_t = logos_tstr_size_0_512_t;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_logos_NS_runtime_control_Renewal_session_continued_t {
+    pub expires_at: u64,
+    pub outcome: *const ::std::ffi::c_char,
+    pub revision: u64,
+    pub valid_for_ms: u64,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_logos_NS_runtime_control_Renewal_session_not_continued_t {
+    pub outcome: *const ::std::ffi::c_char,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_logos_NS_runtime_control_Renewal_session_unconfirmed_t {
+    pub outcome: *const ::std::ffi::c_char,
+}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct logos_logos_NS_runtime_control_Retire_module_response_AR_Map_t {
@@ -2109,7 +2234,6 @@ pub const LOGOS_ARM_logos_NS_runtime_control_Route_state_CASE_Revoked: logos_log
 pub struct logos_logos_NS_runtime_control_Route_state_t {
     pub kind: logos_logos_NS_runtime_control_Route_state_KIND_t,
 }
-pub type logos_logos_NS_runtime_control_Server_name_t = logos_tstr_size_1_255_t;
 pub type logos_logos_NS_runtime_control_State_KIND_t = u32;
 pub const LOGOS_ARM_logos_NS_runtime_control_State_CASE_Error: logos_logos_NS_runtime_control_State_KIND_t = 0;
 pub const LOGOS_ARM_logos_NS_runtime_control_State_CASE_Loaded: logos_logos_NS_runtime_control_State_KIND_t = 1;
@@ -2143,16 +2267,22 @@ pub struct logos_logos_NS_module_configuration_Value_record_t {
     pub provenance: logos_logos_NS_module_configuration_Provenance_t,
     pub schema_commitment: logos_logos_NS_module_configuration_Schema_commitment_t,
     pub value: logos_logos_NS_module_configuration_Configuration_value_t,
-    pub value_commitment: logos_logos_NS_module_configuration_Value_commitment_t,
     pub value_revision: u64,
+    pub value_root: [u8; 32],
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct logos_logos_NS_module_configuration_Value_record_metadata_t {
     pub provenance: logos_logos_NS_module_configuration_Provenance_t,
     pub schema_commitment: logos_logos_NS_module_configuration_Schema_commitment_t,
-    pub value_commitment: logos_logos_NS_module_configuration_Value_commitment_t,
     pub value_revision: u64,
+    pub value_root: [u8; 32],
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_logos_NS_runtime_Admission_reference_t {
+    pub admission_id: [u8; 32],
+    pub target_runtime: logos_logos_NS_runtime_Runtime_instance_id_t,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -2166,6 +2296,26 @@ pub struct logos_logos_NS_runtime_Module_provider_address_t {
     pub provider: logos_logos_NS_runtime_Module_provider_id_t,
     pub has_runtime_instance_id: bool,
     pub runtime_instance_id: logos_logos_NS_runtime_Runtime_instance_id_t,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_logos_NS_runtime_Quic_runtime_address_t {
+    pub host: logos_logos_NS_runtime_Host_name_t,
+    pub port: logos_logos_NS_runtime_Port_t,
+    pub profile: logos_logos_NS_runtime_Address_profile_t,
+    pub has_server_name: bool,
+    pub server_name: logos_logos_NS_runtime_Server_name_t,
+    pub transport: *const ::std::ffi::c_char,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_logos_NS_runtime_Tls_tcp_runtime_address_t {
+    pub host: logos_logos_NS_runtime_Host_name_t,
+    pub port: logos_logos_NS_runtime_Port_t,
+    pub profile: logos_logos_NS_runtime_Address_profile_t,
+    pub has_server_name: bool,
+    pub server_name: logos_logos_NS_runtime_Server_name_t,
+    pub transport: *const ::std::ffi::c_char,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -2228,23 +2378,27 @@ pub struct logos_logos_NS_runtime_control_Permission_settings_state_t {
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct logos_logos_NS_runtime_control_Quic_runtime_address_t {
-    pub has_alpn: bool,
-    pub alpn: logos_logos_NS_runtime_control_Alpn_t,
-    pub host: logos_logos_NS_runtime_control_Host_name_t,
-    pub port: logos_logos_NS_runtime_control_Port_t,
-    pub has_profile: bool,
-    pub profile: logos_logos_NS_runtime_control_Address_profile_t,
-    pub has_server_name: bool,
-    pub server_name: logos_logos_NS_runtime_control_Server_name_t,
-    pub transport: *const ::std::ffi::c_char,
-}
-#[repr(C)]
-#[derive(Clone, Copy)]
 pub struct logos_logos_NS_runtime_control_Recover_module_response_AR_Map_instance_module_state_t {
     pub instance: logos_logos_NS_runtime_Module_instance_id_t,
     pub module: logos_logos_NS_runtime_Module_name_t,
     pub state: logos_logos_NS_runtime_control_State_t,
+}
+pub type logos_logos_NS_runtime_control_Renewal_session_outcome_KIND_t = u32;
+pub const LOGOS_ARM_logos_NS_runtime_control_Renewal_session_outcome_CASE_logos_NS_runtime_control_Renewal_session_continued: logos_logos_NS_runtime_control_Renewal_session_outcome_KIND_t = 0;
+pub const LOGOS_ARM_logos_NS_runtime_control_Renewal_session_outcome_CASE_logos_NS_runtime_control_Renewal_session_not_continued: logos_logos_NS_runtime_control_Renewal_session_outcome_KIND_t = 1;
+pub const LOGOS_ARM_logos_NS_runtime_control_Renewal_session_outcome_CASE_logos_NS_runtime_control_Renewal_session_unconfirmed: logos_logos_NS_runtime_control_Renewal_session_outcome_KIND_t = 2;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union logos_logos_NS_runtime_control_Renewal_session_outcome_t_value {
+    pub arm_logos_NS_runtime_control_Renewal_session_continued: logos_logos_NS_runtime_control_Renewal_session_continued_t,
+    pub arm_logos_NS_runtime_control_Renewal_session_not_continued: logos_logos_NS_runtime_control_Renewal_session_not_continued_t,
+    pub arm_logos_NS_runtime_control_Renewal_session_unconfirmed: logos_logos_NS_runtime_control_Renewal_session_unconfirmed_t,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_logos_NS_runtime_control_Renewal_session_outcome_t {
+    pub kind: logos_logos_NS_runtime_control_Renewal_session_outcome_KIND_t,
+    pub value: logos_logos_NS_runtime_control_Renewal_session_outcome_t_value,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -2268,21 +2422,10 @@ pub struct logos_logos_NS_runtime_control_Route_failure_t {
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct logos_logos_NS_runtime_control_Tls_tcp_runtime_address_t {
-    pub host: logos_logos_NS_runtime_control_Host_name_t,
-    pub port: logos_logos_NS_runtime_control_Port_t,
-    pub has_profile: bool,
-    pub profile: logos_logos_NS_runtime_control_Address_profile_t,
-    pub has_server_name: bool,
-    pub server_name: logos_logos_NS_runtime_control_Server_name_t,
-    pub transport: *const ::std::ffi::c_char,
-}
-#[repr(C)]
-#[derive(Clone, Copy)]
 pub struct logos_logos_NS_runtime_control_Unix_stream_runtime_address_t {
     pub path: logos_logos_NS_runtime_control_Path_t,
     pub has_profile: bool,
-    pub profile: logos_logos_NS_runtime_control_Address_profile_t,
+    pub profile: logos_logos_NS_runtime_Address_profile_t,
     pub transport: *const ::std::ffi::c_char,
 }
 #[repr(C)]
@@ -2312,6 +2455,36 @@ pub struct logos_logos_NS_module_configuration_Configuration_state_summary_t {
     pub has_staged: bool,
     pub staged: logos_logos_NS_module_configuration_Value_record_metadata_t,
     pub state_revision: u64,
+}
+pub type logos_logos_NS_runtime_Consumer_reference_KIND_t = u32;
+pub const LOGOS_ARM_logos_NS_runtime_Consumer_reference_CASE_logos_NS_runtime_Admission_reference: logos_logos_NS_runtime_Consumer_reference_KIND_t = 0;
+pub const LOGOS_ARM_logos_NS_runtime_Consumer_reference_CASE_logos_NS_runtime_Module_instance_address: logos_logos_NS_runtime_Consumer_reference_KIND_t = 1;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union logos_logos_NS_runtime_Consumer_reference_t_value {
+    pub arm_logos_NS_runtime_Admission_reference: logos_logos_NS_runtime_Admission_reference_t,
+    pub arm_logos_NS_runtime_Module_instance_address: logos_logos_NS_runtime_Module_instance_address_t,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_logos_NS_runtime_Consumer_reference_t {
+    pub kind: logos_logos_NS_runtime_Consumer_reference_KIND_t,
+    pub value: logos_logos_NS_runtime_Consumer_reference_t_value,
+}
+pub type logos_logos_NS_runtime_Remote_listener_address_KIND_t = u32;
+pub const LOGOS_ARM_logos_NS_runtime_Remote_listener_address_CASE_logos_NS_runtime_Quic_runtime_address: logos_logos_NS_runtime_Remote_listener_address_KIND_t = 0;
+pub const LOGOS_ARM_logos_NS_runtime_Remote_listener_address_CASE_logos_NS_runtime_Tls_tcp_runtime_address: logos_logos_NS_runtime_Remote_listener_address_KIND_t = 1;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union logos_logos_NS_runtime_Remote_listener_address_t_value {
+    pub arm_logos_NS_runtime_Quic_runtime_address: logos_logos_NS_runtime_Quic_runtime_address_t,
+    pub arm_logos_NS_runtime_Tls_tcp_runtime_address: logos_logos_NS_runtime_Tls_tcp_runtime_address_t,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_logos_NS_runtime_Remote_listener_address_t {
+    pub kind: logos_logos_NS_runtime_Remote_listener_address_KIND_t,
+    pub value: logos_logos_NS_runtime_Remote_listener_address_t_value,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -2397,21 +2570,6 @@ pub struct logos_logos_NS_runtime_control_Permission_settings_changed_event_t {
 pub struct logos_logos_NS_runtime_control_Recover_module_response_AR_Map_error_t {
     pub error: logos_logos_NS_runtime_control_Error_t,
 }
-pub type logos_logos_NS_runtime_control_Remote_listener_address_KIND_t = u32;
-pub const LOGOS_ARM_logos_NS_runtime_control_Remote_listener_address_CASE_logos_NS_runtime_control_Quic_runtime_address: logos_logos_NS_runtime_control_Remote_listener_address_KIND_t = 0;
-pub const LOGOS_ARM_logos_NS_runtime_control_Remote_listener_address_CASE_logos_NS_runtime_control_Tls_tcp_runtime_address: logos_logos_NS_runtime_control_Remote_listener_address_KIND_t = 1;
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub union logos_logos_NS_runtime_control_Remote_listener_address_t_value {
-    pub arm_logos_NS_runtime_control_Quic_runtime_address: logos_logos_NS_runtime_control_Quic_runtime_address_t,
-    pub arm_logos_NS_runtime_control_Tls_tcp_runtime_address: logos_logos_NS_runtime_control_Tls_tcp_runtime_address_t,
-}
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct logos_logos_NS_runtime_control_Remote_listener_address_t {
-    pub kind: logos_logos_NS_runtime_control_Remote_listener_address_KIND_t,
-    pub value: logos_logos_NS_runtime_control_Remote_listener_address_t_value,
-}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct logos_logos_NS_runtime_control_Retire_module_response_AR_Map_error_t {
@@ -2431,14 +2589,14 @@ pub struct logos_logos_NS_runtime_control_Route_state_changed_event_t {
     pub route: logos_logos_NS_runtime_Route_id_t,
 }
 pub type logos_logos_NS_runtime_control_Runtime_address_KIND_t = u32;
-pub const LOGOS_ARM_logos_NS_runtime_control_Runtime_address_CASE_logos_NS_runtime_control_Quic_runtime_address: logos_logos_NS_runtime_control_Runtime_address_KIND_t = 0;
-pub const LOGOS_ARM_logos_NS_runtime_control_Runtime_address_CASE_logos_NS_runtime_control_Tls_tcp_runtime_address: logos_logos_NS_runtime_control_Runtime_address_KIND_t = 1;
+pub const LOGOS_ARM_logos_NS_runtime_control_Runtime_address_CASE_logos_NS_runtime_Quic_runtime_address: logos_logos_NS_runtime_control_Runtime_address_KIND_t = 0;
+pub const LOGOS_ARM_logos_NS_runtime_control_Runtime_address_CASE_logos_NS_runtime_Tls_tcp_runtime_address: logos_logos_NS_runtime_control_Runtime_address_KIND_t = 1;
 pub const LOGOS_ARM_logos_NS_runtime_control_Runtime_address_CASE_logos_NS_runtime_control_Unix_stream_runtime_address: logos_logos_NS_runtime_control_Runtime_address_KIND_t = 2;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union logos_logos_NS_runtime_control_Runtime_address_t_value {
-    pub arm_logos_NS_runtime_control_Quic_runtime_address: logos_logos_NS_runtime_control_Quic_runtime_address_t,
-    pub arm_logos_NS_runtime_control_Tls_tcp_runtime_address: logos_logos_NS_runtime_control_Tls_tcp_runtime_address_t,
+    pub arm_logos_NS_runtime_Quic_runtime_address: logos_logos_NS_runtime_Quic_runtime_address_t,
+    pub arm_logos_NS_runtime_Tls_tcp_runtime_address: logos_logos_NS_runtime_Tls_tcp_runtime_address_t,
     pub arm_logos_NS_runtime_control_Unix_stream_runtime_address: logos_logos_NS_runtime_control_Unix_stream_runtime_address_t,
 }
 #[repr(C)]
@@ -2518,6 +2676,12 @@ pub struct logos_logos_NS_runtime_control_Update_permission_settings_response_AR
     pub state: logos_logos_NS_runtime_control_Permission_settings_state_t,
     pub target: logos_logos_NS_runtime_Module_instance_address_t,
 }
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_logos_NS_runtime_Export_reference_t {
+    pub listener: logos_logos_NS_runtime_Remote_listener_address_t,
+    pub provider: logos_logos_NS_runtime_Module_provider_id_t,
+}
 pub type logos_logos_NS_runtime_control_Apply_configuration_response_KIND_t = u32;
 pub const LOGOS_ARM_logos_NS_runtime_control_Apply_configuration_response_CASE_Map_applied_value_revision_state_revision_target: logos_logos_NS_runtime_control_Apply_configuration_response_KIND_t = 0;
 pub const LOGOS_ARM_logos_NS_runtime_control_Apply_configuration_response_CASE_Map_error: logos_logos_NS_runtime_control_Apply_configuration_response_KIND_t = 1;
@@ -2566,7 +2730,7 @@ pub struct logos_logos_NS_runtime_control_Execution_selection_t {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct logos_logos_NS_runtime_control_Invocation_descriptor_AR1_t {
-    pub endpoint: logos_logos_NS_runtime_control_Remote_listener_address_t,
+    pub endpoint: logos_logos_NS_runtime_Remote_listener_address_t,
     pub kind: *const ::std::ffi::c_char,
     pub provider: logos_logos_NS_runtime_Module_provider_id_t,
     pub runtime: logos_logos_NS_runtime_Runtime_instance_id_t,
@@ -2576,7 +2740,7 @@ pub struct logos_logos_NS_runtime_control_Invocation_descriptor_AR1_t {
 #[derive(Clone, Copy)]
 pub struct logos_logos_NS_runtime_control_Provider_export_record_t {
     pub enabled: bool,
-    pub listener: logos_logos_NS_runtime_control_Remote_listener_address_t,
+    pub listener: logos_logos_NS_runtime_Remote_listener_address_t,
     pub provider: logos_logos_NS_runtime_Module_provider_address_t,
 }
 pub type logos_logos_NS_runtime_control_Recover_module_response_KIND_t = u32;
@@ -2597,7 +2761,7 @@ pub struct logos_logos_NS_runtime_control_Recover_module_response_t {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct logos_logos_NS_runtime_control_Remote_listener_record_t {
-    pub address: logos_logos_NS_runtime_control_Remote_listener_address_t,
+    pub address: logos_logos_NS_runtime_Remote_listener_address_t,
     pub enabled: bool,
     pub runtime_control_enabled: bool,
 }
@@ -2715,6 +2879,14 @@ pub struct logos_logos_NS_runtime_control_Invocation_descriptor_t {
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct logos_logos_NS_runtime_control_Open_admission_result_t {
+    pub admission: logos_logos_NS_runtime_Admission_reference_t,
+    pub export_: logos_logos_NS_runtime_Export_reference_t,
+    pub share_control_connection: bool,
+    pub valid_until: u64,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct logos_logos_NS_runtime_control_Remote_provider_target_t {
     pub has_module: bool,
     pub module: logos_logos_NS_runtime_Module_name_t,
@@ -2761,7 +2933,7 @@ pub struct logos_logos_NS_runtime_control_Route_continuation_t {
 #[derive(Clone, Copy)]
 pub struct logos_logos_NS_runtime_control_Route_record_t {
     pub access: logos_logos_NS_runtime_control_Route_access_t,
-    pub consumer: logos_logos_NS_runtime_Module_instance_address_t,
+    pub consumer: logos_logos_NS_runtime_Consumer_reference_t,
     pub has_decision_id: bool,
     pub decision_id: logos_logos_NS_runtime_control_Decision_id_t,
     pub has_expected_contract: bool,
@@ -2792,18 +2964,19 @@ pub type logos_logos_NS_runtime_control_Get_execution_summary_FN_t = unsafe exte
 pub type logos_logos_NS_runtime_control_Get_permission_settings_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, *const logos_logos_NS_runtime_Module_instance_address_t, *mut logos_logos_NS_runtime_control_Permission_settings_state_t, *mut logos_logos_NS_runtime_Module_instance_address_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_Get_readiness_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, bool, logos_logos_NS_runtime_Module_instance_id_t, logos_logos_NS_runtime_Module_name_t, bool, *const logos_logos_NS_runtime_Module_provider_address_t, *mut bool, *mut logos_logos_NS_runtime_control_Execution_state_t, *mut bool, *mut logos_logos_NS_runtime_control_Failure_code_t, *mut bool, *mut logos_logos_NS_runtime_Module_instance_id_t, *mut logos_logos_NS_runtime_Module_name_t, *mut bool, *mut logos_logos_NS_runtime_Module_provider_address_t, *mut bool, *mut logos_logos_NS_runtime_control_Reason_t, *mut logos_logos_NS_runtime_control_State_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_Get_self_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, *mut logos_logos_NS_runtime_Module_instance_address_t) -> sdk__::abi::c::logos_result_t;
+pub type logos_logos_NS_runtime_control_Get_start_receipt_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, logos_tstr_size_1_128_t, *const logos_logos_NS_runtime_Module_instance_address_t, *mut bool, *mut u64) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_List_modules_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, bool, logos_logos_NS_runtime_control_Cursor_t, bool, logos_logos_NS_runtime_Module_instance_id_t, bool, u16, bool, logos_logos_NS_runtime_Module_name_t, *mut *mut logos_logos_NS_runtime_control_Module_record_t, *mut usize, *mut bool, *mut logos_logos_NS_runtime_control_Cursor_t) -> sdk__::abi::c::logos_result_t;
-pub type logos_logos_NS_runtime_control_List_provider_exports_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, bool, logos_logos_NS_runtime_control_Cursor_t, bool, u16, bool, *const logos_logos_NS_runtime_control_Remote_listener_address_t, bool, *const logos_logos_NS_runtime_Module_provider_address_t, *mut *mut logos_logos_NS_runtime_control_Provider_export_record_t, *mut usize, *mut bool, *mut logos_logos_NS_runtime_control_Cursor_t) -> sdk__::abi::c::logos_result_t;
+pub type logos_logos_NS_runtime_control_List_provider_exports_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, bool, logos_logos_NS_runtime_control_Cursor_t, bool, u16, bool, *const logos_logos_NS_runtime_Remote_listener_address_t, bool, *const logos_logos_NS_runtime_Module_provider_address_t, *mut *mut logos_logos_NS_runtime_control_Provider_export_record_t, *mut usize, *mut bool, *mut logos_logos_NS_runtime_control_Cursor_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_List_remote_listeners_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, bool, logos_logos_NS_runtime_control_Cursor_t, bool, u16, *mut *mut logos_logos_NS_runtime_control_Remote_listener_record_t, *mut usize, *mut bool, *mut logos_logos_NS_runtime_control_Cursor_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_List_routes_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, bool, logos_logos_NS_runtime_control_Cursor_t, bool, u16, bool, logos_logos_NS_runtime_Module_name_t, bool, *const logos_logos_NS_runtime_Module_provider_address_t, *mut bool, *mut logos_logos_NS_runtime_control_Cursor_t, *mut *mut logos_logos_NS_runtime_control_Route_record_t, *mut usize) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_Recover_module_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, u64, logos_logos_NS_runtime_Module_instance_id_t, logos_logos_NS_runtime_Module_name_t, *mut logos_logos_NS_runtime_control_Recover_module_response_t) -> sdk__::abi::c::logos_result_t;
-pub type logos_logos_NS_runtime_control_Renew_route_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, logos_tstr_size_1_128_t, logos_logos_NS_runtime_Route_id_t, *mut logos_logos_NS_runtime_control_Route_record_t) -> sdk__::abi::c::logos_result_t;
+pub type logos_logos_NS_runtime_control_Renew_route_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, logos_tstr_size_1_128_t, logos_logos_NS_runtime_Route_id_t, *mut logos_logos_NS_runtime_control_Route_record_t, *mut bool, *mut logos_logos_NS_runtime_control_Renewal_session_outcome_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_Report_failure_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, bool, logos_logos_NS_runtime_control_Reason_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_Retire_module_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, u64, *const logos_logos_NS_runtime_Module_instance_address_t, *mut logos_logos_NS_runtime_control_Retire_module_response_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_Set_provider_export_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, *const logos_logos_NS_runtime_control_Provider_export_record_t, *mut logos_logos_NS_runtime_control_Provider_export_record_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_Set_remote_listener_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, *const logos_logos_NS_runtime_control_Remote_listener_record_t, *mut logos_logos_NS_runtime_control_Remote_listener_record_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_Shutdown_runtime_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t) -> sdk__::abi::c::logos_result_t;
-pub type logos_logos_NS_runtime_control_Start_module_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, bool, u64, bool, logos_logos_NS_runtime_Module_instance_id_t, logos_logos_NS_runtime_Module_name_t, bool, *const logos_logos_NS_runtime_Module_provider_address_t, *mut logos_logos_NS_runtime_control_Start_module_response_t) -> sdk__::abi::c::logos_result_t;
+pub type logos_logos_NS_runtime_control_Start_module_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, bool, u64, bool, logos_logos_NS_runtime_Module_instance_id_t, logos_logos_NS_runtime_Module_name_t, bool, *const logos_logos_NS_runtime_Module_provider_address_t, bool, logos_tstr_size_1_128_t, *mut logos_logos_NS_runtime_control_Start_module_response_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_Stop_module_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, bool, u64, bool, logos_logos_NS_runtime_Module_instance_id_t, logos_logos_NS_runtime_Module_name_t, bool, *const logos_logos_NS_runtime_Module_provider_address_t, *mut logos_logos_NS_runtime_control_Stop_module_response_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_Update_configuration_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, *const logos_logos_NS_runtime_control_Update_configuration_request_t, *mut logos_logos_NS_runtime_control_Update_configuration_response_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_logos_NS_runtime_control_Update_permission_settings_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, u64, *const logos_logos_NS_runtime_control_Permission_setting_t, usize, *const logos_logos_NS_runtime_Module_instance_address_t, *mut logos_logos_NS_runtime_control_Update_permission_settings_response_t) -> sdk__::abi::c::logos_result_t;

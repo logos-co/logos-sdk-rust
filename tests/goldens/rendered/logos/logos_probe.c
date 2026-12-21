@@ -42,6 +42,9 @@ int main(void) {
     printf("member %s.%s %zu %zu\n", "logos_schema_commitment_t", "hash_profile", offsetof(logos_schema_commitment_t, hash_profile), sizeof(((logos_schema_commitment_t *)0)->hash_profile));
     printf("member %s.%s %zu %zu\n", "logos_schema_commitment_t", "hash_suite", offsetof(logos_schema_commitment_t, hash_suite), sizeof(((logos_schema_commitment_t *)0)->hash_suite));
     printf("member %s.%s %zu %zu\n", "logos_schema_commitment_t", "schema_root", offsetof(logos_schema_commitment_t, schema_root), sizeof(((logos_schema_commitment_t *)0)->schema_root));
+    printf("struct %s %zu %zu\n", "logos_value_commitment_t", sizeof(logos_value_commitment_t), alignof(logos_value_commitment_t));
+    printf("member %s.%s %zu %zu\n", "logos_value_commitment_t", "schema_subtree_root", offsetof(logos_value_commitment_t, schema_subtree_root), sizeof(((logos_value_commitment_t *)0)->schema_subtree_root));
+    printf("member %s.%s %zu %zu\n", "logos_value_commitment_t", "value_root", offsetof(logos_value_commitment_t, value_root), sizeof(((logos_value_commitment_t *)0)->value_root));
     printf("struct %s %zu %zu\n", "logos_invalid_params_detail_t", sizeof(logos_invalid_params_detail_t), alignof(logos_invalid_params_detail_t));
     printf("member %s.%s %zu %zu\n", "logos_invalid_params_detail_t", "has_path", offsetof(logos_invalid_params_detail_t, has_path), sizeof(((logos_invalid_params_detail_t *)0)->has_path));
     printf("member %s.%s %zu %zu\n", "logos_invalid_params_detail_t", "path", offsetof(logos_invalid_params_detail_t, path), sizeof(((logos_invalid_params_detail_t *)0)->path));

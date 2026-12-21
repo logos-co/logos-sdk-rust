@@ -9,7 +9,7 @@
 use crate::abi::{
     LogosBstrSize0, LogosErrorCode, LogosErrorDetail, LogosInvalidParamsDetail,
     LogosInvalidParamsPathSegment, LogosInvalidParamsPathSegmentValue, LogosInvalidParamsReason,
-    LogosSchemaCommitment, LogosTupleSize0,
+    LogosSchemaCommitment, LogosTupleSize0, LogosValueCommitment,
 };
 use crate::arena::{self, CallArena};
 use crate::cbor::Value;
@@ -398,6 +398,43 @@ pub unsafe fn c_out_logos_schema_commitment_t<'v>(
     d.hash_profile = out_text(arena, hp)?;
     d.hash_suite = out_text(arena, hs)?;
     out_exact_bytes(sr, &mut d.schema_root)?;
+    Ok(None)
+}
+
+/// `logos_value_commitment_t` → [`Value`].
+///
+/// # Safety
+///
+/// `f.src` points to a readable `LogosValueCommitment`.
+pub unsafe fn c_in_logos_value_commitment_t(
+    f: &mut InFrame,
+    _incoming: Option<Value>,
+) -> Result<InAction, String> {
+    depth_check(f.depth)?;
+    // SAFETY: per contract.
+    let s = unsafe { &*f.src.cast::<LogosValueCommitment>() };
+    f.entries
+        .push((Value::text("schema_subtree_root"), Value::Bytes(s.schema_subtree_root.to_vec())));
+    f.entries.push((Value::text("value_root"), Value::Bytes(s.value_root.to_vec())));
+    Ok(InAction::Done(Value::Map(std::mem::take(&mut f.entries))))
+}
+
+/// [`Value`] → `logos_value_commitment_t`.
+///
+/// # Safety
+///
+/// `f.dst` points to a writable `LogosValueCommitment`.
+pub unsafe fn c_out_logos_value_commitment_t<'v>(
+    _arena: &mut CallArena,
+    f: &mut OutFrame<'v>,
+) -> Result<Option<OutFrame<'v>>, String> {
+    depth_check(f.depth)?;
+    // SAFETY: per contract.
+    let d = unsafe { &mut *f.dst.cast::<LogosValueCommitment>() };
+    let ssr = f.v.get("schema_subtree_root").ok_or("missing schema_subtree_root")?;
+    let vr = f.v.get("value_root").ok_or("missing value_root")?;
+    out_exact_bytes(ssr, &mut d.schema_subtree_root)?;
+    out_exact_bytes(vr, &mut d.value_root)?;
     Ok(None)
 }
 

@@ -7,8 +7,8 @@
 //! exports every C ABI symbol directly.
 
 use crate::abi::{
-    LOGOS_C_CONTEXT_MODEL, LOGOS_C_CONTEXT_PROFILE, LOGOS_C_CONTEXT_SUITE, LOGOS_CALLER_MODULE,
-    LOGOS_CALLER_SYSTEM_SERVICE, LOGOS_INVOCATION_CONTEXT_ABI_VERSION,
+    LOGOS_C_CONTEXT_MODEL, LOGOS_C_CONTEXT_PROFILE, LOGOS_C_CONTEXT_SUITE, LOGOS_CALLER_ADMISSION,
+    LOGOS_CALLER_MODULE, LOGOS_CALLER_SYSTEM_SERVICE, LOGOS_INVOCATION_CONTEXT_ABI_VERSION,
     LOGOS_MODULE_INIT_ABI_VERSION, LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION, LogosCallerView,
     LogosInvocationContext, LogosInvocationContextVtable, LogosModuleContext, LogosModuleInitInput,
     LogosPublishFn, LogosResponseOwner, LogosResult, LogosRuntimeControlBinding,
@@ -52,6 +52,10 @@ pub trait Event: Typed {
     const EVENT_ID: &'static CStr;
 }
 
+/// [SPEC INTERFACE §2.5, §5.2] Expected `logos.runtime_control` schema root, derived from the
+/// generated `logos_runtime_control` binding description (never hand-typed).
+pub const EXPECTED_RC_SCHEMA_ROOT: [u8; 32] = crate::runtime_control::PRIMARY_ROOT;
+
 /// [SPEC INTERFACE §2.9.3] Origin kind of an authenticated provider invocation caller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CallerKind {
@@ -59,18 +63,45 @@ pub enum CallerKind {
     Module,
     /// `LOGOS_CALLER_SYSTEM_SERVICE`
     SystemService,
+    /// `LOGOS_CALLER_ADMISSION`
+    Admission,
 }
 
 /// [SPEC INTERFACE §2.9.3] Authenticated origin of the active provider entry: copied out of the
 /// invocation context, never borrowed past the query.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Caller {
-    /// Whether the caller is a module instance or a system service.
-    pub kind: CallerKind,
-    /// The caller's runtime instance identifier.
-    pub runtime_instance: String,
-    /// The caller's module instance identifier (`None` for a system service).
-    pub module_instance: Option<String>,
+pub enum Caller {
+    /// `LOGOS_CALLER_MODULE`: authenticated module-instance address.
+    Module {
+        /// The caller's runtime instance identifier.
+        runtime_instance: String,
+        /// The caller's module instance identifier.
+        module_instance: String,
+    },
+    /// `LOGOS_CALLER_SYSTEM_SERVICE`: invoking Runtime system service.
+    SystemService {
+        /// The invoking runtime instance identifier.
+        runtime_instance: String,
+    },
+    /// `LOGOS_CALLER_ADMISSION`: Open Admission reference (only delivered when the provider
+    /// declared `accepts_admission_reference: true`).
+    Admission {
+        /// The target runtime instance identifier.
+        target_runtime: String,
+        /// The opaque 32-byte admission identifier.
+        admission_id: [u8; 32],
+    },
+}
+
+impl Caller {
+    /// Returns the origin kind of this caller.
+    pub fn kind(&self) -> CallerKind {
+        match self {
+            Caller::Module { .. } => CallerKind::Module,
+            Caller::SystemService { .. } => CallerKind::SystemService,
+            Caller::Admission { .. } => CallerKind::Admission,
+        }
+    }
 }
 
 /// The Runtime bindings one module instance received at `_MODULE_init` [SPEC INTERFACE §2.6, §5.2].
@@ -84,6 +115,7 @@ pub struct Services {
     invocation_access_state: *mut c_void,
     invocation_access_current:
         Option<unsafe extern "C" fn(state: *mut c_void) -> *const LogosInvocationContext>,
+    accepts_admission_reference: bool,
     fail: Arc<FailState>,
 }
 
@@ -96,13 +128,18 @@ unsafe impl Sync for Services {}
 
 impl Services {
     /// Builds [`Services`] from a validated [`LogosModuleInitInput`].
-    fn from_input(input: &LogosModuleInitInput, fail: &Arc<FailState>) -> Self {
+    fn from_input(
+        input: &LogosModuleInitInput,
+        fail: &Arc<FailState>,
+        accepts_admission_reference: bool,
+    ) -> Self {
         Services {
             runtime_control: input.runtime_control,
             publish_fn: input.publish,
             publish_user_data: input.publish_user_data,
             invocation_access_state: input.invocation_access.state,
             invocation_access_current: input.invocation_access.current,
+            accepts_admission_reference,
             fail: Arc::clone(fail),
         }
     }
@@ -228,11 +265,8 @@ impl Services {
     /// [SPEC INTERFACE §2.9.3] Returns the authenticated origin of the active provider entry.
     pub fn caller(&self) -> Result<Caller, Failure> {
         let (ctx, _binding) = self.active_invocation()?;
-        let mut view = LogosCallerView {
-            kind: 0,
-            runtime_instance_id: LogosUtf8View { data: std::ptr::null(), len: 0 },
-            module_instance_id: LogosUtf8View { data: std::ptr::null(), len: 0 },
-        };
+        // SAFETY: all-zeros is a valid initial representation of the `#[repr(C)]` POD view.
+        let mut view: LogosCallerView = unsafe { std::mem::zeroed() };
         // SAFETY: `ctx` and `vtable.caller` were validated by `check_invocation_context`.
         let r = unsafe {
             let vtable = &*(*ctx).vtable;
@@ -242,7 +276,7 @@ impl Services {
         // SAFETY: `r` is the status returned by `vtable.caller`.
         unsafe { read_status(r)? };
         // SAFETY: `view` was populated by a successful `vtable.caller`.
-        unsafe { parse_caller_view(&view) }
+        unsafe { parse_caller_view(&view, self.accepts_admission_reference) }
     }
 }
 
@@ -286,12 +320,28 @@ fn check_versioned(
     Ok(())
 }
 
-/// [SPEC INTERFACE §5.2] Validates a Runtime Control binding before use (I66 order).
+/// [SPEC INTERFACE §2.5, §5.2] Validates a Runtime Control binding before use (I66 order),
+/// comparing `vtable.schema_root` against `EXPECTED_RC_SCHEMA_ROOT`.
 ///
 /// # Safety
 ///
 /// `b` must be null or point to a readable `LogosRuntimeControlBinding`.
 pub unsafe fn check_runtime_control(b: *const LogosRuntimeControlBinding) -> Result<(), Failure> {
+    // SAFETY: per caller contract.
+    unsafe { check_runtime_control_with_root(b, Some(&EXPECTED_RC_SCHEMA_ROOT)) }
+}
+
+/// [SPEC INTERFACE §2.5, §5.2] Validates a Runtime Control binding before use (I66 order) with an
+/// optional expected contract `schema_root`. On `schema_root` mismatch, fails with
+/// `VERSION_MISMATCH` before checking or invoking any vtable operation.
+///
+/// # Safety
+///
+/// `b` must be null or point to a readable `LogosRuntimeControlBinding`.
+pub unsafe fn check_runtime_control_with_root(
+    b: *const LogosRuntimeControlBinding,
+    expected_schema_root: Option<&[u8; 32]>,
+) -> Result<(), Failure> {
     const WHAT: &str = "Runtime Control binding";
     if b.is_null() {
         return Err(Failure::module(format!("{WHAT}: null vtable")));
@@ -313,8 +363,16 @@ pub unsafe fn check_runtime_control(b: *const LogosRuntimeControlBinding) -> Res
         LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION,
         size_of::<LogosRuntimeControlVtable>(),
     )?;
-    // SAFETY: extent covers the full version-3 vtable.
+    // SAFETY: extent covers the full version-5 vtable.
     let v = unsafe { &*b.vtable };
+    if let Some(expected) = expected_schema_root {
+        if v.schema_root != *expected {
+            return Err(Failure::new(
+                ErrorCode::VersionMismatch,
+                format!("{WHAT}: schema_root mismatch"),
+            ));
+        }
+    }
     let ops: [(&str, bool); 9] = [
         ("call", v.call.is_some()),
         ("release_response", v.release_response.is_some()),
@@ -552,52 +610,57 @@ pub unsafe fn read_status(r: LogosResult) -> Result<(), Failure> {
     Err(f)
 }
 
-unsafe fn read_utf8_view(v: LogosUtf8View, required: bool) -> Result<Option<String>, Failure> {
-    if !required {
-        if v.data.is_null() && v.len == 0 {
-            return Ok(None);
-        }
-        return Err(Failure::module(
-            "caller view: a system-service caller has a Runtime identifier and no module identifier",
-        ));
-    }
+unsafe fn read_utf8_view(v: LogosUtf8View, label: &str) -> Result<String, Failure> {
     if v.data.is_null() || v.len == 0 {
-        return Err(Failure::module("caller view: missing required identifier"));
+        return Err(Failure::module(format!("caller view: missing required {label}")));
     }
     // SAFETY: non-null with nonzero length, valid for the query.
     let slice = unsafe { std::slice::from_raw_parts(v.data, v.len) };
     let Ok(s) = std::str::from_utf8(slice) else {
-        return Err(Failure::module("caller view: identifier is not valid UTF-8"));
+        return Err(Failure::module(format!("caller view: {label} is not valid UTF-8")));
     };
-    Ok(Some(s.to_owned()))
+    Ok(s.to_owned())
 }
 
-unsafe fn parse_caller_view(v: &LogosCallerView) -> Result<Caller, Failure> {
+/// [SPEC INTERFACE §2.6, §2.9.3, §5.2] Parses a `LogosCallerView`, reading only the union member
+/// selected by `v.kind`, and rejecting `LOGOS_CALLER_ADMISSION` unless the provider declared
+/// `accepts_admission_reference: true`.
+///
+/// # Safety
+///
+/// `v` must have been populated by a successful `vtable.caller` query.
+pub(crate) unsafe fn parse_caller_view(
+    v: &LogosCallerView,
+    accepts_admission_reference: bool,
+) -> Result<Caller, Failure> {
     match v.kind {
         LOGOS_CALLER_MODULE => {
+            // SAFETY: `kind == LOGOS_CALLER_MODULE` selects `value.module`.
+            let m = unsafe { v.value.module };
             // SAFETY: per caller contract.
-            let runtime = unsafe { read_utf8_view(v.runtime_instance_id, true)? }
-                .expect("required returns Some");
+            let runtime = unsafe { read_utf8_view(m.runtime_instance_id, "runtime_instance_id")? };
             // SAFETY: per caller contract.
-            let module = unsafe { read_utf8_view(v.module_instance_id, true)? }
-                .expect("required returns Some");
-            Ok(Caller {
-                kind: CallerKind::Module,
-                runtime_instance: runtime,
-                module_instance: Some(module),
-            })
+            let module = unsafe { read_utf8_view(m.module_instance_id, "module_instance_id")? };
+            Ok(Caller::Module { runtime_instance: runtime, module_instance: module })
         }
         LOGOS_CALLER_SYSTEM_SERVICE => {
+            // SAFETY: `kind == LOGOS_CALLER_SYSTEM_SERVICE` selects `value.system_service`.
+            let sys = unsafe { v.value.system_service };
             // SAFETY: per caller contract.
-            let runtime = unsafe { read_utf8_view(v.runtime_instance_id, true)? }
-                .expect("required returns Some");
+            let runtime = unsafe { read_utf8_view(sys, "system_service")? };
+            Ok(Caller::SystemService { runtime_instance: runtime })
+        }
+        LOGOS_CALLER_ADMISSION => {
+            if !accepts_admission_reference {
+                return Err(Failure::module(
+                    "caller view: admission caller rejected (provider does not declare accepts_admission_reference)",
+                ));
+            }
+            // SAFETY: `kind == LOGOS_CALLER_ADMISSION` selects `value.admission`.
+            let adm = unsafe { v.value.admission };
             // SAFETY: per caller contract.
-            let _ = unsafe { read_utf8_view(v.module_instance_id, false)? };
-            Ok(Caller {
-                kind: CallerKind::SystemService,
-                runtime_instance: runtime,
-                module_instance: None,
-            })
+            let target_runtime = unsafe { read_utf8_view(adm.target_runtime, "target_runtime")? };
+            Ok(Caller::Admission { target_runtime, admission_id: adm.admission_id })
         }
         k => Err(Failure::module(format!("caller view: unknown kind {k}"))),
     }
@@ -792,6 +855,8 @@ pub(crate) fn encode_checked_event<E: Event>(event: &E) -> Result<Vec<u8>, Failu
 pub trait SharedRuntime: 'static {
     /// Whether the contract surface declares any events (requires non-null `publish` at init).
     const DECLARES_EVENTS: bool;
+    /// Whether the provider opted into `accepts_admission_reference: true` (INTERFACE §2.6).
+    const ACCEPTS_ADMISSION_REFERENCE: bool = false;
     /// Configuration schema commitment roots, if the module declares a configuration.
     const CONFIG_ROOTS: Option<ConfigurationRoots>;
     /// The author's `Send + Sync` module type.
@@ -865,7 +930,11 @@ impl<R: SharedRuntime> Hooks for SharedHooks<R> {
         // SAFETY: `input` was validated by `check_init_input`.
         let inp = unsafe { &*input };
         let fail = Arc::new(FailState::new());
-        let services = Services::from_input(inp, &fail);
+        let services = Services::from_input(
+            inp,
+            &fail,
+            R::ACCEPTS_ADMISSION_REFERENCE || binding.accepts_admission_reference,
+        );
         let state_dir = if inp.state_dir.is_null() {
             None
         } else {
@@ -1168,6 +1237,7 @@ mod tests {
         _: usize,
         _: *const [u8; 32],
         _: *mut LogosRuntimeControlBinding,
+        _: *mut u64,
     ) -> LogosResult {
         LogosResult::OK
     }
@@ -1205,6 +1275,7 @@ mod tests {
     static RC_VT: LogosRuntimeControlVtable = LogosRuntimeControlVtable {
         abi_version: LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION,
         struct_size: size_of::<LogosRuntimeControlVtable>(),
+        schema_root: EXPECTED_RC_SCHEMA_ROOT,
         call: Some(stub_rc_call),
         release_response: Some(stub_rc_rel_resp),
         subscribe: Some(stub_rc_sub),
@@ -1260,6 +1331,163 @@ mod tests {
         assert_eq!(r.unwrap_err().code(), ErrorCode::Module);
         // SAFETY: as above.
         assert!(unsafe { check_init_input(&inp, false) }.is_ok());
+
+        // Flipped byte in `rc_vtable.schema_root` -> VERSION_MISMATCH before any RC call.
+        let mut bad_root = EXPECTED_RC_SCHEMA_ROOT;
+        bad_root[0] ^= 0x01;
+        let bad_vt = LogosRuntimeControlVtable {
+            abi_version: LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION,
+            struct_size: size_of::<LogosRuntimeControlVtable>(),
+            schema_root: bad_root,
+            call: None, // even with null ops, schema_root mismatch must fail first with VERSION_MISMATCH
+            release_response: Some(stub_rc_rel_resp),
+            subscribe: Some(stub_rc_sub),
+            unsubscribe: Some(stub_rc_unsub),
+            materialize_route: Some(stub_rc_mat),
+            connect_remote: Some(stub_rc_conn),
+            release: Some(stub_rc_rel),
+            prepare_call: Some(stub_rc_prep),
+            observe_subscription_end: Some(stub_rc_obs),
+        };
+        let bad_rc =
+            LogosRuntimeControlBinding { vtable: &bad_vt, state: (&raw mut dummy_state).cast() };
+        inp.runtime_control = &bad_rc;
+        // SAFETY: valid test init input with flipped `schema_root`.
+        let r = unsafe { check_init_input(&inp, false) };
+        assert_eq!(r.unwrap_err().code(), ErrorCode::VersionMismatch);
+    }
+
+    #[test]
+    fn shared_init_rejects_mismatched_rc_schema_root_with_null_context() {
+        struct DummyRt;
+        impl SharedRuntime for DummyRt {
+            const DECLARES_EVENTS: bool = false;
+            const CONFIG_ROOTS: Option<ConfigurationRoots> = None;
+            type Instance = ();
+            fn create(_: ModuleInit) -> Result<(), Failure> {
+                panic!("create must not run when rc_vtable.schema_root mismatches");
+            }
+        }
+        static BINDING: Binding = Binding {
+            module: c"dummy_module",
+            exports: &[],
+            call_surface: None,
+            accepts_admission_reference: false,
+            methods: &[],
+        };
+        let mut bad_root = EXPECTED_RC_SCHEMA_ROOT;
+        bad_root[31] ^= 0x80;
+        let bad_vt = LogosRuntimeControlVtable {
+            abi_version: LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION,
+            struct_size: size_of::<LogosRuntimeControlVtable>(),
+            schema_root: bad_root,
+            call: Some(stub_rc_call),
+            release_response: Some(stub_rc_rel_resp),
+            subscribe: Some(stub_rc_sub),
+            unsubscribe: Some(stub_rc_unsub),
+            materialize_route: Some(stub_rc_mat),
+            connect_remote: Some(stub_rc_conn),
+            release: Some(stub_rc_rel),
+            prepare_call: Some(stub_rc_prep),
+            observe_subscription_end: Some(stub_rc_obs),
+        };
+        let mut dummy = 1u8;
+        let rc = LogosRuntimeControlBinding { vtable: &bad_vt, state: (&raw mut dummy).cast() };
+        let inp = LogosModuleInitInput {
+            abi_version: LOGOS_MODULE_INIT_ABI_VERSION,
+            struct_size: size_of::<LogosModuleInitInput>(),
+            runtime_control: &rc,
+            publish_user_data: std::ptr::null_mut(),
+            publish: None,
+            state_dir: std::ptr::null(),
+            configuration_cbor: std::ptr::null(),
+            configuration_cbor_len: 0,
+            invocation_access: LogosInvocationAccess {
+                state: (&raw mut dummy).cast(),
+                current: Some(stub_current),
+            },
+        };
+        // Pre-fill `out_context` with non-null sentinel to prove init writes NULL on failure.
+        let mut out_ctx = std::ptr::dangling_mut::<LogosModuleContext>();
+        // SAFETY: test init call.
+        let res = unsafe { <SharedHooks<DummyRt> as Hooks>::init(&BINDING, &inp, &mut out_ctx) };
+        assert_eq!(res.code, ErrorCode::VersionMismatch.raw());
+        assert!(out_ctx.is_null());
+    }
+
+    #[test]
+    fn caller_view_union_and_admission_gate() {
+        use crate::abi::{LogosCallerAdmission, LogosCallerModule, LogosCallerValue};
+
+        let rt = b"rt-1";
+        let mod_id = b"mod-a";
+        let adm_id = [0x42u8; 32];
+
+        let mod_view = LogosCallerView {
+            kind: LOGOS_CALLER_MODULE,
+            value: LogosCallerValue {
+                module: LogosCallerModule {
+                    runtime_instance_id: LogosUtf8View { data: rt.as_ptr(), len: rt.len() },
+                    module_instance_id: LogosUtf8View { data: mod_id.as_ptr(), len: mod_id.len() },
+                },
+            },
+        };
+        // SAFETY: valid module caller view.
+        let parsed = unsafe { parse_caller_view(&mod_view, false) }.unwrap();
+        assert_eq!(
+            parsed,
+            Caller::Module { runtime_instance: "rt-1".into(), module_instance: "mod-a".into() }
+        );
+        assert_eq!(parsed.kind(), CallerKind::Module);
+
+        let sys_view = LogosCallerView {
+            kind: LOGOS_CALLER_SYSTEM_SERVICE,
+            value: LogosCallerValue {
+                system_service: LogosUtf8View { data: rt.as_ptr(), len: rt.len() },
+            },
+        };
+        // SAFETY: valid system-service caller view.
+        let parsed = unsafe { parse_caller_view(&sys_view, false) }.unwrap();
+        assert_eq!(parsed, Caller::SystemService { runtime_instance: "rt-1".into() });
+        assert_eq!(parsed.kind(), CallerKind::SystemService);
+
+        let adm_view = LogosCallerView {
+            kind: LOGOS_CALLER_ADMISSION,
+            value: LogosCallerValue {
+                admission: LogosCallerAdmission {
+                    target_runtime: LogosUtf8View { data: rt.as_ptr(), len: rt.len() },
+                    admission_id: adm_id,
+                },
+            },
+        };
+        // Non-opting provider MUST reject LOGOS_CALLER_ADMISSION.
+        // SAFETY: valid admission caller view.
+        let err = unsafe { parse_caller_view(&adm_view, false) }.unwrap_err();
+        assert_eq!(err.code(), ErrorCode::Module);
+
+        // Opting provider receives Caller::Admission.
+        // SAFETY: valid admission caller view.
+        let parsed = unsafe { parse_caller_view(&adm_view, true) }.unwrap();
+        assert_eq!(
+            parsed,
+            Caller::Admission { target_runtime: "rt-1".into(), admission_id: adm_id }
+        );
+        assert_eq!(parsed.kind(), CallerKind::Admission);
+
+        // Invalid UTF-8 in admission target_runtime is rejected even when opted in.
+        let bad_utf8 = [0xffu8, 0xfe];
+        let bad_adm = LogosCallerView {
+            kind: LOGOS_CALLER_ADMISSION,
+            value: LogosCallerValue {
+                admission: LogosCallerAdmission {
+                    target_runtime: LogosUtf8View { data: bad_utf8.as_ptr(), len: bad_utf8.len() },
+                    admission_id: adm_id,
+                },
+            },
+        };
+        // SAFETY: `bad_adm` holds valid test pointer/len with invalid UTF-8 bytes.
+        let bad_res = unsafe { parse_caller_view(&bad_adm, true) };
+        assert_eq!(bad_res.unwrap_err().code(), ErrorCode::Module);
     }
 
     #[test]

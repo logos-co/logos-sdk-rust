@@ -396,6 +396,7 @@ static BINDING: Binding = Binding {
     module: c"probe_module",
     exports: &[],
     call_surface: None,
+    accepts_admission_reference: false,
     methods: &["hold", "panic", "echo", "late_failure"],
 };
 

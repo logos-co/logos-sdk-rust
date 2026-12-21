@@ -13,7 +13,7 @@ static CALL_SURFACE: [u8; 1182] = [0xa2, 0x67, 0x65, 0x78, 0x74, 0x65, 0x6e, 0x6
 
 /// The binding the hooks receive.
 #[rustfmt::skip]
-pub static BINDING: sdk__::module::Binding = sdk__::module::Binding { module: c"gauge_module", exports: t__::EXPORTS, call_surface: ::core::option::Option::Some(&CALL_SURFACE), methods: &[] };
+pub static BINDING: sdk__::module::Binding = sdk__::module::Binding { module: c"gauge_module", exports: t__::EXPORTS, call_surface: ::core::option::Option::Some(&CALL_SURFACE), accepts_admission_reference: false, methods: &[] };
 
 /// `logos_gauge_module_MODULE_name` (INTERFACE §2.6).
 #[rustfmt::skip]

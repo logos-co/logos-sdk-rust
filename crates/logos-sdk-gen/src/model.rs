@@ -49,6 +49,8 @@ pub struct Binding {
     pub async_api: Option<String>,
     /// The call-surface descriptor `_MODULE_call_surface` returns, for a provider.
     pub call_surface: Option<Vec<u8>>,
+    /// Whether the provider opted into `accepts_admission_reference: true` (INTERFACE §2.6).
+    pub accepts_admission_reference: bool,
 }
 
 /// An exported symbol and its kind.

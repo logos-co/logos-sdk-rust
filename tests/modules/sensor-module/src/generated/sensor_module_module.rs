@@ -13,7 +13,7 @@ static CALL_SURFACE: [u8; 1234] = [0xa2, 0x67, 0x70, 0x72, 0x69, 0x6d, 0x61, 0x7
 
 /// The binding the hooks receive.
 #[rustfmt::skip]
-pub static BINDING: sdk__::module::Binding = sdk__::module::Binding { module: c"sensor_module", exports: t__::EXPORTS, call_surface: ::core::option::Option::Some(&CALL_SURFACE), methods: &["sensor.control.configure", "metrics_provider.snapshot"] };
+pub static BINDING: sdk__::module::Binding = sdk__::module::Binding { module: c"sensor_module", exports: t__::EXPORTS, call_surface: ::core::option::Option::Some(&CALL_SURFACE), accepts_admission_reference: false, methods: &["sensor.control.configure", "metrics_provider.snapshot"] };
 
 /// `logos_sensor_module_MODULE_name` (INTERFACE §2.6).
 #[rustfmt::skip]

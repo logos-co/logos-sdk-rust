@@ -60,6 +60,7 @@ enum CTarget {
 
 const COMMON_AGGS: &[&str] = &[
     "logos_schema_commitment_t",
+    "logos_value_commitment_t",
     "logos_error_detail_t",
     "logos_invalid_params_reason_t",
     "logos_invalid_params_path_segment_t",
@@ -1239,6 +1240,8 @@ impl<'a> Gen<'a> {
 
     fn emit_runtime(&self, o: &mut String) -> R<()> {
         let declares_events = !self.d.surface.events.is_empty();
+        let accepts_admission_reference =
+            self.d.binding.as_ref().is_some_and(|b| b.accepts_admission_reference);
         let config_roots = if self.d.configuration.is_some() {
             "::core::option::Option::Some(t__::configuration::ROOTS)"
         } else {
@@ -1252,6 +1255,7 @@ impl<'a> Gen<'a> {
              #[rustfmt::skip]\n\
              impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {{\n    \
              const DECLARES_EVENTS: bool = {declares_events};\n    \
+             const ACCEPTS_ADMISSION_REFERENCE: bool = {accepts_admission_reference};\n    \
              const CONFIG_ROOTS: ::core::option::Option<sdk__::provider::ConfigurationRoots> = {config_roots};\n    \
              type Instance = M;\n"
         );
@@ -1343,6 +1347,8 @@ impl<'a> Gen<'a> {
 
     fn emit_confined_runtime(&self, o: &mut String) -> R<()> {
         let declares_events = !self.d.surface.events.is_empty();
+        let accepts_admission_reference =
+            self.d.binding.as_ref().is_some_and(|b| b.accepts_admission_reference);
         let config_roots = if self.d.configuration.is_some() {
             "::core::option::Option::Some(t__::configuration::ROOTS)"
         } else {
@@ -1356,6 +1362,7 @@ impl<'a> Gen<'a> {
              #[rustfmt::skip]\n\
              impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRuntime<M> {{\n    \
              const HAS_EVENTS: bool = {declares_events};\n    \
+             const ACCEPTS_ADMISSION_REFERENCE: bool = {accepts_admission_reference};\n    \
              const CONFIG_ROOTS: ::core::option::Option<sdk__::provider::ConfigurationRoots> = {config_roots};\n    \
              const CONFIG_LIVE: bool = {config_live};\n"
         );

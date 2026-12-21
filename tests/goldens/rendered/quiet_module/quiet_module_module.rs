@@ -9,7 +9,7 @@ type H__ = super::Hooks;
 
 /// The binding the hooks receive.
 #[rustfmt::skip]
-pub static BINDING: sdk__::module::Binding = sdk__::module::Binding { module: c"quiet_module", exports: t__::EXPORTS, call_surface: ::core::option::Option::None, methods: &[] };
+pub static BINDING: sdk__::module::Binding = sdk__::module::Binding { module: c"quiet_module", exports: t__::EXPORTS, call_surface: ::core::option::Option::None, accepts_admission_reference: false, methods: &[] };
 
 /// `logos_quiet_module_MODULE_name` (INTERFACE §2.6).
 #[rustfmt::skip]

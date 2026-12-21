@@ -371,6 +371,7 @@ unsafe extern "C" fn rc_connect(
     _: usize,
     _: *const [u8; 32],
     _: *mut LogosRuntimeControlBinding,
+    _: *mut u64,
 ) -> LogosResult {
     LogosResult::OK
 }
@@ -489,6 +490,7 @@ static ROUTE_VTABLE: LogosRouteVtable = LogosRouteVtable {
 static RC_VTABLE: LogosRuntimeControlVtable = LogosRuntimeControlVtable {
     abi_version: LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION,
     struct_size: size_of::<LogosRuntimeControlVtable>(),
+    schema_root: logos_sdk::provider::EXPECTED_RC_SCHEMA_ROOT,
     call: Some(rc_call),
     release_response: Some(rc_release_response),
     subscribe: Some(rc_subscribe),

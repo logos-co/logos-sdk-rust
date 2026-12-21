@@ -286,6 +286,8 @@ int main(void) {
     printf("member %s.%s %zu %zu\n", "logos_lcn_NS_description_Symbol_t", "kind", offsetof(logos_lcn_NS_description_Symbol_t, kind), sizeof(((logos_lcn_NS_description_Symbol_t *)0)->kind));
     printf("member %s.%s %zu %zu\n", "logos_lcn_NS_description_Symbol_t", "name", offsetof(logos_lcn_NS_description_Symbol_t, name), sizeof(((logos_lcn_NS_description_Symbol_t *)0)->name));
     printf("struct %s %zu %zu\n", "logos_lcn_NS_description_Binding_t", sizeof(logos_lcn_NS_description_Binding_t), alignof(logos_lcn_NS_description_Binding_t));
+    printf("member %s.%s %zu %zu\n", "logos_lcn_NS_description_Binding_t", "has_accepts_admission_reference", offsetof(logos_lcn_NS_description_Binding_t, has_accepts_admission_reference), sizeof(((logos_lcn_NS_description_Binding_t *)0)->has_accepts_admission_reference));
+    printf("member %s.%s %zu %zu\n", "logos_lcn_NS_description_Binding_t", "accepts_admission_reference", offsetof(logos_lcn_NS_description_Binding_t, accepts_admission_reference), sizeof(((logos_lcn_NS_description_Binding_t *)0)->accepts_admission_reference));
     printf("member %s.%s %zu %zu\n", "logos_lcn_NS_description_Binding_t", "has_async_api", offsetof(logos_lcn_NS_description_Binding_t, has_async_api), sizeof(((logos_lcn_NS_description_Binding_t *)0)->has_async_api));
     printf("member %s.%s %zu %zu\n", "logos_lcn_NS_description_Binding_t", "async_api", offsetof(logos_lcn_NS_description_Binding_t, async_api), sizeof(((logos_lcn_NS_description_Binding_t *)0)->async_api));
     printf("member %s.%s %zu %zu\n", "logos_lcn_NS_description_Binding_t", "has_call_surface", offsetof(logos_lcn_NS_description_Binding_t, has_call_surface), sizeof(((logos_lcn_NS_description_Binding_t *)0)->has_call_surface));

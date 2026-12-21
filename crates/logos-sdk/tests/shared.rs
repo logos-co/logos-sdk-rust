@@ -71,8 +71,13 @@ impl SharedRuntime for Probe {
     }
 }
 
-static BINDING: Binding =
-    Binding { module: c"probe_module", exports: &[], call_surface: None, methods: &[] };
+static BINDING: Binding = Binding {
+    module: c"probe_module",
+    exports: &[],
+    call_surface: None,
+    accepts_admission_reference: false,
+    methods: &[],
+};
 
 type ProbeInstance = Instance<SharedHooks<Probe>>;
 

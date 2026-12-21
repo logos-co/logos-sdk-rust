@@ -18,7 +18,7 @@ mod imp {
     use super::meter_module_provider::Provider;
     use super::meter_module_types::meter::{ChangedEvent, ReadRequest, ReadResponse, Reading};
     use logos_sdk::failure::{ErrorCode, Failure};
-    use logos_sdk::provider::{ModuleInit, Services};
+    use logos_sdk::provider::{Caller, ModuleInit, Services};
     use logos_sdk::typed::BoundedText;
     use std::path::Path;
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -64,15 +64,23 @@ mod imp {
                 }
                 16 => Err(Failure::bare(ErrorCode::Ok)),
                 17 => {
-                    let who = self.services.caller()?;
+                    let (label, runtime) = match self.services.caller()? {
+                        Caller::Module { runtime_instance, module_instance } => {
+                            (module_instance, runtime_instance)
+                        }
+                        Caller::SystemService { runtime_instance } => {
+                            ("system".into(), runtime_instance)
+                        }
+                        Caller::Admission { target_runtime, .. } => {
+                            ("admission".into(), target_runtime)
+                        }
+                    };
                     match self.services.publish_scoped(&ChangedEvent { value: 170 }) {
                         Ok(()) => Ok(ReadResponse {
-                            label: BoundedText::new(
-                                who.module_instance.unwrap_or_else(|| "system".into()),
-                            )
-                            .map_err(|_| Failure::module("label bounds"))?,
+                            label: BoundedText::new(label)
+                                .map_err(|_| Failure::module("label bounds"))?,
                             reading: Reading {
-                                label: Some(who.runtime_instance),
+                                label: Some(runtime),
                                 value: u64::from(self.services.is_cancelled()),
                             },
                         }),
@@ -83,14 +91,22 @@ mod imp {
                     }
                 }
                 18 => {
-                    let who = self.services.caller()?;
+                    let (label, runtime) = match self.services.caller()? {
+                        Caller::Module { runtime_instance, module_instance } => {
+                            (module_instance, runtime_instance)
+                        }
+                        Caller::SystemService { runtime_instance } => {
+                            ("system".into(), runtime_instance)
+                        }
+                        Caller::Admission { target_runtime, .. } => {
+                            ("admission".into(), target_runtime)
+                        }
+                    };
                     Ok(ReadResponse {
-                        label: BoundedText::new(
-                            who.module_instance.unwrap_or_else(|| "system".into()),
-                        )
-                        .map_err(|_| Failure::module("label bounds"))?,
+                        label: BoundedText::new(label)
+                            .map_err(|_| Failure::module("label bounds"))?,
                         reading: Reading {
-                            label: Some(who.runtime_instance),
+                            label: Some(runtime),
                             value: u64::from(self.services.is_cancelled()),
                         },
                     })

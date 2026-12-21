@@ -294,6 +294,8 @@ pub fn layout() -> ::std::string::String {
     w__(&mut o__, format!("member {}.{} {} {}", "logos_lcn_NS_description_Symbol_t", "kind", offset_of!(t__::C::logos_lcn_NS_description_Symbol_t, kind), size_of::<t__::C::logos_lcn_NS_description_Symbol_Kind_t>()));
     w__(&mut o__, format!("member {}.{} {} {}", "logos_lcn_NS_description_Symbol_t", "name", offset_of!(t__::C::logos_lcn_NS_description_Symbol_t, name), size_of::<*const ::std::ffi::c_char>()));
     w__(&mut o__, format!("struct {} {} {}", "logos_lcn_NS_description_Binding_t", size_of::<t__::C::logos_lcn_NS_description_Binding_t>(), align_of::<t__::C::logos_lcn_NS_description_Binding_t>()));
+    w__(&mut o__, format!("member {}.{} {} {}", "logos_lcn_NS_description_Binding_t", "has_accepts_admission_reference", offset_of!(t__::C::logos_lcn_NS_description_Binding_t, has_accepts_admission_reference), size_of::<bool>()));
+    w__(&mut o__, format!("member {}.{} {} {}", "logos_lcn_NS_description_Binding_t", "accepts_admission_reference", offset_of!(t__::C::logos_lcn_NS_description_Binding_t, accepts_admission_reference), size_of::<bool>()));
     w__(&mut o__, format!("member {}.{} {} {}", "logos_lcn_NS_description_Binding_t", "has_async_api", offset_of!(t__::C::logos_lcn_NS_description_Binding_t, has_async_api), size_of::<bool>()));
     w__(&mut o__, format!("member {}.{} {} {}", "logos_lcn_NS_description_Binding_t", "async_api", offset_of!(t__::C::logos_lcn_NS_description_Binding_t, async_api), size_of::<*const ::std::ffi::c_char>()));
     w__(&mut o__, format!("member {}.{} {} {}", "logos_lcn_NS_description_Binding_t", "has_call_surface", offset_of!(t__::C::logos_lcn_NS_description_Binding_t, has_call_surface), size_of::<bool>()));

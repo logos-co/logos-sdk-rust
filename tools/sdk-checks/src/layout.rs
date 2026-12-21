@@ -92,17 +92,70 @@ fn checks() -> Vec<Check> {
         "logos_schema_commitment_t",
         [commitment_model, hash_profile, hash_suite, schema_root]
     );
+    layout!(c, LogosValueCommitment, "logos_value_commitment_t", [schema_subtree_root, value_root]);
     // Results and owners.
     layout!(c, LogosResult, "logos_result_t", [code, message, detail, detail_len]);
     layout!(c, LogosResponseOwner, "logos_response_owner_t", [state, release]);
     // Initialization, invocation context and asynchronous calls.
     layout!(c, LogosUtf8View, "logos_utf8_view_t", [data, len]);
-    layout!(
-        c,
-        LogosCallerView,
-        "logos_caller_view_t",
-        [kind, runtime_instance_id, module_instance_id]
-    );
+    layout!(c, LogosCallerView, "logos_caller_view_t", [kind, value]);
+    let caller = "logos_caller_view_t";
+    let caller_val_off = offset_of!(LogosCallerView, value);
+    c.push(check(
+        format!("{caller}.value size"),
+        format!("sizeof((({caller}*)0)->value)"),
+        size_of::<LogosCallerValue>(),
+    ));
+    c.push(check(
+        format!("{caller}.value.module"),
+        format!("offsetof({caller}, value.module)"),
+        caller_val_off,
+    ));
+    c.push(check(
+        format!("{caller}.value.module size"),
+        format!("sizeof((({caller}*)0)->value.module)"),
+        size_of::<LogosCallerModule>(),
+    ));
+    c.push(check(
+        format!("{caller}.value.module.runtime_instance_id"),
+        format!("offsetof({caller}, value.module.runtime_instance_id)"),
+        caller_val_off + offset_of!(LogosCallerModule, runtime_instance_id),
+    ));
+    c.push(check(
+        format!("{caller}.value.module.module_instance_id"),
+        format!("offsetof({caller}, value.module.module_instance_id)"),
+        caller_val_off + offset_of!(LogosCallerModule, module_instance_id),
+    ));
+    c.push(check(
+        format!("{caller}.value.system_service"),
+        format!("offsetof({caller}, value.system_service)"),
+        caller_val_off,
+    ));
+    c.push(check(
+        format!("{caller}.value.system_service size"),
+        format!("sizeof((({caller}*)0)->value.system_service)"),
+        size_of::<LogosUtf8View>(),
+    ));
+    c.push(check(
+        format!("{caller}.value.admission"),
+        format!("offsetof({caller}, value.admission)"),
+        caller_val_off,
+    ));
+    c.push(check(
+        format!("{caller}.value.admission size"),
+        format!("sizeof((({caller}*)0)->value.admission)"),
+        size_of::<LogosCallerAdmission>(),
+    ));
+    c.push(check(
+        format!("{caller}.value.admission.target_runtime"),
+        format!("offsetof({caller}, value.admission.target_runtime)"),
+        caller_val_off + offset_of!(LogosCallerAdmission, target_runtime),
+    ));
+    c.push(check(
+        format!("{caller}.value.admission.admission_id"),
+        format!("offsetof({caller}, value.admission.admission_id)"),
+        caller_val_off + offset_of!(LogosCallerAdmission, admission_id),
+    ));
     layout!(c, LogosInvocationContext, "logos_invocation_context_t", [vtable, state]);
     layout!(
         c,
@@ -177,6 +230,7 @@ fn checks() -> Vec<Check> {
         [
             abi_version,
             struct_size,
+            schema_root,
             call,
             release_response,
             subscribe,
@@ -206,7 +260,7 @@ fn checks() -> Vec<Check> {
         ]
     );
     // Integer constants.
-    let ints: [(&str, usize); 17] = [
+    let ints: [(&str, usize); 18] = [
         ("LOGOS_C_MAPPING_REVISION", LOGOS_C_MAPPING_REVISION as usize),
         ("LOGOS_ERROR_MESSAGE_MAX_LEN", LOGOS_ERROR_MESSAGE_MAX_LEN),
         ("LOGOS_ERROR_DETAIL_MAX_LEN", LOGOS_ERROR_DETAIL_MAX_LEN),
@@ -215,6 +269,7 @@ fn checks() -> Vec<Check> {
         ("LOGOS_INVOCATION_CONTEXT_ABI_VERSION", LOGOS_INVOCATION_CONTEXT_ABI_VERSION as usize),
         ("LOGOS_CALLER_MODULE", LOGOS_CALLER_MODULE as usize),
         ("LOGOS_CALLER_SYSTEM_SERVICE", LOGOS_CALLER_SYSTEM_SERVICE as usize),
+        ("LOGOS_CALLER_ADMISSION", LOGOS_CALLER_ADMISSION as usize),
         ("LOGOS_MODULE_INIT_ABI_VERSION", LOGOS_MODULE_INIT_ABI_VERSION as usize),
         (
             "LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION",

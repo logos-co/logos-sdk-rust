@@ -39,6 +39,8 @@ pub trait Provider: Send + Sync + 'static {
     fn get_readiness(&self, request: t__::logos::runtime_control::GetReadinessRequest) -> ::core::result::Result<t__::logos::runtime_control::GetReadinessResponse, sdk__::failure::Failure>;
     /// Handles `get_self` (`logos.runtime_control.get_self`).
     fn get_self(&self, request: t__::logos::runtime_control::GetSelfRequest) -> ::core::result::Result<t__::logos::runtime_control::GetSelfResponse, sdk__::failure::Failure>;
+    /// Handles `get_start_receipt` (`logos.runtime_control.get_start_receipt`).
+    fn get_start_receipt(&self, request: t__::logos::runtime_control::GetStartReceiptRequest) -> ::core::result::Result<t__::logos::runtime_control::GetStartReceiptResponse, sdk__::failure::Failure>;
     /// Handles `list_modules` (`logos.runtime_control.list_modules`).
     fn list_modules(&self, request: t__::logos::runtime_control::ListModulesRequest) -> ::core::result::Result<t__::logos::runtime_control::ListModulesResponse, sdk__::failure::Failure>;
     /// Handles `list_provider_exports` (`logos.runtime_control.list_provider_exports`).
@@ -106,6 +108,8 @@ pub trait ConfinedProvider: ::core::marker::Sized + 'static {
     fn get_readiness(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::logos::runtime_control::GetReadinessRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::logos::runtime_control::GetReadinessResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `get_self` (`logos.runtime_control.get_self`) asynchronously on the confined module thread.
     fn get_self(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::logos::runtime_control::GetSelfRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::logos::runtime_control::GetSelfResponse, sdk__::failure::Failure>> + 'static>>;
+    /// Handles `get_start_receipt` (`logos.runtime_control.get_start_receipt`) asynchronously on the confined module thread.
+    fn get_start_receipt(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::logos::runtime_control::GetStartReceiptRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::logos::runtime_control::GetStartReceiptResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `list_modules` (`logos.runtime_control.list_modules`) asynchronously on the confined module thread.
     fn list_modules(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::logos::runtime_control::ListModulesRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::logos::runtime_control::ListModulesResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `list_provider_exports` (`logos.runtime_control.list_provider_exports`) asynchronously on the confined module thread.
@@ -205,28 +209,6 @@ unsafe fn c_out_logos_logos_NS_module_configuration_Schema_commitment_t<'v>(a__:
         2 => { let fv__ = f__.v.get("hash_suite").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.hash_suite = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
         3 => { let fv__ = f__.v.get("schema_root").ok_or_else(|| ::std::string::String::from("missing field"))?; sdk__::convert::out_exact_bytes(fv__, &mut d__.schema_root)?; f__.pc = 4; }
         4 => { let fv__ = f__.v.get("schema_subtree_root").ok_or_else(|| ::std::string::String::from("missing field"))?; sdk__::convert::out_exact_bytes(fv__, &mut d__.schema_subtree_root)?; f__.pc = 5; }
-        _ => return ::core::result::Result::Ok(::core::option::Option::None),
-    } }
-}
-
-#[rustfmt::skip]
-unsafe fn c_in_logos_logos_NS_module_configuration_Value_commitment_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
-    sdk__::convert::depth_check(f__.depth)?;
-    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_module_configuration_Value_commitment_t>() };
-    loop { match f__.pc {
-        0 => { f__.entries.push((sdk__::cbor::Value::text("schema_subtree_root"), sdk__::cbor::Value::Bytes(s__.schema_subtree_root[..32].to_vec()))); f__.pc = 1; }
-        1 => { f__.entries.push((sdk__::cbor::Value::text("value_root"), sdk__::cbor::Value::Bytes(s__.value_root[..32].to_vec()))); f__.pc = 2; }
-        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
-    } }
-}
-
-#[rustfmt::skip]
-unsafe fn c_out_logos_logos_NS_module_configuration_Value_commitment_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
-    sdk__::convert::depth_check(f__.depth)?;
-    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_module_configuration_Value_commitment_t>() };
-    loop { match f__.pc {
-        0 => { let fv__ = f__.v.get("schema_subtree_root").ok_or_else(|| ::std::string::String::from("missing field"))?; sdk__::convert::out_exact_bytes(fv__, &mut d__.schema_subtree_root)?; f__.pc = 1; }
-        1 => { let fv__ = f__.v.get("value_root").ok_or_else(|| ::std::string::String::from("missing field"))?; sdk__::convert::out_exact_bytes(fv__, &mut d__.value_root)?; f__.pc = 2; }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
     } }
 }
@@ -602,6 +584,72 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Provider_requirement_cardinality_
 }
 
 #[rustfmt::skip]
+unsafe fn c_in_logos_logos_NS_runtime_control_Renewal_session_continued_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Renewal_session_continued_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("expires_at"), sdk__::cbor::Value::Uint(s__.expires_at))); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("outcome"), unsafe { sdk__::arena::in_text(s__.outcome)? })); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("revision"), sdk__::cbor::Value::Uint(s__.revision))); f__.pc = 3; }
+        3 => { f__.entries.push((sdk__::cbor::Value::text("valid_for_ms"), sdk__::cbor::Value::Uint(s__.valid_for_ms))); f__.pc = 4; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_logos_NS_runtime_control_Renewal_session_continued_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Renewal_session_continued_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("expires_at").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.expires_at = sdk__::convert::out_u64(fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("outcome").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.outcome = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("revision").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.revision = sdk__::convert::out_u64(fv__)?; f__.pc = 3; }
+        3 => { let fv__ = f__.v.get("valid_for_ms").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.valid_for_ms = sdk__::convert::out_u64(fv__)?; f__.pc = 4; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_logos_NS_runtime_control_Renewal_session_not_continued_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Renewal_session_not_continued_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("outcome"), unsafe { sdk__::arena::in_text(s__.outcome)? })); f__.pc = 1; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_logos_NS_runtime_control_Renewal_session_not_continued_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Renewal_session_not_continued_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("outcome").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.outcome = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_logos_NS_runtime_control_Renewal_session_unconfirmed_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Renewal_session_unconfirmed_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("outcome"), unsafe { sdk__::arena::in_text(s__.outcome)? })); f__.pc = 1; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_logos_NS_runtime_control_Renewal_session_unconfirmed_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Renewal_session_unconfirmed_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("outcome").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.outcome = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
 unsafe fn c_in_logos_logos_NS_runtime_control_Retire_module_response_AR_Map_t(f__: &mut sdk__::convert::InFrame, _inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
     sdk__::convert::depth_check(f__.depth)?;
     ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::std::vec::Vec::new())))
@@ -782,9 +830,8 @@ unsafe fn c_in_logos_logos_NS_module_configuration_Value_record_t(f__: &mut sdk_
         3 => { f__.entries.push((sdk__::cbor::Value::text("schema_commitment"), inc__.take().unwrap())); f__.pc = 4; }
         4 => { f__.pc = 5; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_module_configuration_Configuration_value_t, (&raw const s__.value).cast(), f__.depth + 1))); }
         5 => { f__.entries.push((sdk__::cbor::Value::text("value"), inc__.take().unwrap())); f__.pc = 6; }
-        6 => { f__.pc = 7; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_module_configuration_Value_commitment_t, (&raw const s__.value_commitment).cast(), f__.depth + 1))); }
-        7 => { f__.entries.push((sdk__::cbor::Value::text("value_commitment"), inc__.take().unwrap())); f__.pc = 8; }
-        8 => { f__.entries.push((sdk__::cbor::Value::text("value_revision"), sdk__::cbor::Value::Uint(s__.value_revision))); f__.pc = 9; }
+        6 => { f__.entries.push((sdk__::cbor::Value::text("value_revision"), sdk__::cbor::Value::Uint(s__.value_revision))); f__.pc = 7; }
+        7 => { f__.entries.push((sdk__::cbor::Value::text("value_root"), sdk__::cbor::Value::Bytes(s__.value_root[..32].to_vec()))); f__.pc = 8; }
         _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
     } }
 }
@@ -797,8 +844,8 @@ unsafe fn c_out_logos_logos_NS_module_configuration_Value_record_t<'v>(a__: &mut
         0 => { let fv__ = f__.v.get("provenance").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_module_configuration_Provenance_t, fv__, (&raw mut d__.provenance).cast(), f__.depth + 1))); }
         1 => { let fv__ = f__.v.get("schema_commitment").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 2; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_module_configuration_Schema_commitment_t, fv__, (&raw mut d__.schema_commitment).cast(), f__.depth + 1))); }
         2 => { let fv__ = f__.v.get("value").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 3; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_module_configuration_Configuration_value_t, fv__, (&raw mut d__.value).cast(), f__.depth + 1))); }
-        3 => { let fv__ = f__.v.get("value_commitment").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 4; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_module_configuration_Value_commitment_t, fv__, (&raw mut d__.value_commitment).cast(), f__.depth + 1))); }
-        4 => { let fv__ = f__.v.get("value_revision").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.value_revision = sdk__::convert::out_u64(fv__)?; f__.pc = 5; }
+        3 => { let fv__ = f__.v.get("value_revision").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.value_revision = sdk__::convert::out_u64(fv__)?; f__.pc = 4; }
+        4 => { let fv__ = f__.v.get("value_root").ok_or_else(|| ::std::string::String::from("missing field"))?; sdk__::convert::out_exact_bytes(fv__, &mut d__.value_root)?; f__.pc = 5; }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
     } }
 }
@@ -812,9 +859,8 @@ unsafe fn c_in_logos_logos_NS_module_configuration_Value_record_metadata_t(f__: 
         1 => { f__.entries.push((sdk__::cbor::Value::text("provenance"), inc__.take().unwrap())); f__.pc = 2; }
         2 => { f__.pc = 3; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_module_configuration_Schema_commitment_t, (&raw const s__.schema_commitment).cast(), f__.depth + 1))); }
         3 => { f__.entries.push((sdk__::cbor::Value::text("schema_commitment"), inc__.take().unwrap())); f__.pc = 4; }
-        4 => { f__.pc = 5; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_module_configuration_Value_commitment_t, (&raw const s__.value_commitment).cast(), f__.depth + 1))); }
-        5 => { f__.entries.push((sdk__::cbor::Value::text("value_commitment"), inc__.take().unwrap())); f__.pc = 6; }
-        6 => { f__.entries.push((sdk__::cbor::Value::text("value_revision"), sdk__::cbor::Value::Uint(s__.value_revision))); f__.pc = 7; }
+        4 => { f__.entries.push((sdk__::cbor::Value::text("value_revision"), sdk__::cbor::Value::Uint(s__.value_revision))); f__.pc = 5; }
+        5 => { f__.entries.push((sdk__::cbor::Value::text("value_root"), sdk__::cbor::Value::Bytes(s__.value_root[..32].to_vec()))); f__.pc = 6; }
         _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
     } }
 }
@@ -826,8 +872,30 @@ unsafe fn c_out_logos_logos_NS_module_configuration_Value_record_metadata_t<'v>(
     loop { match f__.pc {
         0 => { let fv__ = f__.v.get("provenance").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_module_configuration_Provenance_t, fv__, (&raw mut d__.provenance).cast(), f__.depth + 1))); }
         1 => { let fv__ = f__.v.get("schema_commitment").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 2; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_module_configuration_Schema_commitment_t, fv__, (&raw mut d__.schema_commitment).cast(), f__.depth + 1))); }
-        2 => { let fv__ = f__.v.get("value_commitment").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 3; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_module_configuration_Value_commitment_t, fv__, (&raw mut d__.value_commitment).cast(), f__.depth + 1))); }
-        3 => { let fv__ = f__.v.get("value_revision").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.value_revision = sdk__::convert::out_u64(fv__)?; f__.pc = 4; }
+        2 => { let fv__ = f__.v.get("value_revision").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.value_revision = sdk__::convert::out_u64(fv__)?; f__.pc = 3; }
+        3 => { let fv__ = f__.v.get("value_root").ok_or_else(|| ::std::string::String::from("missing field"))?; sdk__::convert::out_exact_bytes(fv__, &mut d__.value_root)?; f__.pc = 4; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_logos_NS_runtime_Admission_reference_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_Admission_reference_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("admission_id"), sdk__::cbor::Value::Bytes(s__.admission_id[..32].to_vec()))); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("target_runtime"), unsafe { sdk__::arena::in_text(s__.target_runtime)? })); f__.pc = 2; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_logos_NS_runtime_Admission_reference_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_Admission_reference_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("admission_id").ok_or_else(|| ::std::string::String::from("missing field"))?; sdk__::convert::out_exact_bytes(fv__, &mut d__.admission_id)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("target_runtime").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.target_runtime = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
     } }
 }
@@ -872,6 +940,62 @@ unsafe fn c_out_logos_logos_NS_runtime_Module_provider_address_t<'v>(a__: &mut s
     loop { match f__.pc {
         0 => { let fv__ = f__.v.get("provider").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.provider = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
         1 => { let ::core::option::Option::Some(fv__) = f__.v.get("runtime_instance_id") else { d__.has_runtime_instance_id = false; f__.pc = 2; continue; }; d__.has_runtime_instance_id = true; d__.runtime_instance_id = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_logos_NS_runtime_Quic_runtime_address_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_Quic_runtime_address_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("host"), unsafe { sdk__::arena::in_text(s__.host)? })); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("port"), sdk__::cbor::Value::Uint(u64::from(s__.port)))); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("profile"), unsafe { sdk__::arena::in_text(s__.profile)? })); f__.pc = 3; }
+        3 => { if !s__.has_server_name { f__.pc = 4; continue; } f__.entries.push((sdk__::cbor::Value::text("server_name"), unsafe { sdk__::arena::in_text(s__.server_name)? })); f__.pc = 4; }
+        4 => { f__.entries.push((sdk__::cbor::Value::text("transport"), unsafe { sdk__::arena::in_text(s__.transport)? })); f__.pc = 5; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_logos_NS_runtime_Quic_runtime_address_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_Quic_runtime_address_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("host").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.host = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("port").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.port = sdk__::convert::out_u16(fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("profile").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.profile = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
+        3 => { let ::core::option::Option::Some(fv__) = f__.v.get("server_name") else { d__.has_server_name = false; f__.pc = 4; continue; }; d__.has_server_name = true; d__.server_name = sdk__::convert::out_text(a__, fv__)?; f__.pc = 4; }
+        4 => { let fv__ = f__.v.get("transport").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.transport = sdk__::convert::out_text(a__, fv__)?; f__.pc = 5; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_logos_NS_runtime_Tls_tcp_runtime_address_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_Tls_tcp_runtime_address_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("host"), unsafe { sdk__::arena::in_text(s__.host)? })); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("port"), sdk__::cbor::Value::Uint(u64::from(s__.port)))); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("profile"), unsafe { sdk__::arena::in_text(s__.profile)? })); f__.pc = 3; }
+        3 => { if !s__.has_server_name { f__.pc = 4; continue; } f__.entries.push((sdk__::cbor::Value::text("server_name"), unsafe { sdk__::arena::in_text(s__.server_name)? })); f__.pc = 4; }
+        4 => { f__.entries.push((sdk__::cbor::Value::text("transport"), unsafe { sdk__::arena::in_text(s__.transport)? })); f__.pc = 5; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_logos_NS_runtime_Tls_tcp_runtime_address_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_Tls_tcp_runtime_address_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("host").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.host = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("port").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.port = sdk__::convert::out_u16(fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("profile").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.profile = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
+        3 => { let ::core::option::Option::Some(fv__) = f__.v.get("server_name") else { d__.has_server_name = false; f__.pc = 4; continue; }; d__.has_server_name = true; d__.server_name = sdk__::convert::out_text(a__, fv__)?; f__.pc = 4; }
+        4 => { let fv__ = f__.v.get("transport").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.transport = sdk__::convert::out_text(a__, fv__)?; f__.pc = 5; }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
     } }
 }
@@ -1072,36 +1196,6 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Permission_settings_state_t<'v>(a
 }
 
 #[rustfmt::skip]
-unsafe fn c_in_logos_logos_NS_runtime_control_Quic_runtime_address_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
-    sdk__::convert::depth_check(f__.depth)?;
-    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Quic_runtime_address_t>() };
-    loop { match f__.pc {
-        0 => { if !s__.has_alpn { f__.pc = 1; continue; } f__.entries.push((sdk__::cbor::Value::text("alpn"), unsafe { sdk__::arena::in_text(s__.alpn)? })); f__.pc = 1; }
-        1 => { f__.entries.push((sdk__::cbor::Value::text("host"), unsafe { sdk__::arena::in_text(s__.host)? })); f__.pc = 2; }
-        2 => { f__.entries.push((sdk__::cbor::Value::text("port"), sdk__::cbor::Value::Uint(u64::from(s__.port)))); f__.pc = 3; }
-        3 => { if !s__.has_profile { f__.pc = 4; continue; } f__.entries.push((sdk__::cbor::Value::text("profile"), unsafe { sdk__::arena::in_text(s__.profile)? })); f__.pc = 4; }
-        4 => { if !s__.has_server_name { f__.pc = 5; continue; } f__.entries.push((sdk__::cbor::Value::text("server_name"), unsafe { sdk__::arena::in_text(s__.server_name)? })); f__.pc = 5; }
-        5 => { f__.entries.push((sdk__::cbor::Value::text("transport"), unsafe { sdk__::arena::in_text(s__.transport)? })); f__.pc = 6; }
-        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
-    } }
-}
-
-#[rustfmt::skip]
-unsafe fn c_out_logos_logos_NS_runtime_control_Quic_runtime_address_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
-    sdk__::convert::depth_check(f__.depth)?;
-    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Quic_runtime_address_t>() };
-    loop { match f__.pc {
-        0 => { let ::core::option::Option::Some(fv__) = f__.v.get("alpn") else { d__.has_alpn = false; f__.pc = 1; continue; }; d__.has_alpn = true; d__.alpn = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
-        1 => { let fv__ = f__.v.get("host").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.host = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
-        2 => { let fv__ = f__.v.get("port").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.port = sdk__::convert::out_u16(fv__)?; f__.pc = 3; }
-        3 => { let ::core::option::Option::Some(fv__) = f__.v.get("profile") else { d__.has_profile = false; f__.pc = 4; continue; }; d__.has_profile = true; d__.profile = sdk__::convert::out_text(a__, fv__)?; f__.pc = 4; }
-        4 => { let ::core::option::Option::Some(fv__) = f__.v.get("server_name") else { d__.has_server_name = false; f__.pc = 5; continue; }; d__.has_server_name = true; d__.server_name = sdk__::convert::out_text(a__, fv__)?; f__.pc = 5; }
-        5 => { let fv__ = f__.v.get("transport").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.transport = sdk__::convert::out_text(a__, fv__)?; f__.pc = 6; }
-        _ => return ::core::result::Result::Ok(::core::option::Option::None),
-    } }
-}
-
-#[rustfmt::skip]
 unsafe fn c_in_logos_logos_NS_runtime_control_Recover_module_response_AR_Map_instance_module_state_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
     sdk__::convert::depth_check(f__.depth)?;
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Recover_module_response_AR_Map_instance_module_state_t>() };
@@ -1124,6 +1218,34 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Recover_module_response_AR_Map_in
         2 => { let fv__ = f__.v.get("state").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 3; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_State_t, fv__, (&raw mut d__.state).cast(), f__.depth + 1))); }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
     } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_logos_NS_runtime_control_Renewal_session_outcome_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Renewal_session_outcome_t>() };
+    match s__.kind {
+        0 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Renewal_session_continued_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_control_Renewal_session_continued }).cast(), f__.depth + 1))) }
+        1 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Renewal_session_not_continued_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_control_Renewal_session_not_continued }).cast(), f__.depth + 1))) }
+        2 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Renewal_session_unconfirmed_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_control_Renewal_session_unconfirmed }).cast(), f__.depth + 1))) }
+        k__ => ::core::result::Result::Err(::std::format!("invalid discriminant {k__} for logos_logos_NS_runtime_control_Renewal_session_outcome_t")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_logos_NS_runtime_control_Renewal_session_outcome_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(::core::option::Option::None); }
+    f__.pc = 1;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Renewal_session_outcome_t>() };
+    let arm__ = sdk__::schema::select_arm(<t__::logos::runtime_control::RenewalSessionOutcome as sdk__::typed::Typed>::schema(), f__.v).ok_or_else(|| ::std::string::String::from("no matching choice arm"))?;
+    match arm__ {
+        0 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Renewal_session_continued_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_control_Renewal_session_continued }).cast(), f__.depth + 1))) }
+        2 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Renewal_session_not_continued_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_control_Renewal_session_not_continued }).cast(), f__.depth + 1))) }
+        1 => { d__.kind = 2; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Renewal_session_unconfirmed_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_control_Renewal_session_unconfirmed }).cast(), f__.depth + 1))) }
+        _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
+    }
 }
 
 #[rustfmt::skip]
@@ -1174,34 +1296,6 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Route_failure_t<'v>(a__: &mut sdk
     loop { match f__.pc {
         0 => { let fv__ = f__.v.get("code").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.code = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
         1 => { let ::core::option::Option::Some(fv__) = f__.v.get("message") else { d__.has_message = false; f__.pc = 2; continue; }; d__.has_message = true; d__.message = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
-        _ => return ::core::result::Result::Ok(::core::option::Option::None),
-    } }
-}
-
-#[rustfmt::skip]
-unsafe fn c_in_logos_logos_NS_runtime_control_Tls_tcp_runtime_address_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
-    sdk__::convert::depth_check(f__.depth)?;
-    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Tls_tcp_runtime_address_t>() };
-    loop { match f__.pc {
-        0 => { f__.entries.push((sdk__::cbor::Value::text("host"), unsafe { sdk__::arena::in_text(s__.host)? })); f__.pc = 1; }
-        1 => { f__.entries.push((sdk__::cbor::Value::text("port"), sdk__::cbor::Value::Uint(u64::from(s__.port)))); f__.pc = 2; }
-        2 => { if !s__.has_profile { f__.pc = 3; continue; } f__.entries.push((sdk__::cbor::Value::text("profile"), unsafe { sdk__::arena::in_text(s__.profile)? })); f__.pc = 3; }
-        3 => { if !s__.has_server_name { f__.pc = 4; continue; } f__.entries.push((sdk__::cbor::Value::text("server_name"), unsafe { sdk__::arena::in_text(s__.server_name)? })); f__.pc = 4; }
-        4 => { f__.entries.push((sdk__::cbor::Value::text("transport"), unsafe { sdk__::arena::in_text(s__.transport)? })); f__.pc = 5; }
-        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
-    } }
-}
-
-#[rustfmt::skip]
-unsafe fn c_out_logos_logos_NS_runtime_control_Tls_tcp_runtime_address_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
-    sdk__::convert::depth_check(f__.depth)?;
-    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Tls_tcp_runtime_address_t>() };
-    loop { match f__.pc {
-        0 => { let fv__ = f__.v.get("host").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.host = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
-        1 => { let fv__ = f__.v.get("port").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.port = sdk__::convert::out_u16(fv__)?; f__.pc = 2; }
-        2 => { let ::core::option::Option::Some(fv__) = f__.v.get("profile") else { d__.has_profile = false; f__.pc = 3; continue; }; d__.has_profile = true; d__.profile = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
-        3 => { let ::core::option::Option::Some(fv__) = f__.v.get("server_name") else { d__.has_server_name = false; f__.pc = 4; continue; }; d__.has_server_name = true; d__.server_name = sdk__::convert::out_text(a__, fv__)?; f__.pc = 4; }
-        4 => { let fv__ = f__.v.get("transport").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.transport = sdk__::convert::out_text(a__, fv__)?; f__.pc = 5; }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
     } }
 }
@@ -1310,6 +1404,58 @@ unsafe fn c_out_logos_logos_NS_module_configuration_Configuration_state_summary_
         3 => { let fv__ = f__.v.get("state_revision").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.state_revision = sdk__::convert::out_u64(fv__)?; f__.pc = 4; }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
     } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_logos_NS_runtime_Consumer_reference_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_Consumer_reference_t>() };
+    match s__.kind {
+        0 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Admission_reference_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_Admission_reference }).cast(), f__.depth + 1))) }
+        1 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Module_instance_address_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_Module_instance_address }).cast(), f__.depth + 1))) }
+        k__ => ::core::result::Result::Err(::std::format!("invalid discriminant {k__} for logos_logos_NS_runtime_Consumer_reference_t")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_logos_NS_runtime_Consumer_reference_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(::core::option::Option::None); }
+    f__.pc = 1;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_Consumer_reference_t>() };
+    let arm__ = sdk__::schema::select_arm(<t__::logos::runtime::ConsumerReference as sdk__::typed::Typed>::schema(), f__.v).ok_or_else(|| ::std::string::String::from("no matching choice arm"))?;
+    match arm__ {
+        0 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Admission_reference_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_Admission_reference }).cast(), f__.depth + 1))) }
+        1 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Module_instance_address_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_Module_instance_address }).cast(), f__.depth + 1))) }
+        _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_logos_NS_runtime_Remote_listener_address_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_Remote_listener_address_t>() };
+    match s__.kind {
+        0 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Quic_runtime_address_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_Quic_runtime_address }).cast(), f__.depth + 1))) }
+        1 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Tls_tcp_runtime_address_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_Tls_tcp_runtime_address }).cast(), f__.depth + 1))) }
+        k__ => ::core::result::Result::Err(::std::format!("invalid discriminant {k__} for logos_logos_NS_runtime_Remote_listener_address_t")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_logos_NS_runtime_Remote_listener_address_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(::core::option::Option::None); }
+    f__.pc = 1;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_Remote_listener_address_t>() };
+    let arm__ = sdk__::schema::select_arm(<t__::logos::runtime::RemoteListenerAddress as sdk__::typed::Typed>::schema(), f__.v).ok_or_else(|| ::std::string::String::from("no matching choice arm"))?;
+    match arm__ {
+        0 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Quic_runtime_address_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_Quic_runtime_address }).cast(), f__.depth + 1))) }
+        1 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Tls_tcp_runtime_address_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_Tls_tcp_runtime_address }).cast(), f__.depth + 1))) }
+        _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
+    }
 }
 
 #[rustfmt::skip]
@@ -1541,32 +1687,6 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Recover_module_response_AR_Map_er
 }
 
 #[rustfmt::skip]
-unsafe fn c_in_logos_logos_NS_runtime_control_Remote_listener_address_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
-    sdk__::convert::depth_check(f__.depth)?;
-    if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
-    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Remote_listener_address_t>() };
-    match s__.kind {
-        0 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Quic_runtime_address_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_control_Quic_runtime_address }).cast(), f__.depth + 1))) }
-        1 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Tls_tcp_runtime_address_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_control_Tls_tcp_runtime_address }).cast(), f__.depth + 1))) }
-        k__ => ::core::result::Result::Err(::std::format!("invalid discriminant {k__} for logos_logos_NS_runtime_control_Remote_listener_address_t")),
-    }
-}
-
-#[rustfmt::skip]
-unsafe fn c_out_logos_logos_NS_runtime_control_Remote_listener_address_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
-    sdk__::convert::depth_check(f__.depth)?;
-    if f__.pc == 1 { return ::core::result::Result::Ok(::core::option::Option::None); }
-    f__.pc = 1;
-    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Remote_listener_address_t>() };
-    let arm__ = sdk__::schema::select_arm(<t__::logos::runtime_control::RemoteListenerAddress as sdk__::typed::Typed>::schema(), f__.v).ok_or_else(|| ::std::string::String::from("no matching choice arm"))?;
-    match arm__ {
-        0 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Quic_runtime_address_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_control_Quic_runtime_address }).cast(), f__.depth + 1))) }
-        1 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Tls_tcp_runtime_address_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_control_Tls_tcp_runtime_address }).cast(), f__.depth + 1))) }
-        _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
-    }
-}
-
-#[rustfmt::skip]
 unsafe fn c_in_logos_logos_NS_runtime_control_Retire_module_response_AR_Map_error_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
     sdk__::convert::depth_check(f__.depth)?;
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Retire_module_response_AR_Map_error_t>() };
@@ -1626,8 +1746,8 @@ unsafe fn c_in_logos_logos_NS_runtime_control_Runtime_address_t(f__: &mut sdk__:
     if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Runtime_address_t>() };
     match s__.kind {
-        0 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Quic_runtime_address_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_control_Quic_runtime_address }).cast(), f__.depth + 1))) }
-        1 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Tls_tcp_runtime_address_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_control_Tls_tcp_runtime_address }).cast(), f__.depth + 1))) }
+        0 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Quic_runtime_address_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_Quic_runtime_address }).cast(), f__.depth + 1))) }
+        1 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Tls_tcp_runtime_address_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_Tls_tcp_runtime_address }).cast(), f__.depth + 1))) }
         2 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Unix_stream_runtime_address_t, (unsafe { &raw const s__.value.arm_logos_NS_runtime_control_Unix_stream_runtime_address }).cast(), f__.depth + 1))) }
         k__ => ::core::result::Result::Err(::std::format!("invalid discriminant {k__} for logos_logos_NS_runtime_control_Runtime_address_t")),
     }
@@ -1641,9 +1761,9 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Runtime_address_t<'v>(a__: &mut s
     let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Runtime_address_t>() };
     let arm__ = sdk__::schema::select_arm(<t__::logos::runtime_control::RuntimeAddress as sdk__::typed::Typed>::schema(), f__.v).ok_or_else(|| ::std::string::String::from("no matching choice arm"))?;
     match arm__ {
-        0 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Quic_runtime_address_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_control_Quic_runtime_address }).cast(), f__.depth + 1))) }
-        1 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Tls_tcp_runtime_address_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_control_Tls_tcp_runtime_address }).cast(), f__.depth + 1))) }
-        2 => { d__.kind = 2; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Unix_stream_runtime_address_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_control_Unix_stream_runtime_address }).cast(), f__.depth + 1))) }
+        2 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Quic_runtime_address_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_Quic_runtime_address }).cast(), f__.depth + 1))) }
+        1 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Tls_tcp_runtime_address_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_Tls_tcp_runtime_address }).cast(), f__.depth + 1))) }
+        0 => { d__.kind = 2; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Unix_stream_runtime_address_t, f__.v, (unsafe { &raw mut d__.value.arm_logos_NS_runtime_control_Unix_stream_runtime_address }).cast(), f__.depth + 1))) }
         _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
     }
 }
@@ -1898,6 +2018,29 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Update_permission_settings_respon
 }
 
 #[rustfmt::skip]
+unsafe fn c_in_logos_logos_NS_runtime_Export_reference_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_Export_reference_t>() };
+    loop { match f__.pc {
+        0 => { f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Remote_listener_address_t, (&raw const s__.listener).cast(), f__.depth + 1))); }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("listener"), inc__.take().unwrap())); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("provider"), unsafe { sdk__::arena::in_text(s__.provider)? })); f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_logos_NS_runtime_Export_reference_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_Export_reference_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("listener").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Remote_listener_address_t, fv__, (&raw mut d__.listener).cast(), f__.depth + 1))); }
+        1 => { let fv__ = f__.v.get("provider").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.provider = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
 unsafe fn c_in_logos_logos_NS_runtime_control_Apply_configuration_response_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
     sdk__::convert::depth_check(f__.depth)?;
     if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
@@ -2005,7 +2148,7 @@ unsafe fn c_in_logos_logos_NS_runtime_control_Invocation_descriptor_AR1_t(f__: &
     sdk__::convert::depth_check(f__.depth)?;
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Invocation_descriptor_AR1_t>() };
     loop { match f__.pc {
-        0 => { f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Remote_listener_address_t, (&raw const s__.endpoint).cast(), f__.depth + 1))); }
+        0 => { f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Remote_listener_address_t, (&raw const s__.endpoint).cast(), f__.depth + 1))); }
         1 => { f__.entries.push((sdk__::cbor::Value::text("endpoint"), inc__.take().unwrap())); f__.pc = 2; }
         2 => { f__.entries.push((sdk__::cbor::Value::text("kind"), unsafe { sdk__::arena::in_text(s__.kind)? })); f__.pc = 3; }
         3 => { f__.entries.push((sdk__::cbor::Value::text("provider"), unsafe { sdk__::arena::in_text(s__.provider)? })); f__.pc = 4; }
@@ -2020,7 +2163,7 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Invocation_descriptor_AR1_t<'v>(a
     sdk__::convert::depth_check(f__.depth)?;
     let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Invocation_descriptor_AR1_t>() };
     loop { match f__.pc {
-        0 => { let fv__ = f__.v.get("endpoint").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Remote_listener_address_t, fv__, (&raw mut d__.endpoint).cast(), f__.depth + 1))); }
+        0 => { let fv__ = f__.v.get("endpoint").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Remote_listener_address_t, fv__, (&raw mut d__.endpoint).cast(), f__.depth + 1))); }
         1 => { let fv__ = f__.v.get("kind").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.kind = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
         2 => { let fv__ = f__.v.get("provider").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.provider = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
         3 => { let fv__ = f__.v.get("runtime").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.runtime = sdk__::convert::out_text(a__, fv__)?; f__.pc = 4; }
@@ -2035,7 +2178,7 @@ unsafe fn c_in_logos_logos_NS_runtime_control_Provider_export_record_t(f__: &mut
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Provider_export_record_t>() };
     loop { match f__.pc {
         0 => { f__.entries.push((sdk__::cbor::Value::text("enabled"), sdk__::cbor::Value::Bool(s__.enabled))); f__.pc = 1; }
-        1 => { f__.pc = 2; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Remote_listener_address_t, (&raw const s__.listener).cast(), f__.depth + 1))); }
+        1 => { f__.pc = 2; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Remote_listener_address_t, (&raw const s__.listener).cast(), f__.depth + 1))); }
         2 => { f__.entries.push((sdk__::cbor::Value::text("listener"), inc__.take().unwrap())); f__.pc = 3; }
         3 => { f__.pc = 4; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Module_provider_address_t, (&raw const s__.provider).cast(), f__.depth + 1))); }
         4 => { f__.entries.push((sdk__::cbor::Value::text("provider"), inc__.take().unwrap())); f__.pc = 5; }
@@ -2049,7 +2192,7 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Provider_export_record_t<'v>(a__:
     let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Provider_export_record_t>() };
     loop { match f__.pc {
         0 => { let fv__ = f__.v.get("enabled").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.enabled = sdk__::convert::out_bool(fv__)?; f__.pc = 1; }
-        1 => { let fv__ = f__.v.get("listener").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 2; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Remote_listener_address_t, fv__, (&raw mut d__.listener).cast(), f__.depth + 1))); }
+        1 => { let fv__ = f__.v.get("listener").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 2; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Remote_listener_address_t, fv__, (&raw mut d__.listener).cast(), f__.depth + 1))); }
         2 => { let fv__ = f__.v.get("provider").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 3; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Module_provider_address_t, fv__, (&raw mut d__.provider).cast(), f__.depth + 1))); }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
     } }
@@ -2086,7 +2229,7 @@ unsafe fn c_in_logos_logos_NS_runtime_control_Remote_listener_record_t(f__: &mut
     sdk__::convert::depth_check(f__.depth)?;
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Remote_listener_record_t>() };
     loop { match f__.pc {
-        0 => { f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Remote_listener_address_t, (&raw const s__.address).cast(), f__.depth + 1))); }
+        0 => { f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Remote_listener_address_t, (&raw const s__.address).cast(), f__.depth + 1))); }
         1 => { f__.entries.push((sdk__::cbor::Value::text("address"), inc__.take().unwrap())); f__.pc = 2; }
         2 => { f__.entries.push((sdk__::cbor::Value::text("enabled"), sdk__::cbor::Value::Bool(s__.enabled))); f__.pc = 3; }
         3 => { f__.entries.push((sdk__::cbor::Value::text("runtime_control_enabled"), sdk__::cbor::Value::Bool(s__.runtime_control_enabled))); f__.pc = 4; }
@@ -2099,7 +2242,7 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Remote_listener_record_t<'v>(a__:
     sdk__::convert::depth_check(f__.depth)?;
     let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Remote_listener_record_t>() };
     loop { match f__.pc {
-        0 => { let fv__ = f__.v.get("address").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Remote_listener_address_t, fv__, (&raw mut d__.address).cast(), f__.depth + 1))); }
+        0 => { let fv__ = f__.v.get("address").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Remote_listener_address_t, fv__, (&raw mut d__.address).cast(), f__.depth + 1))); }
         1 => { let fv__ = f__.v.get("enabled").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.enabled = sdk__::convert::out_bool(fv__)?; f__.pc = 2; }
         2 => { let fv__ = f__.v.get("runtime_control_enabled").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.runtime_control_enabled = sdk__::convert::out_bool(fv__)?; f__.pc = 3; }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
@@ -2312,6 +2455,34 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Invocation_descriptor_t<'v>(a__: 
 }
 
 #[rustfmt::skip]
+unsafe fn c_in_logos_logos_NS_runtime_control_Open_admission_result_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Open_admission_result_t>() };
+    loop { match f__.pc {
+        0 => { f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Admission_reference_t, (&raw const s__.admission).cast(), f__.depth + 1))); }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("admission"), inc__.take().unwrap())); f__.pc = 2; }
+        2 => { f__.pc = 3; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Export_reference_t, (&raw const s__.export_).cast(), f__.depth + 1))); }
+        3 => { f__.entries.push((sdk__::cbor::Value::text("export"), inc__.take().unwrap())); f__.pc = 4; }
+        4 => { f__.entries.push((sdk__::cbor::Value::text("share_control_connection"), sdk__::cbor::Value::Bool(s__.share_control_connection))); f__.pc = 5; }
+        5 => { f__.entries.push((sdk__::cbor::Value::text("valid_until"), sdk__::cbor::Value::Uint(s__.valid_until))); f__.pc = 6; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_logos_NS_runtime_control_Open_admission_result_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Open_admission_result_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("admission").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Admission_reference_t, fv__, (&raw mut d__.admission).cast(), f__.depth + 1))); }
+        1 => { let fv__ = f__.v.get("export").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 2; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Export_reference_t, fv__, (&raw mut d__.export_).cast(), f__.depth + 1))); }
+        2 => { let fv__ = f__.v.get("share_control_connection").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.share_control_connection = sdk__::convert::out_bool(fv__)?; f__.pc = 3; }
+        3 => { let fv__ = f__.v.get("valid_until").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.valid_until = sdk__::convert::out_u64(fv__)?; f__.pc = 4; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
 unsafe fn c_in_logos_logos_NS_runtime_control_Remote_provider_target_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
     sdk__::convert::depth_check(f__.depth)?;
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_logos_NS_runtime_control_Remote_provider_target_t>() };
@@ -2421,7 +2592,7 @@ unsafe fn c_in_logos_logos_NS_runtime_control_Route_record_t(f__: &mut sdk__::co
     loop { match f__.pc {
         0 => { f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Route_access_t, (&raw const s__.access).cast(), f__.depth + 1))); }
         1 => { f__.entries.push((sdk__::cbor::Value::text("access"), inc__.take().unwrap())); f__.pc = 2; }
-        2 => { f__.pc = 3; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Module_instance_address_t, (&raw const s__.consumer).cast(), f__.depth + 1))); }
+        2 => { f__.pc = 3; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Consumer_reference_t, (&raw const s__.consumer).cast(), f__.depth + 1))); }
         3 => { f__.entries.push((sdk__::cbor::Value::text("consumer"), inc__.take().unwrap())); f__.pc = 4; }
         4 => { if !s__.has_decision_id { f__.pc = 5; continue; } f__.entries.push((sdk__::cbor::Value::text("decision_id"), unsafe { sdk__::arena::in_text(s__.decision_id)? })); f__.pc = 5; }
         5 => { if !s__.has_expected_contract { f__.pc = 7; continue; } f__.pc = 6; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(sdk__::convert::c_in_logos_schema_commitment_t, (&raw const s__.expected_contract).cast(), f__.depth + 1))); }
@@ -2448,7 +2619,7 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Route_record_t<'v>(a__: &mut sdk_
     let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_logos_NS_runtime_control_Route_record_t>() };
     loop { match f__.pc {
         0 => { let fv__ = f__.v.get("access").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Route_access_t, fv__, (&raw mut d__.access).cast(), f__.depth + 1))); }
-        1 => { let fv__ = f__.v.get("consumer").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 2; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Module_instance_address_t, fv__, (&raw mut d__.consumer).cast(), f__.depth + 1))); }
+        1 => { let fv__ = f__.v.get("consumer").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 2; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Consumer_reference_t, fv__, (&raw mut d__.consumer).cast(), f__.depth + 1))); }
         2 => { let ::core::option::Option::Some(fv__) = f__.v.get("decision_id") else { d__.has_decision_id = false; f__.pc = 3; continue; }; d__.has_decision_id = true; d__.decision_id = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
         3 => { let ::core::option::Option::Some(fv__) = f__.v.get("expected_contract") else { d__.has_expected_contract = false; f__.pc = 4; continue; }; d__.has_expected_contract = true; f__.pc = 4; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(sdk__::convert::c_out_logos_schema_commitment_t, fv__, (&raw mut d__.expected_contract).cast(), f__.depth + 1))); }
         4 => { let ::core::option::Option::Some(fv__) = f__.v.get("expires_at") else { d__.has_expires_at = false; f__.pc = 5; continue; }; d__.has_expires_at = true; d__.expires_at = sdk__::convert::out_u64(fv__)?; f__.pc = 5; }
@@ -2470,6 +2641,7 @@ pub struct Runtime<M>(::core::marker::PhantomData<fn() -> M>);
 #[rustfmt::skip]
 impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
     const DECLARES_EVENTS: bool = true;
+    const ACCEPTS_ADMISSION_REFERENCE: bool = false;
     const CONFIG_ROOTS: ::core::option::Option<sdk__::provider::ConfigurationRoots> = ::core::option::Option::None;
     type Instance = M;
 
@@ -2545,6 +2717,11 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let req__ = sdk__::provider::decode_request::<t__::logos::runtime_control::GetSelfRequest>(params, false)?;
                 let resp__ = instance.get_self(req__)?;
                 sdk__::provider::encode_checked_response::<t__::logos::runtime_control::GetSelfResponse>(&resp__, false)
+            }
+            "get_start_receipt" => {
+                let req__ = sdk__::provider::decode_request::<t__::logos::runtime_control::GetStartReceiptRequest>(params, false)?;
+                let resp__ = instance.get_start_receipt(req__)?;
+                sdk__::provider::encode_checked_response::<t__::logos::runtime_control::GetStartReceiptResponse>(&resp__, false)
             }
             "list_modules" => {
                 let req__ = sdk__::provider::decode_request::<t__::logos::runtime_control::ListModulesRequest>(params, false)?;
@@ -3294,6 +3471,50 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 sdk__::diag::ok_result()
             }
             13 => {
+                let out_2__: *mut bool = unsafe { *params[2].cast::<*mut bool>() };
+                if out_2__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
+                let out_3__: *mut u64 = unsafe { *params[3].cast::<*mut u64>() };
+                if out_3__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let val__: t__::C::logos_tstr_size_1_128_t = unsafe { *params[0].cast::<t__::C::logos_tstr_size_1_128_t>() }; entries__.entry("request_key", unsafe { sdk__::arena::in_text(val__)? });
+                    let ptr__: *const t__::C::logos_logos_NS_runtime_Module_instance_address_t = unsafe { *params[1].cast::<*const t__::C::logos_logos_NS_runtime_Module_instance_address_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Module_instance_address_t, ptr__.cast(), 1))? }; entries__.entry("target", v__);
+                    ::core::result::Result::Ok(entries__.finish())
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::logos::runtime_control::GetStartReceiptRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let resp__ = match instance.get_start_receipt(req__) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::logos::runtime_control::GetStartReceiptResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_2__: bool = unsafe { ::core::mem::zeroed() };
+                let mut loc_3__: u64 = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    if let ::core::option::Option::Some(fv__) = resp_val__.get("intent_revision") { loc_2__ = true;
+                        loc_3__ = sdk__::convert::out_u64(fv__)?;
+                    }
+                    ::core::result::Result::Ok(())
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                unsafe { *out_2__ = loc_2__; } unsafe { *out_3__ = loc_3__; }
+                unsafe { *response_owner = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+            }
+            14 => {
                 let out_8__: *mut *mut t__::C::logos_logos_NS_runtime_control_Module_record_t = unsafe { *params[8].cast::<*mut *mut t__::C::logos_logos_NS_runtime_control_Module_record_t>() };
                 if out_8__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let out_9__: *mut usize = unsafe { *params[9].cast::<*mut usize>() };
@@ -3348,7 +3569,7 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            14 => {
+            15 => {
                 let out_8__: *mut *mut t__::C::logos_logos_NS_runtime_control_Provider_export_record_t = unsafe { *params[8].cast::<*mut *mut t__::C::logos_logos_NS_runtime_control_Provider_export_record_t>() };
                 if out_8__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let out_9__: *mut usize = unsafe { *params[9].cast::<*mut usize>() };
@@ -3361,7 +3582,7 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                     let mut entries__ = sdk__::convert::PartialMap::new(4);
                     let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: t__::C::logos_logos_NS_runtime_control_Cursor_t = unsafe { *params[1].cast::<t__::C::logos_logos_NS_runtime_control_Cursor_t>() }; entries__.entry("cursor", unsafe { sdk__::arena::in_text(val__)? }); }
                     let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let val__: u16 = unsafe { *params[3].cast::<u16>() }; entries__.entry("limit", sdk__::cbor::Value::Uint(u64::from(val__))); }
-                    let pres__ = unsafe { *params[4].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_logos_NS_runtime_control_Remote_listener_address_t = unsafe { *params[5].cast::<*const t__::C::logos_logos_NS_runtime_control_Remote_listener_address_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Remote_listener_address_t, ptr__.cast(), 1))? }; entries__.entry("listener", v__); }
+                    let pres__ = unsafe { *params[4].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_logos_NS_runtime_Remote_listener_address_t = unsafe { *params[5].cast::<*const t__::C::logos_logos_NS_runtime_Remote_listener_address_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Remote_listener_address_t, ptr__.cast(), 1))? }; entries__.entry("listener", v__); }
                     let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_logos_NS_runtime_Module_provider_address_t = unsafe { *params[7].cast::<*const t__::C::logos_logos_NS_runtime_Module_provider_address_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Module_provider_address_t, ptr__.cast(), 1))? }; entries__.entry("provider", v__); }
                     ::core::result::Result::Ok(entries__.finish())
                 })();
@@ -3403,7 +3624,7 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            15 => {
+            16 => {
                 let out_4__: *mut *mut t__::C::logos_logos_NS_runtime_control_Remote_listener_record_t = unsafe { *params[4].cast::<*mut *mut t__::C::logos_logos_NS_runtime_control_Remote_listener_record_t>() };
                 if out_4__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let out_5__: *mut usize = unsafe { *params[5].cast::<*mut usize>() };
@@ -3456,7 +3677,7 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            16 => {
+            17 => {
                 let out_8__: *mut bool = unsafe { *params[8].cast::<*mut bool>() };
                 if out_8__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let out_9__: *mut t__::C::logos_logos_NS_runtime_control_Cursor_t = unsafe { *params[9].cast::<*mut t__::C::logos_logos_NS_runtime_control_Cursor_t>() };
@@ -3511,7 +3732,7 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            17 => {
+            18 => {
                 let out_3__: *mut t__::C::logos_logos_NS_runtime_control_Recover_module_response_t = unsafe { *params[3].cast::<*mut t__::C::logos_logos_NS_runtime_control_Recover_module_response_t>() };
                 if out_3__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -3550,9 +3771,13 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            18 => {
+            19 => {
                 let out_2__: *mut t__::C::logos_logos_NS_runtime_control_Route_record_t = unsafe { *params[2].cast::<*mut t__::C::logos_logos_NS_runtime_control_Route_record_t>() };
                 if out_2__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
+                let out_3__: *mut bool = unsafe { *params[3].cast::<*mut bool>() };
+                if out_3__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
+                let out_4__: *mut t__::C::logos_logos_NS_runtime_control_Renewal_session_outcome_t = unsafe { *params[4].cast::<*mut t__::C::logos_logos_NS_runtime_control_Renewal_session_outcome_t>() };
+                if out_4__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
                     let mut entries__ = sdk__::convert::PartialMap::new(2);
                     let val__: t__::C::logos_tstr_size_1_128_t = unsafe { *params[0].cast::<t__::C::logos_tstr_size_1_128_t>() }; entries__.entry("request_key", unsafe { sdk__::arena::in_text(val__)? });
@@ -3577,9 +3802,14 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 };
                 let mut arena__ = sdk__::arena::CallArena::new();
                 let mut loc_2__: t__::C::logos_logos_NS_runtime_control_Route_record_t = unsafe { ::core::mem::zeroed() };
+                let mut loc_3__: bool = unsafe { ::core::mem::zeroed() };
+                let mut loc_4__: t__::C::logos_logos_NS_runtime_control_Renewal_session_outcome_t = unsafe { ::core::mem::zeroed() };
                 let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
                     { let fv__ = resp_val__.get("route").ok_or_else(|| ::std::string::String::from("missing response field"))?;
                         unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Route_record_t, fv__, (&raw mut loc_2__).cast(), 1))? };
+                    }
+                    if let ::core::option::Option::Some(fv__) = resp_val__.get("session") { loc_3__ = true;
+                        unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Renewal_session_outcome_t, fv__, (&raw mut loc_4__).cast(), 1))? };
                     }
                     ::core::result::Result::Ok(())
                 })(&mut arena__);
@@ -3587,11 +3817,11 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
-                unsafe { *out_2__ = loc_2__; }
+                unsafe { *out_2__ = loc_2__; } unsafe { *out_3__ = loc_3__; } unsafe { *out_4__ = loc_4__; }
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            19 => {
+            20 => {
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
                     let mut entries__ = sdk__::convert::PartialMap::new(1);
                     let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: t__::C::logos_logos_NS_runtime_control_Reason_t = unsafe { *params[1].cast::<t__::C::logos_logos_NS_runtime_control_Reason_t>() }; entries__.entry("reason", unsafe { sdk__::arena::in_text(val__)? }); }
@@ -3625,7 +3855,7 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            20 => {
+            21 => {
                 let out_2__: *mut t__::C::logos_logos_NS_runtime_control_Retire_module_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_logos_NS_runtime_control_Retire_module_response_t>() };
                 if out_2__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -3663,7 +3893,7 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            21 => {
+            22 => {
                 let out_1__: *mut t__::C::logos_logos_NS_runtime_control_Provider_export_record_t = unsafe { *params[1].cast::<*mut t__::C::logos_logos_NS_runtime_control_Provider_export_record_t>() };
                 if out_1__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -3703,7 +3933,7 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            22 => {
+            23 => {
                 let out_1__: *mut t__::C::logos_logos_NS_runtime_control_Remote_listener_record_t = unsafe { *params[1].cast::<*mut t__::C::logos_logos_NS_runtime_control_Remote_listener_record_t>() };
                 if out_1__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -3743,7 +3973,7 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            23 => {
+            24 => {
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
                     ::core::result::Result::Ok(sdk__::cbor::Value::Map(::std::vec::Vec::new()))
                 })();
@@ -3775,15 +4005,16 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            24 => {
-                let out_7__: *mut t__::C::logos_logos_NS_runtime_control_Start_module_response_t = unsafe { *params[7].cast::<*mut t__::C::logos_logos_NS_runtime_control_Start_module_response_t>() };
-                if out_7__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
+            25 => {
+                let out_9__: *mut t__::C::logos_logos_NS_runtime_control_Start_module_response_t = unsafe { *params[9].cast::<*mut t__::C::logos_logos_NS_runtime_control_Start_module_response_t>() };
+                if out_9__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = sdk__::convert::PartialMap::new(4);
+                    let mut entries__ = sdk__::convert::PartialMap::new(5);
                     let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: u64 = unsafe { *params[1].cast::<u64>() }; entries__.entry("expected_execution_revision", sdk__::cbor::Value::Uint(val__)); }
                     let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let val__: t__::C::logos_logos_NS_runtime_Module_instance_id_t = unsafe { *params[3].cast::<t__::C::logos_logos_NS_runtime_Module_instance_id_t>() }; entries__.entry("instance", unsafe { sdk__::arena::in_text(val__)? }); }
                     let val__: t__::C::logos_logos_NS_runtime_Module_name_t = unsafe { *params[4].cast::<t__::C::logos_logos_NS_runtime_Module_name_t>() }; entries__.entry("module", unsafe { sdk__::arena::in_text(val__)? });
                     let pres__ = unsafe { *params[5].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_logos_NS_runtime_Module_provider_address_t = unsafe { *params[6].cast::<*const t__::C::logos_logos_NS_runtime_Module_provider_address_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Module_provider_address_t, ptr__.cast(), 1))? }; entries__.entry("provider", v__); }
+                    let pres__ = unsafe { *params[7].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_1_128_t = unsafe { *params[8].cast::<t__::C::logos_tstr_size_1_128_t>() }; entries__.entry("request_key", unsafe { sdk__::arena::in_text(val__)? }); }
                     ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
@@ -3803,19 +4034,19 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                     ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
                 };
                 let mut arena__ = sdk__::arena::CallArena::new();
-                let mut loc_7__: t__::C::logos_logos_NS_runtime_control_Start_module_response_t = unsafe { ::core::mem::zeroed() };
+                let mut loc_9__: t__::C::logos_logos_NS_runtime_control_Start_module_response_t = unsafe { ::core::mem::zeroed() };
                 let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
-                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Start_module_response_t, &resp_val__, (&raw mut loc_7__).cast(), 0)) }
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Start_module_response_t, &resp_val__, (&raw mut loc_9__).cast(), 0)) }
                 })(&mut arena__);
                 if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
-                unsafe { *out_7__ = loc_7__; }
+                unsafe { *out_9__ = loc_9__; }
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            25 => {
+            26 => {
                 let out_7__: *mut t__::C::logos_logos_NS_runtime_control_Stop_module_response_t = unsafe { *params[7].cast::<*mut t__::C::logos_logos_NS_runtime_control_Stop_module_response_t>() };
                 if out_7__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -3855,7 +4086,7 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            26 => {
+            27 => {
                 let out_1__: *mut t__::C::logos_logos_NS_runtime_control_Update_configuration_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_logos_NS_runtime_control_Update_configuration_response_t>() };
                 if out_1__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -3892,7 +4123,7 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
-            27 => {
+            28 => {
                 let out_4__: *mut t__::C::logos_logos_NS_runtime_control_Update_permission_settings_response_t = unsafe { *params[4].cast::<*mut t__::C::logos_logos_NS_runtime_control_Update_permission_settings_response_t>() };
                 if out_4__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -3942,6 +4173,7 @@ pub struct ConfinedRuntime<M>(::std::rc::Rc<M>);
 #[rustfmt::skip]
 impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRuntime<M> {
     const HAS_EVENTS: bool = true;
+    const ACCEPTS_ADMISSION_REFERENCE: bool = false;
     const CONFIG_ROOTS: ::core::option::Option<sdk__::provider::ConfigurationRoots> = ::core::option::Option::None;
     const CONFIG_LIVE: bool = false;
 
@@ -4030,6 +4262,12 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                     let req__ = sdk__::provider::decode_request::<t__::logos::runtime_control::GetSelfRequest>(&params, false)?;
                     let resp__ = M::get_self(::std::rc::Rc::clone(&self.0), inv, req__).await?;
                     let bytes__ = sdk__::provider::encode_checked_response::<t__::logos::runtime_control::GetSelfResponse>(&resp__, false)?;
+                    ::core::result::Result::Ok((bytes__, false))
+                }
+                "get_start_receipt" => {
+                    let req__ = sdk__::provider::decode_request::<t__::logos::runtime_control::GetStartReceiptRequest>(&params, false)?;
+                    let resp__ = M::get_start_receipt(::std::rc::Rc::clone(&self.0), inv, req__).await?;
+                    let bytes__ = sdk__::provider::encode_checked_response::<t__::logos::runtime_control::GetStartReceiptResponse>(&resp__, false)?;
                     ::core::result::Result::Ok((bytes__, false))
                 }
                 "list_modules" => {
@@ -4917,6 +5155,58 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 })
             }
             13 => {
+                let out_2__: *mut bool = unsafe { *params[2].cast::<*mut bool>() };
+                if out_2__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
+                let out_3__: *mut u64 = unsafe { *params[3].cast::<*mut u64>() };
+                if out_3__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let val__: t__::C::logos_tstr_size_1_128_t = unsafe { *params[0].cast::<t__::C::logos_tstr_size_1_128_t>() }; entries__.entry("request_key", unsafe { sdk__::arena::in_text(val__)? });
+                    let ptr__: *const t__::C::logos_logos_NS_runtime_Module_instance_address_t = unsafe { *params[1].cast::<*const t__::C::logos_logos_NS_runtime_Module_instance_address_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Module_instance_address_t, ptr__.cast(), 1))? }; entries__.entry("target", v__);
+                    ::core::result::Result::Ok(entries__.finish())
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return ::std::boxed::Box::pin(async move { sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__) }),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::logos::runtime_control::GetStartReceiptRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return ::std::boxed::Box::pin(async move { sdk__::diag::failure_result(&f__) }),
+                };
+                let owner_addr__ = response_owner as usize;
+                let out_2_addr__ = out_2__ as usize;
+                let out_3_addr__ = out_3__ as usize;
+                let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
+                ::std::boxed::Box::pin(async move {
+                let resp__ = match M::get_start_receipt(m__, inv, req__).await {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::logos::runtime_control::GetStartReceiptResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_2__: bool = unsafe { ::core::mem::zeroed() };
+                let mut loc_3__: u64 = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    if let ::core::option::Option::Some(fv__) = resp_val__.get("intent_revision") { loc_2__ = true;
+                        loc_3__ = sdk__::convert::out_u64(fv__)?;
+                    }
+                    ::core::result::Result::Ok(())
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
+                unsafe { *(out_2_addr__ as *mut bool) = loc_2__; } unsafe { *(out_3_addr__ as *mut u64) = loc_3__; }
+                unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+                })
+            }
+            14 => {
                 let out_8__: *mut *mut t__::C::logos_logos_NS_runtime_control_Module_record_t = unsafe { *params[8].cast::<*mut *mut t__::C::logos_logos_NS_runtime_control_Module_record_t>() };
                 if out_8__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let out_9__: *mut usize = unsafe { *params[9].cast::<*mut usize>() };
@@ -4981,7 +5271,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 sdk__::diag::ok_result()
                 })
             }
-            14 => {
+            15 => {
                 let out_8__: *mut *mut t__::C::logos_logos_NS_runtime_control_Provider_export_record_t = unsafe { *params[8].cast::<*mut *mut t__::C::logos_logos_NS_runtime_control_Provider_export_record_t>() };
                 if out_8__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let out_9__: *mut usize = unsafe { *params[9].cast::<*mut usize>() };
@@ -4994,7 +5284,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                     let mut entries__ = sdk__::convert::PartialMap::new(4);
                     let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: t__::C::logos_logos_NS_runtime_control_Cursor_t = unsafe { *params[1].cast::<t__::C::logos_logos_NS_runtime_control_Cursor_t>() }; entries__.entry("cursor", unsafe { sdk__::arena::in_text(val__)? }); }
                     let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let val__: u16 = unsafe { *params[3].cast::<u16>() }; entries__.entry("limit", sdk__::cbor::Value::Uint(u64::from(val__))); }
-                    let pres__ = unsafe { *params[4].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_logos_NS_runtime_control_Remote_listener_address_t = unsafe { *params[5].cast::<*const t__::C::logos_logos_NS_runtime_control_Remote_listener_address_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_control_Remote_listener_address_t, ptr__.cast(), 1))? }; entries__.entry("listener", v__); }
+                    let pres__ = unsafe { *params[4].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_logos_NS_runtime_Remote_listener_address_t = unsafe { *params[5].cast::<*const t__::C::logos_logos_NS_runtime_Remote_listener_address_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Remote_listener_address_t, ptr__.cast(), 1))? }; entries__.entry("listener", v__); }
                     let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_logos_NS_runtime_Module_provider_address_t = unsafe { *params[7].cast::<*const t__::C::logos_logos_NS_runtime_Module_provider_address_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Module_provider_address_t, ptr__.cast(), 1))? }; entries__.entry("provider", v__); }
                     ::core::result::Result::Ok(entries__.finish())
                 })();
@@ -5046,7 +5336,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 sdk__::diag::ok_result()
                 })
             }
-            15 => {
+            16 => {
                 let out_4__: *mut *mut t__::C::logos_logos_NS_runtime_control_Remote_listener_record_t = unsafe { *params[4].cast::<*mut *mut t__::C::logos_logos_NS_runtime_control_Remote_listener_record_t>() };
                 if out_4__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let out_5__: *mut usize = unsafe { *params[5].cast::<*mut usize>() };
@@ -5109,7 +5399,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 sdk__::diag::ok_result()
                 })
             }
-            16 => {
+            17 => {
                 let out_8__: *mut bool = unsafe { *params[8].cast::<*mut bool>() };
                 if out_8__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let out_9__: *mut t__::C::logos_logos_NS_runtime_control_Cursor_t = unsafe { *params[9].cast::<*mut t__::C::logos_logos_NS_runtime_control_Cursor_t>() };
@@ -5174,7 +5464,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 sdk__::diag::ok_result()
                 })
             }
-            17 => {
+            18 => {
                 let out_3__: *mut t__::C::logos_logos_NS_runtime_control_Recover_module_response_t = unsafe { *params[3].cast::<*mut t__::C::logos_logos_NS_runtime_control_Recover_module_response_t>() };
                 if out_3__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -5220,9 +5510,13 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 sdk__::diag::ok_result()
                 })
             }
-            18 => {
+            19 => {
                 let out_2__: *mut t__::C::logos_logos_NS_runtime_control_Route_record_t = unsafe { *params[2].cast::<*mut t__::C::logos_logos_NS_runtime_control_Route_record_t>() };
                 if out_2__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
+                let out_3__: *mut bool = unsafe { *params[3].cast::<*mut bool>() };
+                if out_3__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
+                let out_4__: *mut t__::C::logos_logos_NS_runtime_control_Renewal_session_outcome_t = unsafe { *params[4].cast::<*mut t__::C::logos_logos_NS_runtime_control_Renewal_session_outcome_t>() };
+                if out_4__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
                     let mut entries__ = sdk__::convert::PartialMap::new(2);
                     let val__: t__::C::logos_tstr_size_1_128_t = unsafe { *params[0].cast::<t__::C::logos_tstr_size_1_128_t>() }; entries__.entry("request_key", unsafe { sdk__::arena::in_text(val__)? });
@@ -5239,6 +5533,8 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 };
                 let owner_addr__ = response_owner as usize;
                 let out_2_addr__ = out_2__ as usize;
+                let out_3_addr__ = out_3__ as usize;
+                let out_4_addr__ = out_4__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
                 let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
@@ -5252,9 +5548,14 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 };
                 let mut arena__ = sdk__::arena::CallArena::new();
                 let mut loc_2__: t__::C::logos_logos_NS_runtime_control_Route_record_t = unsafe { ::core::mem::zeroed() };
+                let mut loc_3__: bool = unsafe { ::core::mem::zeroed() };
+                let mut loc_4__: t__::C::logos_logos_NS_runtime_control_Renewal_session_outcome_t = unsafe { ::core::mem::zeroed() };
                 let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
                     { let fv__ = resp_val__.get("route").ok_or_else(|| ::std::string::String::from("missing response field"))?;
                         unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Route_record_t, fv__, (&raw mut loc_2__).cast(), 1))? };
+                    }
+                    if let ::core::option::Option::Some(fv__) = resp_val__.get("session") { loc_3__ = true;
+                        unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Renewal_session_outcome_t, fv__, (&raw mut loc_4__).cast(), 1))? };
                     }
                     ::core::result::Result::Ok(())
                 })(&mut arena__);
@@ -5263,12 +5564,12 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
                 if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
-                unsafe { *(out_2_addr__ as *mut t__::C::logos_logos_NS_runtime_control_Route_record_t) = loc_2__; }
+                unsafe { *(out_2_addr__ as *mut t__::C::logos_logos_NS_runtime_control_Route_record_t) = loc_2__; } unsafe { *(out_3_addr__ as *mut bool) = loc_3__; } unsafe { *(out_4_addr__ as *mut t__::C::logos_logos_NS_runtime_control_Renewal_session_outcome_t) = loc_4__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
                 })
             }
-            19 => {
+            20 => {
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
                     let mut entries__ = sdk__::convert::PartialMap::new(1);
                     let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: t__::C::logos_logos_NS_runtime_control_Reason_t = unsafe { *params[1].cast::<t__::C::logos_logos_NS_runtime_control_Reason_t>() }; entries__.entry("reason", unsafe { sdk__::arena::in_text(val__)? }); }
@@ -5308,7 +5609,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 sdk__::diag::ok_result()
                 })
             }
-            20 => {
+            21 => {
                 let out_2__: *mut t__::C::logos_logos_NS_runtime_control_Retire_module_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_logos_NS_runtime_control_Retire_module_response_t>() };
                 if out_2__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -5353,7 +5654,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 sdk__::diag::ok_result()
                 })
             }
-            21 => {
+            22 => {
                 let out_1__: *mut t__::C::logos_logos_NS_runtime_control_Provider_export_record_t = unsafe { *params[1].cast::<*mut t__::C::logos_logos_NS_runtime_control_Provider_export_record_t>() };
                 if out_1__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -5400,7 +5701,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 sdk__::diag::ok_result()
                 })
             }
-            22 => {
+            23 => {
                 let out_1__: *mut t__::C::logos_logos_NS_runtime_control_Remote_listener_record_t = unsafe { *params[1].cast::<*mut t__::C::logos_logos_NS_runtime_control_Remote_listener_record_t>() };
                 if out_1__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -5447,7 +5748,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 sdk__::diag::ok_result()
                 })
             }
-            23 => {
+            24 => {
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
                     ::core::result::Result::Ok(sdk__::cbor::Value::Map(::std::vec::Vec::new()))
                 })();
@@ -5485,15 +5786,16 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 sdk__::diag::ok_result()
                 })
             }
-            24 => {
-                let out_7__: *mut t__::C::logos_logos_NS_runtime_control_Start_module_response_t = unsafe { *params[7].cast::<*mut t__::C::logos_logos_NS_runtime_control_Start_module_response_t>() };
-                if out_7__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
+            25 => {
+                let out_9__: *mut t__::C::logos_logos_NS_runtime_control_Start_module_response_t = unsafe { *params[9].cast::<*mut t__::C::logos_logos_NS_runtime_control_Start_module_response_t>() };
+                if out_9__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = sdk__::convert::PartialMap::new(4);
+                    let mut entries__ = sdk__::convert::PartialMap::new(5);
                     let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: u64 = unsafe { *params[1].cast::<u64>() }; entries__.entry("expected_execution_revision", sdk__::cbor::Value::Uint(val__)); }
                     let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let val__: t__::C::logos_logos_NS_runtime_Module_instance_id_t = unsafe { *params[3].cast::<t__::C::logos_logos_NS_runtime_Module_instance_id_t>() }; entries__.entry("instance", unsafe { sdk__::arena::in_text(val__)? }); }
                     let val__: t__::C::logos_logos_NS_runtime_Module_name_t = unsafe { *params[4].cast::<t__::C::logos_logos_NS_runtime_Module_name_t>() }; entries__.entry("module", unsafe { sdk__::arena::in_text(val__)? });
                     let pres__ = unsafe { *params[5].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_logos_NS_runtime_Module_provider_address_t = unsafe { *params[6].cast::<*const t__::C::logos_logos_NS_runtime_Module_provider_address_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Module_provider_address_t, ptr__.cast(), 1))? }; entries__.entry("provider", v__); }
+                    let pres__ = unsafe { *params[7].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_1_128_t = unsafe { *params[8].cast::<t__::C::logos_tstr_size_1_128_t>() }; entries__.entry("request_key", unsafe { sdk__::arena::in_text(val__)? }); }
                     ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
@@ -5505,7 +5807,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                     ::core::result::Result::Err(f__) => return ::std::boxed::Box::pin(async move { sdk__::diag::failure_result(&f__) }),
                 };
                 let owner_addr__ = response_owner as usize;
-                let out_7_addr__ = out_7__ as usize;
+                let out_9_addr__ = out_9__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
                 let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
@@ -5518,21 +5820,21 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                     ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
                 };
                 let mut arena__ = sdk__::arena::CallArena::new();
-                let mut loc_7__: t__::C::logos_logos_NS_runtime_control_Start_module_response_t = unsafe { ::core::mem::zeroed() };
+                let mut loc_9__: t__::C::logos_logos_NS_runtime_control_Start_module_response_t = unsafe { ::core::mem::zeroed() };
                 let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
-                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Start_module_response_t, &resp_val__, (&raw mut loc_7__).cast(), 0)) }
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_control_Start_module_response_t, &resp_val__, (&raw mut loc_9__).cast(), 0)) }
                 })(&mut arena__);
                 if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
                 if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
-                unsafe { *(out_7_addr__ as *mut t__::C::logos_logos_NS_runtime_control_Start_module_response_t) = loc_7__; }
+                unsafe { *(out_9_addr__ as *mut t__::C::logos_logos_NS_runtime_control_Start_module_response_t) = loc_9__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
                 })
             }
-            25 => {
+            26 => {
                 let out_7__: *mut t__::C::logos_logos_NS_runtime_control_Stop_module_response_t = unsafe { *params[7].cast::<*mut t__::C::logos_logos_NS_runtime_control_Stop_module_response_t>() };
                 if out_7__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -5579,7 +5881,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 sdk__::diag::ok_result()
                 })
             }
-            26 => {
+            27 => {
                 let out_1__: *mut t__::C::logos_logos_NS_runtime_control_Update_configuration_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_logos_NS_runtime_control_Update_configuration_response_t>() };
                 if out_1__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
@@ -5623,7 +5925,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 sdk__::diag::ok_result()
                 })
             }
-            27 => {
+            28 => {
                 let out_4__: *mut t__::C::logos_logos_NS_runtime_control_Update_permission_settings_response_t = unsafe { *params[4].cast::<*mut t__::C::logos_logos_NS_runtime_control_Update_permission_settings_response_t>() };
                 if out_4__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {

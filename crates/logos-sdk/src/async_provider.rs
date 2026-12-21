@@ -6,7 +6,7 @@
 use crate::abi::{
     LOGOS_ASYNC_PROVIDER_ABI_VERSION, LogosAsyncProviderApi, LogosCallerView,
     LogosInvocationContext, LogosModuleContext, LogosModuleInitInput, LogosProviderInvocation,
-    LogosResponseOwner, LogosResult, LogosRuntimeControlBinding, LogosUtf8View,
+    LogosResponseOwner, LogosResult, LogosRuntimeControlBinding,
 };
 use crate::alloc;
 use crate::arena::CallArena;
@@ -18,8 +18,8 @@ use crate::lanes::{LaneConfig, LanePool, LaneRegistry};
 use crate::module::{Binding, Hooks};
 use crate::panic::{self, FailState};
 use crate::provider::{
-    Caller, CallerKind, ConfigurationRoots, Event, check_configuration_bytes, check_init_input,
-    check_invocation_context, encode_checked_event, read_status,
+    Caller, ConfigurationRoots, Event, check_configuration_bytes, check_init_input,
+    check_invocation_context, encode_checked_event, parse_caller_view, read_status,
 };
 use crate::report::{self, HandoffFn, ReleaseSet};
 use crate::service::ServiceThread;
@@ -95,6 +95,8 @@ struct InvocationInner {
     outstanding: Option<Arc<OutstandingInvocations>>,
     /// The instance's, for the invocations that its entries make.
     fail: Option<Arc<FailState>>,
+    /// Whether the provider opted into `accepts_admission_reference: true`.
+    accepts_admission_reference: bool,
 }
 
 /// The uses of an invocation's context in progress, on any of the module's threads. The context
@@ -185,6 +187,7 @@ impl Invocation {
                 cancel_state: Mutex::new(CancelState::default()),
                 outstanding: None,
                 fail: None,
+                accepts_admission_reference: false,
             }),
         }
     }
@@ -219,13 +222,16 @@ impl Invocation {
                 cancel_state: Mutex::new(CancelState::default()),
                 outstanding: Some(outstanding),
                 fail: None,
+                accepts_admission_reference: false,
             }),
         }
     }
 
     /// The same invocation, new and not shared yet, of the instance that `fail` is for.
-    fn of_instance(mut self, fail: &Arc<FailState>) -> Self {
-        Arc::get_mut(&mut self.inner).expect("a new invocation").fail = Some(Arc::clone(fail));
+    fn of_instance(mut self, fail: &Arc<FailState>, accepts_admission_reference: bool) -> Self {
+        let inner = Arc::get_mut(&mut self.inner).expect("a new invocation");
+        inner.fail = Some(Arc::clone(fail));
+        inner.accepts_admission_reference = accepts_admission_reference;
         self
     }
 
@@ -394,11 +400,8 @@ impl Invocation {
         };
         // SAFETY: `ctx` stays valid while the use lasts, and so does what `caller` returns.
         unsafe { check_invocation_context(ctx)? };
-        let mut view = LogosCallerView {
-            kind: 0,
-            runtime_instance_id: LogosUtf8View { data: std::ptr::null(), len: 0 },
-            module_instance_id: LogosUtf8View { data: std::ptr::null(), len: 0 },
-        };
+        // SAFETY: all-zeros is a valid initial representation of the `#[repr(C)]` POD view.
+        let mut view: LogosCallerView = unsafe { std::mem::zeroed() };
         // SAFETY: `ctx` and `vtable.caller` were validated above.
         let r = unsafe {
             let vt = &*(*ctx).vtable;
@@ -408,7 +411,7 @@ impl Invocation {
         // SAFETY: `r` is the status returned by `vtable.caller`.
         unsafe { read_status(r)? };
         // SAFETY: `view` was populated by a successful `vtable.caller`.
-        unsafe { parse_caller_view(&view) }
+        unsafe { parse_caller_view(&view, self.inner.accepts_admission_reference) }
     }
 
     /// [SPEC INTERFACE §2.9.3] Publishes a pre-encoded CBOR event in this invocation's scope.
@@ -832,40 +835,6 @@ unsafe fn query_context_cancelled(ctx: *const LogosInvocationContext) -> bool {
     }
 }
 
-unsafe fn parse_caller_view(view: &LogosCallerView) -> Result<Caller, Failure> {
-    let kind = match view.kind {
-        crate::abi::LOGOS_CALLER_MODULE => CallerKind::Module,
-        crate::abi::LOGOS_CALLER_SYSTEM_SERVICE => CallerKind::SystemService,
-        other => {
-            return Err(Failure::module(format!("unknown caller kind {other}")));
-        }
-    };
-    // SAFETY: `view` was populated by a successful `vtable.caller`.
-    let rt = unsafe { read_utf8_view(&view.runtime_instance_id, "runtime_instance_id")? };
-    let module_instance = if kind == CallerKind::Module {
-        // SAFETY: `view.module_instance_id` is populated when `kind == CallerKind::Module`.
-        let m = unsafe { read_utf8_view(&view.module_instance_id, "module_instance_id")? };
-        Some(m)
-    } else {
-        None
-    };
-    Ok(Caller { kind, runtime_instance: rt, module_instance })
-}
-
-unsafe fn read_utf8_view(view: &LogosUtf8View, field: &str) -> Result<String, Failure> {
-    if view.len == 0 {
-        return Ok(String::new());
-    }
-    if view.data.is_null() {
-        return Err(Failure::module(format!("caller {field}: null data with non-zero length")));
-    }
-    // SAFETY: `view.data` holds `view.len` bytes per ABI.
-    let bytes = unsafe { std::slice::from_raw_parts(view.data, view.len) };
-    std::str::from_utf8(bytes)
-        .map(str::to_owned)
-        .map_err(|_| Failure::module(format!("caller {field}: invalid UTF-8")))
-}
-
 // Confined-Mode Services & Runtime -------------------------------------------------------------
 
 /// Confined-mode runtime services handle (`Send + Sync + Clone`). Once the instance is destroyed every
@@ -895,6 +864,7 @@ struct ConfinedShared {
     releases: Arc<ReleaseSet>,
     service: Arc<ServiceThread>,
     handoff: HandoffFn,
+    accepts_admission_reference: bool,
 }
 
 impl ConfinedServices {
@@ -1204,6 +1174,8 @@ pub type CallTypedFuture = Pin<Box<dyn Future<Output = LogosResult> + 'static>>;
 pub trait ConfinedRuntime: 'static {
     /// Whether the contract declares events (requires non-null `publish` at init).
     const HAS_EVENTS: bool;
+    /// Whether the provider opted into `accepts_admission_reference: true` (INTERFACE §2.6).
+    const ACCEPTS_ADMISSION_REFERENCE: bool = false;
     /// Configuration roots if configured.
     const CONFIG_ROOTS: Option<ConfigurationRoots>;
     /// Whether live configuration updates are supported.
@@ -1296,7 +1268,7 @@ impl<R: ConfinedRuntime> ConfinedHooks<R> {
         // SAFETY: `invocation` passed `check_provider_invocation` and outlives execution_release.
         let inv =
             unsafe { Invocation::for_async(invocation, Arc::clone(&inst.shared.outstanding)) }
-                .of_instance(&inst.shared.fail_state);
+                .of_instance(&inst.shared.fail_state, inst.shared.accepts_admission_reference);
         inst.shared.outstanding.register(invocation, inv.clone());
 
         // Check pre-cancelled BEFORE dispatching (lcn-conform `row_async_provider`).
@@ -1529,6 +1501,8 @@ impl<R: ConfinedRuntime> Hooks for ConfinedHooks<R> {
             releases,
             service,
             handoff,
+            accepts_admission_reference: R::ACCEPTS_ADMISSION_REFERENCE
+                || binding.accepts_admission_reference,
         });
         let weak = Arc::downgrade(&shared);
         shared.fail_state.on_first_failure(Box::new(move |reason| {
@@ -1742,7 +1716,8 @@ impl<R: ConfinedRuntime> Hooks for ConfinedHooks<R> {
         // The instance's invocation, as a typed call's: `check_instance` and the callbacks it runs
         // answer for this instance (A428-SR-13).
         // SAFETY: `sync_ctx` stays valid until this synchronous dispatch returns.
-        let inv = unsafe { Invocation::for_sync(sync_ctx) }.of_instance(&inst.shared.fail_state);
+        let inv = unsafe { Invocation::for_sync(sync_ctx) }
+            .of_instance(&inst.shared.fail_state, inst.shared.accepts_admission_reference);
 
         let slot = EntrySlot::<(Vec<u8>, bool)>::new();
         let reply = EntryReply::new(&slot, &inst.shared.fail_state, &method_str);
@@ -1829,7 +1804,8 @@ impl<R: ConfinedRuntime> Hooks for ConfinedHooks<R> {
         let services = ConfinedServices { inner: Arc::clone(&inst.shared) };
         let sync_ctx = services.current_sync_invocation();
         // SAFETY: `sync_ctx` stays valid until this synchronous typed call returns.
-        let inv = unsafe { Invocation::for_sync(sync_ctx) }.of_instance(&inst.shared.fail_state);
+        let inv = unsafe { Invocation::for_sync(sync_ctx) }
+            .of_instance(&inst.shared.fail_state, inst.shared.accepts_admission_reference);
 
         // The name a panic's message gives, as shared mode's.
         let name = binding.methods.get(method).copied().unwrap_or("call");
@@ -2022,5 +1998,228 @@ mod tests {
         inv.complete_ok(vec![0xA0], false);
         assert_eq!(G338_COMPLETES.load(Ordering::SeqCst), 1);
         assert_eq!(G338_RELEASES.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn confined_init_rejects_mismatched_rc_schema_root_with_null_context() {
+        use crate::abi::{
+            LOGOS_MODULE_INIT_ABI_VERSION, LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION,
+            LogosInvocationAccess, LogosRuntimeControlVtable,
+        };
+        use crate::provider::EXPECTED_RC_SCHEMA_ROOT;
+
+        struct DummyConfined;
+        impl ConfinedRuntime for DummyConfined {
+            const HAS_EVENTS: bool = false;
+            const CONFIG_ROOTS: Option<ConfigurationRoots> = None;
+            const CONFIG_LIVE: bool = false;
+            fn init(_: ConfinedModuleInit) -> Result<Self, Failure> {
+                panic!("confined init must not run on schema_root mismatch");
+            }
+            fn dispatch_async(
+                self: Rc<Self>,
+                _: String,
+                _: Vec<u8>,
+                _: Invocation,
+            ) -> DispatchFuture {
+                unreachable!()
+            }
+            unsafe fn call_typed(
+                self: Rc<Self>,
+                _: usize,
+                _: Invocation,
+                _: *mut LogosResponseOwner,
+                _: &[*const c_void],
+            ) -> CallTypedFuture {
+                unreachable!()
+            }
+        }
+
+        unsafe extern "C" fn s_call(
+            _: *const LogosRuntimeControlBinding,
+            _: *const c_char,
+            _: *const u8,
+            _: usize,
+            _: *mut *mut u8,
+            _: *mut usize,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn s_rel_resp(
+            _: *const LogosRuntimeControlBinding,
+            _: *mut u8,
+            _: usize,
+        ) {
+        }
+        unsafe extern "C" fn s_sub(
+            _: *const LogosRuntimeControlBinding,
+            _: *const c_char,
+            _: Option<crate::abi::LogosEventHandler>,
+            _: *mut c_void,
+            _: *mut crate::abi::LogosSubscriptionId,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn s_unsub(
+            _: *const LogosRuntimeControlBinding,
+            _: crate::abi::LogosSubscriptionId,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn s_mat(
+            _: *const LogosRuntimeControlBinding,
+            _: *const c_char,
+            _: *const [u8; 32],
+            _: *const u8,
+            _: usize,
+            _: *mut crate::abi::LogosRouteHandle,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn s_conn(
+            _: *const LogosRuntimeControlBinding,
+            _: *const u8,
+            _: usize,
+            _: *const [u8; 32],
+            _: *mut LogosRuntimeControlBinding,
+            _: *mut u64,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn s_rel(_: *mut LogosRuntimeControlBinding) {}
+        unsafe extern "C" fn s_prep(
+            _: *const LogosRuntimeControlBinding,
+            _: *const c_char,
+            _: *const u8,
+            _: usize,
+            _: *const crate::abi::LogosAsyncOptions,
+            _: *const crate::abi::LogosAsyncCallbacks,
+            _: *mut crate::abi::LogosAsyncCall,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn s_obs(
+            _: *const LogosRuntimeControlBinding,
+            _: Option<crate::abi::LogosSubscriptionEndHandler>,
+            _: *mut c_void,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn s_cur(_: *mut c_void) -> *const LogosInvocationContext {
+            std::ptr::null()
+        }
+
+        static BINDING: Binding = Binding {
+            module: c"dummy_confined",
+            exports: &[],
+            call_surface: None,
+            accepts_admission_reference: false,
+            methods: &[],
+        };
+        let mut bad_root = EXPECTED_RC_SCHEMA_ROOT;
+        bad_root[0] ^= 0x01;
+        let bad_vt = LogosRuntimeControlVtable {
+            abi_version: LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION,
+            struct_size: size_of::<LogosRuntimeControlVtable>(),
+            schema_root: bad_root,
+            call: Some(s_call),
+            release_response: Some(s_rel_resp),
+            subscribe: Some(s_sub),
+            unsubscribe: Some(s_unsub),
+            materialize_route: Some(s_mat),
+            connect_remote: Some(s_conn),
+            release: Some(s_rel),
+            prepare_call: Some(s_prep),
+            observe_subscription_end: Some(s_obs),
+        };
+        let mut dummy = 1u8;
+        let rc = LogosRuntimeControlBinding { vtable: &bad_vt, state: (&raw mut dummy).cast() };
+        let inp = LogosModuleInitInput {
+            abi_version: LOGOS_MODULE_INIT_ABI_VERSION,
+            struct_size: size_of::<LogosModuleInitInput>(),
+            runtime_control: &rc,
+            publish_user_data: std::ptr::null_mut(),
+            publish: None,
+            state_dir: std::ptr::null(),
+            configuration_cbor: std::ptr::null(),
+            configuration_cbor_len: 0,
+            invocation_access: LogosInvocationAccess {
+                state: (&raw mut dummy).cast(),
+                current: Some(s_cur),
+            },
+        };
+        let mut out_ctx = std::ptr::dangling_mut::<LogosModuleContext>();
+        // SAFETY: test confined init call.
+        let res =
+            unsafe { <ConfinedHooks<DummyConfined> as Hooks>::init(&BINDING, &inp, &mut out_ctx) };
+        assert_eq!(res.code, ErrorCode::VersionMismatch.raw());
+        assert!(out_ctx.is_null());
+    }
+
+    #[test]
+    fn invocation_caller_gates_admission_reference() {
+        use crate::abi::{
+            LOGOS_CALLER_ADMISSION, LOGOS_INVOCATION_CONTEXT_ABI_VERSION, LogosCallerAdmission,
+            LogosCallerValue, LogosInvocationContextVtable, LogosUtf8View,
+        };
+
+        static TARGET_RT: &[u8] = b"target-rt";
+        static ADMISSION_ID: [u8; 32] = [0x9Au8; 32];
+
+        unsafe extern "C" fn mock_caller(
+            _: *const LogosInvocationContext,
+            out: *mut LogosCallerView,
+        ) -> LogosResult {
+            // SAFETY: caller-owned output pointer.
+            unsafe {
+                *out = LogosCallerView {
+                    kind: LOGOS_CALLER_ADMISSION,
+                    value: LogosCallerValue {
+                        admission: LogosCallerAdmission {
+                            target_runtime: LogosUtf8View {
+                                data: TARGET_RT.as_ptr(),
+                                len: TARGET_RT.len(),
+                            },
+                            admission_id: ADMISSION_ID,
+                        },
+                    },
+                };
+            }
+            LogosResult::OK
+        }
+        unsafe extern "C" fn mock_is_cancelled(_: *const LogosInvocationContext) -> bool {
+            false
+        }
+        unsafe extern "C" fn mock_publish(
+            _: *const LogosInvocationContext,
+            _: *const c_char,
+            _: *const u8,
+            _: usize,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        static CTX_VT: LogosInvocationContextVtable = LogosInvocationContextVtable {
+            abi_version: LOGOS_INVOCATION_CONTEXT_ABI_VERSION,
+            struct_size: size_of::<LogosInvocationContextVtable>(),
+            caller: Some(mock_caller),
+            is_cancelled: Some(mock_is_cancelled),
+            publish: Some(mock_publish),
+        };
+        let mut dummy = 1u8;
+        let ctx = LogosInvocationContext { vtable: &CTX_VT, state: (&raw mut dummy).cast() };
+        let fail = Arc::new(FailState::new());
+
+        // Non-opting provider rejects LOGOS_CALLER_ADMISSION.
+        // SAFETY: `ctx` is live for this test.
+        let inv_no = unsafe { Invocation::for_sync(&ctx) }.of_instance(&fail, false);
+        assert_eq!(inv_no.caller().unwrap_err().code(), ErrorCode::Module);
+
+        // Opting provider accepts LOGOS_CALLER_ADMISSION.
+        // SAFETY: `ctx` is live for this test.
+        let inv_yes = unsafe { Invocation::for_sync(&ctx) }.of_instance(&fail, true);
+        assert_eq!(
+            inv_yes.caller().unwrap(),
+            Caller::Admission { target_runtime: "target-rt".into(), admission_id: ADMISSION_ID }
+        );
     }
 }

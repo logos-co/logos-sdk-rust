@@ -34,6 +34,8 @@ pub struct Binding {
     pub exports: &'static [(&'static str, &'static str)],
     /// The call-surface descriptor `_MODULE_call_surface` returns, for a provider.
     pub call_surface: Option<&'static [u8]>,
+    /// Whether the provider opted into `accepts_admission_reference: true` (INTERFACE §2.6).
+    pub accepts_admission_reference: bool,
     /// The qualified name of each method with a `_CALL_` function, by its index in [`Hooks::call`].
     pub methods: &'static [&'static str],
 }
@@ -194,6 +196,7 @@ mod tests {
         module: c"stub_module",
         exports: &[("name", "logos_stub_module_MODULE_name")],
         call_surface: None,
+        accepts_admission_reference: false,
         methods: &["stub.ping"],
     };
 

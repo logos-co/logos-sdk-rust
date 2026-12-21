@@ -544,6 +544,7 @@ mod tests {
         let mut d = common();
         let text = |s: &str| f::Node::LocalReference(f::Node_LocalReference { target: s.into() });
         d.binding = Some(f::Binding {
+            accepts_admission_reference: None,
             async_api: Some("x_module_async_api".into()),
             call_surface: None,
             exports: vec![f::Symbol { kind: f::Symbol_Kind::Name, name: "x_module_name".into() }],

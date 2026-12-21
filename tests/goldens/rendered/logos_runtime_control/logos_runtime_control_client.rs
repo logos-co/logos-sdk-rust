@@ -214,6 +214,21 @@ impl Client {
         self.route.prepare_typed::<t__::logos::runtime_control::GetSelfRequest, t__::logos::runtime_control::GetSelfResponse>("get_self", request, timeout_ms, false, false, on_done)
     }
 
+    /// Blocking call to `get_start_receipt` (`logos.runtime_control.get_start_receipt`).
+    pub fn get_start_receipt(&self, request: &t__::logos::runtime_control::GetStartReceiptRequest) -> ::core::result::Result<t__::logos::runtime_control::GetStartReceiptResponse, sdk__::failure::Failure> {
+        self.route.call_typed::<t__::logos::runtime_control::GetStartReceiptRequest, t__::logos::runtime_control::GetStartReceiptResponse>("get_start_receipt", request, false, false)
+    }
+
+    /// Asynchronous future call to `get_start_receipt` (`logos.runtime_control.get_start_receipt`).
+    pub fn get_start_receipt_async(&self, request: &t__::logos::runtime_control::GetStartReceiptRequest, timeout_ms: ::core::option::Option<u64>) -> sdk__::consumer::AsyncCall<t__::logos::runtime_control::GetStartReceiptResponse> {
+        self.route.call_async_typed::<t__::logos::runtime_control::GetStartReceiptRequest, t__::logos::runtime_control::GetStartReceiptResponse>("get_start_receipt", request, timeout_ms, false, false)
+    }
+
+    /// Prepares an asynchronous callback call to `get_start_receipt` (`logos.runtime_control.get_start_receipt`).
+    pub fn prepare_get_start_receipt(&self, request: &t__::logos::runtime_control::GetStartReceiptRequest, timeout_ms: ::core::option::Option<u64>, on_done: impl ::core::ops::FnOnce(::core::result::Result<t__::logos::runtime_control::GetStartReceiptResponse, sdk__::failure::Failure>) + Send + 'static) -> ::core::result::Result<sdk__::consumer::PreparedCall, sdk__::failure::Failure> {
+        self.route.prepare_typed::<t__::logos::runtime_control::GetStartReceiptRequest, t__::logos::runtime_control::GetStartReceiptResponse>("get_start_receipt", request, timeout_ms, false, false, on_done)
+    }
+
     /// Blocking call to `list_modules` (`logos.runtime_control.list_modules`).
     pub fn list_modules(&self, request: &t__::logos::runtime_control::ListModulesRequest) -> ::core::result::Result<t__::logos::runtime_control::ListModulesResponse, sdk__::failure::Failure> {
         self.route.call_typed::<t__::logos::runtime_control::ListModulesRequest, t__::logos::runtime_control::ListModulesResponse>("list_modules", request, false, false)

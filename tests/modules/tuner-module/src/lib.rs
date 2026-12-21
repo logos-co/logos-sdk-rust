@@ -134,6 +134,7 @@ mod tests {
         _: usize,
         _: *const [u8; 32],
         _: *mut LogosRuntimeControlBinding,
+        _: *mut u64,
     ) -> LogosResult {
         LogosResult::OK
     }
@@ -163,6 +164,7 @@ mod tests {
     static VT: LogosRuntimeControlVtable = LogosRuntimeControlVtable {
         abi_version: LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION,
         struct_size: size_of::<LogosRuntimeControlVtable>(),
+        schema_root: logos_sdk::provider::EXPECTED_RC_SCHEMA_ROOT,
         call: Some(s_call),
         release_response: Some(s_rel_resp),
         subscribe: Some(s_sub),

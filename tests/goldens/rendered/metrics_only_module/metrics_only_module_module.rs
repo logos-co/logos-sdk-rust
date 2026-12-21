@@ -13,7 +13,7 @@ static CALL_SURFACE: [u8; 394] = [0xa1, 0x6a, 0x69, 0x6e, 0x74, 0x65, 0x72, 0x66
 
 /// The binding the hooks receive.
 #[rustfmt::skip]
-pub static BINDING: sdk__::module::Binding = sdk__::module::Binding { module: c"metrics_only_module", exports: t__::EXPORTS, call_surface: ::core::option::Option::Some(&CALL_SURFACE), methods: &["metrics_provider.snapshot"] };
+pub static BINDING: sdk__::module::Binding = sdk__::module::Binding { module: c"metrics_only_module", exports: t__::EXPORTS, call_surface: ::core::option::Option::Some(&CALL_SURFACE), accepts_admission_reference: false, methods: &["metrics_provider.snapshot"] };
 
 /// `logos_metrics_only_module_MODULE_name` (INTERFACE §2.6).
 #[rustfmt::skip]

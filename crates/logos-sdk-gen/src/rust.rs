@@ -1051,6 +1051,15 @@ impl<'a> Renderer<'a> {
             root.join(", "),
             c.c_mapping_revision
         );
+        if let Some(primary) = self.d.documents.iter().find(|doc| doc.place == Place::Primary) {
+            let proot: Vec<String> = primary.root.iter().map(|b| format!("0x{b:02x}")).collect();
+            let _ = writeln!(
+                o,
+                "/// The primary contract's schema root (COMMITMENT §9.1).\n#[rustfmt::skip]\n\
+                 pub const PRIMARY_ROOT: [u8; 32] = [{}];\n",
+                proot.join(", ")
+            );
+        }
         if let Some(b) = &self.d.binding {
             let syms: Vec<String> =
                 b.exports.iter().map(|s| format!("({}, {})", lit(&s.kind), lit(&s.name))).collect();
@@ -1391,8 +1400,10 @@ impl<'a> Renderer<'a> {
             o,
             "/// The binding the hooks receive.\n#[rustfmt::skip]\n\
              pub static BINDING: sdk__::module::Binding = sdk__::module::Binding {{ \
-             module: c{}, exports: t__::EXPORTS, call_surface: {surface}, methods: &[{}] }};\n",
+             module: c{}, exports: t__::EXPORTS, call_surface: {surface}, \
+             accepts_admission_reference: {}, methods: &[{}] }};\n",
             lit(&b.module),
+            b.accepts_admission_reference,
             methods.join(", ")
         );
         let hook = "<H__ as sdk__::module::Hooks>";
@@ -1759,5 +1770,46 @@ mod tests {
         decls.push(twin);
         let e = render(&d, &Settings::default()).err().unwrap();
         assert_eq!(e, "logos.error_DETAIL: the Rust name ErrorDetail is taken in logos");
+    }
+
+    /// [SPEC INTERFACE §2.6, SDKC-F2] `binding.accepts_admission_reference` propagates into
+    /// `BINDING.accepts_admission_reference` in `<stem>_module.rs` and
+    /// `const ACCEPTS_ADMISSION_REFERENCE: bool` in `<stem>_provider.rs` for both shared and
+    /// confined modes, and `PRIMARY_ROOT` is emitted when a primary document is present.
+    #[test]
+    fn accepts_admission_reference_and_primary_root_render() {
+        for flag in [false, true] {
+            let mut d = common();
+            d.documents[0].place = Place::Primary;
+            d.binding = Some(Binding {
+                module: "probe_mod".into(),
+                provider: true,
+                exports: vec![Symbol {
+                    kind: "name".into(),
+                    name: "logos_probe_mod_MODULE_name".into(),
+                }],
+                call_surface: None,
+                async_api: None,
+                accepts_admission_reference: flag,
+            });
+            let files = render(&d, &Settings::default()).unwrap();
+            assert!(
+                files.types.contains("pub const PRIMARY_ROOT: [u8; 32] = ["),
+                "{}",
+                files.types
+            );
+            let module_rs = files.module.as_deref().unwrap();
+            assert!(
+                module_rs.contains(&format!("accepts_admission_reference: {flag},")),
+                "{module_rs}"
+            );
+            let provider_rs = files.provider.as_deref().unwrap();
+            let needle = format!("const ACCEPTS_ADMISSION_REFERENCE: bool = {flag};");
+            assert_eq!(
+                provider_rs.matches(&needle).count(),
+                2,
+                "expected both SharedRuntime and ConfinedRuntime to emit `{needle}`"
+            );
+        }
     }
 }

@@ -790,6 +790,7 @@ mod tests {
         static CONTROL: LogosRuntimeControlVtable = LogosRuntimeControlVtable {
             abi_version: LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION,
             struct_size: size_of::<LogosRuntimeControlVtable>(),
+            schema_root: crate::provider::EXPECTED_RC_SCHEMA_ROOT,
             call: None,
             release_response: None,
             subscribe: None,
@@ -895,6 +896,7 @@ mod tests {
         static M_RC_VT: LogosRuntimeControlVtable = LogosRuntimeControlVtable {
             abi_version: LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION,
             struct_size: size_of::<LogosRuntimeControlVtable>(),
+            schema_root: crate::provider::EXPECTED_RC_SCHEMA_ROOT,
             call: None,
             release_response: None,
             subscribe: None,

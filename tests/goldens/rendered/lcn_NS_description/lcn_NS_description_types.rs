@@ -4,7 +4,11 @@
 
 /// The pins the description was described under.
 #[rustfmt::skip]
-pub static CONTEXT: ::logos_sdk::schema::Context = ::logos_sdk::schema::Context { spec_revision: "6cac8335af8cea0e5d4e2f9ccb2e584c5b27a7c2", commitment_model: "logos.commitment-model.2026-10", hash_profile: "logos.hash-profile.2026-08.choice-index", hash_suite: "logos.hash-suite.blake3-256", common_root: [0xfc, 0x3a, 0x35, 0x58, 0x91, 0x2d, 0x47, 0x4c, 0xdb, 0x37, 0xfb, 0xc4, 0xfe, 0xdd, 0x5b, 0x11, 0xdd, 0x78, 0x5d, 0x69, 0xe9, 0xc0, 0x33, 0xc7, 0xf9, 0xdc, 0x07, 0x7a, 0xc4, 0x90, 0x40, 0xca], c_mapping_revision: 4 };
+pub static CONTEXT: ::logos_sdk::schema::Context = ::logos_sdk::schema::Context { spec_revision: "513c8faaeac02b35eb091ba41b5ee12f9cb6262e", commitment_model: "logos.commitment-model.2026-10", hash_profile: "logos.hash-profile.2026-08.choice-index", hash_suite: "logos.hash-suite.blake3-256", common_root: [0x10, 0x58, 0xe9, 0xbc, 0x16, 0x4d, 0xcc, 0xb4, 0xad, 0xa7, 0x98, 0xbe, 0xd8, 0x93, 0xd9, 0xf7, 0xf0, 0xdb, 0x70, 0xed, 0x4c, 0x76, 0xfb, 0xa6, 0x09, 0xb9, 0x55, 0x89, 0xa7, 0x2f, 0x0d, 0x8f], c_mapping_revision: 7 };
+
+/// The primary contract's schema root (COMMITMENT §9.1).
+#[rustfmt::skip]
+pub const PRIMARY_ROOT: [u8; 32] = [0xec, 0x54, 0xc5, 0x41, 0x09, 0xee, 0x3c, 0x29, 0x62, 0x9d, 0x46, 0x8f, 0xa1, 0x5a, 0x63, 0x11, 0xf4, 0xa1, 0x2c, 0x8a, 0xa6, 0xf6, 0xdc, 0x53, 0x8b, 0xcf, 0x6e, 0x5e, 0xdd, 0xfa, 0x4b, 0x73];
 
 #[rustfmt::skip]
 pub mod lcn {
@@ -13,6 +17,7 @@ pub mod description {
 use ::logos_sdk as sdk__;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Binding {
+    pub accepts_admission_reference: ::core::option::Option<Binding_AcceptsAdmissionReference>,
     pub async_api: ::core::option::Option<::std::string::String>,
     pub call_surface: ::core::option::Option<::std::vec::Vec<u8>>,
     pub exports: ::std::vec::Vec<Symbol>,
@@ -20,11 +25,18 @@ pub struct Binding {
     pub module_c: ::std::string::String,
     pub provider: bool,
 }
-impl sdk__::typed::Encode for Binding { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize + usize::from(self.async_api.is_some()) + usize::from(self.call_surface.is_some())); sdk__::cbor::write_text(s__, "module"); sdk__::cbor::write_text(s__, (&self.module).as_str()); sdk__::cbor::write_text(s__, "exports"); { let l1__ = &self.exports; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } } sdk__::cbor::write_text(s__, "module_c"); sdk__::cbor::write_text(s__, &self.module_c); sdk__::cbor::write_text(s__, "provider"); sdk__::cbor::write_bool(s__, *(&self.provider)); if let ::core::option::Option::Some(x1__) = &self.async_api { sdk__::cbor::write_text(s__, "async_api"); sdk__::cbor::write_text(s__, x1__); } if let ::core::option::Option::Some(x1__) = &self.call_surface { sdk__::cbor::write_text(s__, "call_surface"); sdk__::cbor::write_bytes(s__, x1__); }  } }
-impl sdk__::typed::FromValid for Binding { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { async_api: match v__.get("async_api") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(::std::string::String::from((x1__).as_str()?)), ::core::option::Option::None => ::core::option::Option::None }, call_surface: match v__.get("call_surface") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some((x1__).as_bytes()?.to_vec()), ::core::option::Option::None => ::core::option::Option::None }, exports: { let xs1__ = (v__.get("exports")?).as_array()?; let mut o1__: ::std::vec::Vec<Symbol> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<Symbol as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, module: <sdk__::typed::BoundedText<1, 64>>::new((v__.get("module")?).as_str()?).ok()?, module_c: ::std::string::String::from((v__.get("module_c")?).as_str()?), provider: (v__.get("provider")?).as_bool()?, }) } }
-impl sdk__::wipe::Wipe for Binding { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.async_api { sdk__::wipe::Wipe::wipe(x1__); } self.async_api = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.call_surface { sdk__::wipe::Wipe::wipe(x1__); } self.call_surface = ::core::option::Option::None; { let l1__ = &mut self.exports; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } sdk__::wipe::Wipe::wipe(&mut self.module); sdk__::wipe::Wipe::wipe(&mut self.module_c); sdk__::wipe::Wipe::wipe(&mut self.provider); } }
+impl sdk__::typed::Encode for Binding { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize + usize::from(self.accepts_admission_reference.is_some()) + usize::from(self.async_api.is_some()) + usize::from(self.call_surface.is_some())); sdk__::cbor::write_text(s__, "module"); sdk__::cbor::write_text(s__, (&self.module).as_str()); sdk__::cbor::write_text(s__, "exports"); { let l1__ = &self.exports; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } } sdk__::cbor::write_text(s__, "module_c"); sdk__::cbor::write_text(s__, &self.module_c); sdk__::cbor::write_text(s__, "provider"); sdk__::cbor::write_bool(s__, *(&self.provider)); if let ::core::option::Option::Some(x1__) = &self.async_api { sdk__::cbor::write_text(s__, "async_api"); sdk__::cbor::write_text(s__, x1__); } if let ::core::option::Option::Some(x1__) = &self.call_surface { sdk__::cbor::write_text(s__, "call_surface"); sdk__::cbor::write_bytes(s__, x1__); } if let ::core::option::Option::Some(x1__) = &self.accepts_admission_reference { sdk__::cbor::write_text(s__, "accepts_admission_reference"); sdk__::typed::Encode::encode(x1__, s__); }  } }
+impl sdk__::typed::FromValid for Binding { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { accepts_admission_reference: match v__.get("accepts_admission_reference") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Binding_AcceptsAdmissionReference as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, async_api: match v__.get("async_api") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(::std::string::String::from((x1__).as_str()?)), ::core::option::Option::None => ::core::option::Option::None }, call_surface: match v__.get("call_surface") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some((x1__).as_bytes()?.to_vec()), ::core::option::Option::None => ::core::option::Option::None }, exports: { let xs1__ = (v__.get("exports")?).as_array()?; let mut o1__: ::std::vec::Vec<Symbol> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<Symbol as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, module: <sdk__::typed::BoundedText<1, 64>>::new((v__.get("module")?).as_str()?).ok()?, module_c: ::std::string::String::from((v__.get("module_c")?).as_str()?), provider: (v__.get("provider")?).as_bool()?, }) } }
+impl sdk__::wipe::Wipe for Binding { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.accepts_admission_reference { sdk__::wipe::Wipe::wipe(x1__); } self.accepts_admission_reference = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.async_api { sdk__::wipe::Wipe::wipe(x1__); } self.async_api = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.call_surface { sdk__::wipe::Wipe::wipe(x1__); } self.call_surface = ::core::option::Option::None; { let l1__ = &mut self.exports; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } sdk__::wipe::Wipe::wipe(&mut self.module); sdk__::wipe::Wipe::wipe(&mut self.module_c); sdk__::wipe::Wipe::wipe(&mut self.provider); } }
 impl sdk__::typed::Typed for Binding { fn schema() -> &'static sdk__::schema::Node { &S__Binding } }
 pub static S__Binding: sdk__::schema::Node = sdk__::schema::Node::Map(&F__3);
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Binding_AcceptsAdmissionReference;
+impl sdk__::typed::Encode for Binding_AcceptsAdmissionReference { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_bool(s__, true); } }
+impl sdk__::typed::FromValid for Binding_AcceptsAdmissionReference { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { let _ = v__; ::core::option::Option::Some(Self) } }
+impl sdk__::wipe::Wipe for Binding_AcceptsAdmissionReference { fn wipe(&mut self) { } }
+impl sdk__::typed::Typed for Binding_AcceptsAdmissionReference { fn schema() -> &'static sdk__::schema::Node { &S__Binding_AcceptsAdmissionReference } }
+static S__Binding_AcceptsAdmissionReference: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Bool(true));
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BodyDeclaration {
     pub body: Node,
@@ -853,7 +865,7 @@ impl sdk__::typed::Typed for UnsignedLiteral { fn schema() -> &'static sdk__::sc
 pub static S__UnsignedLiteral: sdk__::schema::Node = sdk__::schema::Node::Map(&F__345);
 static N__1: sdk__::schema::Node = sdk__::schema::Node::List(&S__Symbol);
 static N__2: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 64 });
-static F__3: [sdk__::schema::Field; 6] = [sdk__::schema::Field { name: "async_api", optional: true, node: &sdk__::schema::TSTR }, sdk__::schema::Field { name: "call_surface", optional: true, node: &sdk__::schema::BSTR }, sdk__::schema::Field { name: "exports", optional: false, node: &N__1 }, sdk__::schema::Field { name: "module", optional: false, node: &N__2 }, sdk__::schema::Field { name: "module_c", optional: false, node: &sdk__::schema::TSTR }, sdk__::schema::Field { name: "provider", optional: false, node: &sdk__::schema::BOOL }];
+static F__3: [sdk__::schema::Field; 7] = [sdk__::schema::Field { name: "accepts_admission_reference", optional: true, node: &S__Binding_AcceptsAdmissionReference }, sdk__::schema::Field { name: "async_api", optional: true, node: &sdk__::schema::TSTR }, sdk__::schema::Field { name: "call_surface", optional: true, node: &sdk__::schema::BSTR }, sdk__::schema::Field { name: "exports", optional: false, node: &N__1 }, sdk__::schema::Field { name: "module", optional: false, node: &N__2 }, sdk__::schema::Field { name: "module_c", optional: false, node: &sdk__::schema::TSTR }, sdk__::schema::Field { name: "provider", optional: false, node: &sdk__::schema::BOOL }];
 static N__4: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
 static F__5: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "body", optional: false, node: &S__Node }, sdk__::schema::Field { name: "kind", optional: false, node: &S__BodyDeclaration_Kind }, sdk__::schema::Field { name: "name", optional: false, node: &sdk__::schema::TSTR }, sdk__::schema::Field { name: "subtree", optional: false, node: &N__4 }];
 static N__6: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("type"));
@@ -1652,6 +1664,8 @@ pub struct logos_lcn_NS_description_Symbol_t {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct logos_lcn_NS_description_Binding_t {
+    pub has_accepts_admission_reference: bool,
+    pub accepts_admission_reference: bool,
     pub has_async_api: bool,
     pub async_api: *const ::std::ffi::c_char,
     pub has_call_surface: bool,

@@ -50,6 +50,9 @@ pub fn layout() -> ::std::string::String {
     w__(&mut o__, format!("member {}.{} {} {}", "logos_schema_commitment_t", "hash_profile", offset_of!(t__::C::logos_schema_commitment_t, hash_profile), size_of::<*const ::std::ffi::c_char>()));
     w__(&mut o__, format!("member {}.{} {} {}", "logos_schema_commitment_t", "hash_suite", offset_of!(t__::C::logos_schema_commitment_t, hash_suite), size_of::<*const ::std::ffi::c_char>()));
     w__(&mut o__, format!("member {}.{} {} {}", "logos_schema_commitment_t", "schema_root", offset_of!(t__::C::logos_schema_commitment_t, schema_root), size_of::<[u8; 32]>()));
+    w__(&mut o__, format!("struct {} {} {}", "logos_value_commitment_t", size_of::<t__::C::logos_value_commitment_t>(), align_of::<t__::C::logos_value_commitment_t>()));
+    w__(&mut o__, format!("member {}.{} {} {}", "logos_value_commitment_t", "schema_subtree_root", offset_of!(t__::C::logos_value_commitment_t, schema_subtree_root), size_of::<[u8; 32]>()));
+    w__(&mut o__, format!("member {}.{} {} {}", "logos_value_commitment_t", "value_root", offset_of!(t__::C::logos_value_commitment_t, value_root), size_of::<[u8; 32]>()));
     w__(&mut o__, format!("struct {} {} {}", "logos_invalid_params_detail_t", size_of::<t__::C::logos_invalid_params_detail_t>(), align_of::<t__::C::logos_invalid_params_detail_t>()));
     w__(&mut o__, format!("member {}.{} {} {}", "logos_invalid_params_detail_t", "has_path", offset_of!(t__::C::logos_invalid_params_detail_t, has_path), size_of::<bool>()));
     w__(&mut o__, format!("member {}.{} {} {}", "logos_invalid_params_detail_t", "path", offset_of!(t__::C::logos_invalid_params_detail_t, path), size_of::<*const t__::C::logos_invalid_params_path_segment_t>()));
@@ -69,4 +72,5 @@ pub static DECLARATIONS: &[(&str, &sdk__::schema::Node, fn(&sdk__::cbor::Value) 
     ("logos.schema_commitment", &t__::logos::S__SchemaCommitment, sdk__::typed::round_trip::<t__::logos::SchemaCommitment>),
     ("logos.schema_request", &t__::logos::S__SchemaRequest, sdk__::typed::round_trip::<t__::logos::SchemaRequest>),
     ("logos.schema_response", &t__::logos::S__SchemaResponse, sdk__::typed::round_trip::<t__::logos::SchemaResponse>),
+    ("logos.value_commitment", &t__::logos::S__ValueCommitment, sdk__::typed::round_trip::<t__::logos::ValueCommitment>),
 ];

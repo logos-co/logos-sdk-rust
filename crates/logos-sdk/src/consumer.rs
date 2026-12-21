@@ -16,7 +16,9 @@ use crate::common::logos::SchemaCommitment;
 use crate::executor::{Poster, is_on_any_module_thread};
 use crate::failure::{ErrorCode, Failure};
 use crate::panic::{self, FAILED_MESSAGE, FailState};
-use crate::provider::{Event, Services, check_runtime_control, read_status};
+use crate::provider::{
+    Event, Services, check_runtime_control, check_runtime_control_with_root, read_status,
+};
 use crate::report::{CallbackState, HandoffFn, ReleaseSet, swept};
 use crate::runtime_control::logos::runtime::RouteId;
 use crate::runtime_control::logos::runtime_control::{
@@ -2027,16 +2029,91 @@ impl RouteSet {
         Ok(opened)
     }
 
-    /// Renews a route by its `route_id` via Runtime Control `renew_route`.
-    pub fn renew_route(&self, route_id: &str) -> Result<RouteRecord, Failure> {
+    /// Renews a route by its `route_id` via Runtime Control `renew_route`, returning the full
+    /// [`RenewRouteResponse`] (including optional `session` renewal outcome for remote routes).
+    pub fn renew_route_response(&self, route_id: &str) -> Result<RenewRouteResponse, Failure> {
         self.begin_use()?;
         let rid = RouteId(
             BoundedText::<1, 128>::new(route_id)
                 .map_err(|_| Failure::new(ErrorCode::InvalidParams, "invalid route_id"))?,
         );
         let req = RenewRouteRequest { request_key: fresh_request_key(), route: rid };
-        let resp: RenewRouteResponse = self.call_rc_typed("renew_route", &req)?;
-        Ok(resp.route)
+        self.call_rc_typed("renew_route", &req)
+    }
+
+    /// Renews a route by its `route_id` via Runtime Control `renew_route`.
+    pub fn renew_route(&self, route_id: &str) -> Result<RouteRecord, Failure> {
+        self.renew_route_response(route_id).map(|resp| resp.route)
+    }
+
+    /// [SPEC INTERFACE §2.5, §5.2] Acquires a remote Runtime Control binding through the 6-arg
+    /// `connect_remote` operation. `endpoint_cbor` must encode
+    /// `logos.capability_authority.remote_binding_input`.
+    pub fn connect_remote(
+        &self,
+        endpoint_cbor: &[u8],
+        expected_contract_root: [u8; 32],
+    ) -> Result<RemoteBinding, Failure> {
+        let _binding = self.begin_use()?;
+        if is_on_any_module_thread() {
+            return Err(Failure::new(
+                ErrorCode::NotReady,
+                "synchronous connect_remote refused on confined module thread",
+            ));
+        }
+        if endpoint_cbor.is_empty() {
+            return Err(Failure::new(
+                ErrorCode::InvalidParams,
+                "connect_remote: no endpoint bytes",
+            ));
+        }
+        let mut out_binding =
+            LogosRuntimeControlBinding { vtable: std::ptr::null(), state: std::ptr::null_mut() };
+        let mut out_admission_valid_until: u64 = 0;
+        // SAFETY: `self.rc()` passed `check_runtime_control`; all outputs are initialized per
+        // INTERFACE §2.5 and §5.2.
+        let r = unsafe {
+            let vt = &*(*self.rc()).vtable;
+            let conn = vt.connect_remote.expect("checked");
+            conn(
+                self.rc(),
+                endpoint_cbor.as_ptr(),
+                endpoint_cbor.len(),
+                &expected_contract_root,
+                &mut out_binding,
+                &mut out_admission_valid_until,
+            )
+        };
+        if r.code != ErrorCode::Ok.raw() {
+            if !out_binding.vtable.is_null()
+                || !out_binding.state.is_null()
+                || out_admission_valid_until != 0
+            {
+                return Err(Failure::module("connect_remote failed but modified outputs"));
+            }
+            // SAFETY: reading returned failure status.
+            return match unsafe { read_status(r) } {
+                Ok(()) => Err(Failure::module("connect_remote failed")),
+                Err(f) => Err(f),
+            };
+        }
+        // SAFETY: verifying `LOGOS_OK` carries no message or detail.
+        unsafe { read_status(r)? };
+        // SAFETY: validating the returned remote Runtime Control binding and matching
+        // `schema_root == expected_contract_root` without invoking `release` on rejection.
+        unsafe { check_runtime_control_with_root(&out_binding, Some(&expected_contract_root))? };
+        let core = Arc::new(RemoteBindingCore::new(out_binding, Arc::clone(&self.core.fail)));
+        // Register while `_binding` (`BindingUse`) is still held so `Bindings::end()` cannot
+        // finish draining before seeing `core` in `remotes`.
+        if !self.core.fail.bindings.add_remote(Arc::clone(&core)) {
+            core.release_on_end();
+            return Err(Failure::new(ErrorCode::NotReady, "module instance is being destroyed"));
+        }
+        Ok(RemoteBinding {
+            core,
+            admission_valid_until: (out_admission_valid_until > 0)
+                .then_some(out_admission_valid_until),
+        })
     }
 
     /// Closes a route by its `route_id` via Runtime Control `close_route`.
@@ -2198,6 +2275,201 @@ impl SetCore {
     }
 }
 
+struct RemoteBindingState {
+    raw: *mut LogosRuntimeControlBinding,
+    released: bool,
+    uses: Vec<ThreadId>,
+}
+
+/// Shared tracking core for an acquired remote Runtime Control binding so `Bindings::end()`
+/// releases every surviving binding before `_MODULE_destroy()` or failed `_MODULE_init()` returns
+/// [SPEC INTERFACE §5.2, IFC-0503/0504/0506/0507].
+pub(crate) struct RemoteBindingCore {
+    state: Mutex<RemoteBindingState>,
+    done: Condvar,
+    fail: Arc<FailState>,
+}
+
+// SAFETY: Runtime Control bindings are thread-safe per INTERFACE §2.5 and §2.8; `raw` is
+// heap-pinned via `Box::into_raw`, all accesses are serialized against `release` via `state`,
+// `vtable.release` runs at most once after active uses drain, and `raw` is freed only in `Drop`.
+unsafe impl Send for RemoteBindingCore {}
+// SAFETY: As above.
+unsafe impl Sync for RemoteBindingCore {}
+
+struct RemoteUseGuard<'a>(&'a RemoteBindingCore);
+
+impl Drop for RemoteUseGuard<'_> {
+    fn drop(&mut self) {
+        let me = std::thread::current().id();
+        let mut g = self.0.state.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(i) = g.uses.iter().position(|t| *t == me) {
+            g.uses.swap_remove(i);
+        }
+        self.0.done.notify_all();
+    }
+}
+
+impl RemoteBindingCore {
+    fn new(binding: LogosRuntimeControlBinding, fail: Arc<FailState>) -> Self {
+        RemoteBindingCore {
+            state: Mutex::new(RemoteBindingState {
+                raw: Box::into_raw(Box::new(binding)),
+                released: false,
+                uses: Vec::new(),
+            }),
+            done: Condvar::new(),
+            fail,
+        }
+    }
+
+    fn with_raw<T>(
+        &self,
+        f: impl FnOnce(*const LogosRuntimeControlBinding) -> Result<T, Failure>,
+    ) -> Result<T, Failure> {
+        let _binding_use = self.fail.bindings.begin_use()?;
+        let raw = {
+            let mut g = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            if g.released || g.raw.is_null() {
+                return Err(Failure::new(
+                    ErrorCode::NotReady,
+                    "remote Runtime Control binding has been released",
+                ));
+            }
+            g.uses.push(std::thread::current().id());
+            g.raw as *const LogosRuntimeControlBinding
+        };
+        let _guard = RemoteUseGuard(self);
+        f(raw)
+    }
+
+    fn release_from_caller(&self) {
+        self.release_inner(false);
+    }
+
+    pub(crate) fn release_on_end(&self) {
+        self.release_inner(true);
+    }
+
+    fn release_inner(&self, from_end: bool) {
+        let me = std::thread::current().id();
+        let _binding_use = if from_end {
+            None
+        } else {
+            if is_in_rc_end_callback() || is_in_any_completion() {
+                let released = self.state.lock().unwrap_or_else(|p| p.into_inner()).released;
+                if !released {
+                    panic::log_line(
+                        "a remote Runtime Control binding cannot be released inside an RC or \
+                         completion callback (INTERFACE §5.2): it stays open until `destroy` \
+                         releases it",
+                    );
+                }
+                return;
+            }
+            match self.fail.bindings.begin_use() {
+                Ok(u) => Some(u),
+                // `Bindings::end()` has begun and owns sweeping every remaining `RemoteBindingCore`.
+                Err(_) => return,
+            }
+        };
+        let raw = {
+            let mut g = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            if !from_end && g.uses.contains(&me) {
+                if !g.released {
+                    panic::log_line(
+                        "a remote Runtime Control binding cannot be released inside `with_raw` on \
+                         the same thread (INTERFACE §5.2): it stays open until `destroy` releases \
+                         it",
+                    );
+                }
+                return;
+            }
+            if g.released {
+                return;
+            }
+            g.released = true;
+            while g.uses.iter().any(|t| *t != me) {
+                g = self.done.wait(g).unwrap_or_else(|p| p.into_inner());
+            }
+            g.raw
+        };
+        if !from_end {
+            self.fail.bindings.remove_remote(self);
+        }
+        if !raw.is_null() {
+            let _inside = InOperation::enter();
+            // SAFETY: `raw` passed `check_runtime_control_with_root`, `released` transitioned
+            // `false -> true` exactly once, and all `with_raw` uses have finished.
+            unsafe {
+                if let Some(rel) = (*(*raw).vtable).release {
+                    let _ = panic::catch(|| rel(raw));
+                }
+            }
+        }
+    }
+}
+
+impl Drop for RemoteBindingCore {
+    fn drop(&mut self) {
+        let raw = self.state.get_mut().unwrap_or_else(|p| p.into_inner()).raw;
+        if !raw.is_null() {
+            // SAFETY: allocated by `Box::into_raw(Box::new(binding))` in `RemoteBindingCore::new`
+            // and no remaining references exist.
+            unsafe { drop(Box::from_raw(raw)) };
+        }
+    }
+}
+
+/// An acquired remote Runtime Control binding returned by [`RouteSet::connect_remote`]
+/// [SPEC INTERFACE §2.5, §5.2].
+///
+/// Tracked by the owning module instance's bindings: dropping or releasing it invokes
+/// `vtable.release` at most once (deferred to `_MODULE_destroy()` if dropped inside an RC or
+/// completion callback), and any surviving binding is swept before `_MODULE_destroy()` or a failed
+/// `_MODULE_init()` returns.
+pub struct RemoteBinding {
+    core: Arc<RemoteBindingCore>,
+    admission_valid_until: Option<u64>,
+}
+
+impl std::fmt::Debug for RemoteBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RemoteBinding")
+            .field("admission_valid_until", &self.admission_valid_until)
+            .finish()
+    }
+}
+
+impl RemoteBinding {
+    /// Runs `f` with a pointer to the acquired remote Runtime Control binding while holding an
+    /// active binding use. Returns `ErrorCode::NotReady` once the binding has been released or the
+    /// module instance is being destroyed [SPEC INTERFACE §2.5, §5.2].
+    pub fn with_raw<T>(
+        &self,
+        f: impl FnOnce(*const LogosRuntimeControlBinding) -> Result<T, Failure>,
+    ) -> Result<T, Failure> {
+        self.core.with_raw(f)
+    }
+
+    /// Verified admission deadline (Unix ms, `> 0`) for Open Admission bindings, or `None` for
+    /// Mutual Runtime Enrollment bindings [SPEC INTERFACE §2.5, §5.2].
+    pub fn admission_valid_until(&self) -> Option<u64> {
+        self.admission_valid_until
+    }
+
+    /// Releases this acquired binding explicitly, as dropping it does.
+    pub fn release(self) {
+        drop(self);
+    }
+}
+
+impl Drop for RemoteBinding {
+    fn drop(&mut self) {
+        self.core.release_from_caller();
+    }
+}
+
 impl Drop for RouteSet {
     fn drop(&mut self) {
         match self.core.inside() {
@@ -2213,8 +2485,18 @@ impl Drop for RouteSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::abi::{
+        LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION, LogosEventHandler, LogosRuntimeControlVtable,
+        LogosSubscriptionEndHandler,
+    };
+    use crate::provider::EXPECTED_RC_SCHEMA_ROOT;
+    use crate::runtime_control::logos::runtime::{
+        ConsumerReference, ModuleInstanceAddress, ModuleInstanceId, ModuleName,
+        ModuleProviderAddress, ModuleProviderId, RuntimeInstanceId,
+    };
     use crate::runtime_control::logos::runtime_control::{
-        InventoryChangedEvent, InventoryCollection,
+        InventoryChangedEvent, InventoryCollection, RenewalSessionContinued,
+        RenewalSessionNotContinued, RenewalSessionOutcome, RenewalSessionUnconfirmed,
     };
     use crate::tests::leak;
     use std::cell::RefCell;
@@ -3416,6 +3698,7 @@ mod tests {
         crate::abi::LogosRuntimeControlVtable {
             abi_version: crate::abi::LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION,
             struct_size: size_of::<crate::abi::LogosRuntimeControlVtable>(),
+            schema_root: EXPECTED_RC_SCHEMA_ROOT,
             call: None,
             release_response: None,
             subscribe: None,
@@ -5215,6 +5498,367 @@ mod tests {
         let result = waiter.state.lock().unwrap().result.take();
         assert_eq!(result, Some(Err(Failure::module(FAILED_MESSAGE))));
         assert_eq!(ran.load(Ordering::SeqCst), 0);
+    }
+
+    /// [SPEC INTERFACE §2.5, §5.2] `connect_remote` uses the 6-argument ABI, returns
+    /// `admission_valid_until == None` for Mutual Enrollment (`0`) and `Some(ts)` for Open
+    /// Admission (`> 0`), rejects mismatched `schema_root` without invoking `release`, and
+    /// rejects modified outputs on failure.
+    #[test]
+    fn connect_remote_checks_admission_deadline_schema_root_and_failure_outputs() {
+        const REMOTE_ROOT: [u8; 32] = [0x42; 32];
+        const WRONG_ROOT: [u8; 32] = [0x99; 32];
+
+        struct MockConnect {
+            mode: u8,
+            remote_releases: AtomicUsize,
+            saw_endpoint: Mutex<Vec<u8>>,
+            saw_root: Mutex<[u8; 32]>,
+        }
+
+        unsafe extern "C" fn dummy_call(
+            _: *const LogosRuntimeControlBinding,
+            _: *const c_char,
+            _: *const u8,
+            _: usize,
+            _: *mut *mut u8,
+            _: *mut usize,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn dummy_release_response(
+            _: *const LogosRuntimeControlBinding,
+            _: *mut u8,
+            _: usize,
+        ) {
+        }
+        unsafe extern "C" fn dummy_subscribe(
+            _: *const LogosRuntimeControlBinding,
+            _: *const c_char,
+            _: Option<LogosEventHandler>,
+            _: *mut c_void,
+            _: *mut LogosSubscriptionId,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn dummy_unsubscribe(
+            _: *const LogosRuntimeControlBinding,
+            _: LogosSubscriptionId,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn dummy_materialize(
+            _: *const LogosRuntimeControlBinding,
+            _: *const c_char,
+            _: *const [u8; 32],
+            _: *const u8,
+            _: usize,
+            _: *mut LogosRouteHandle,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn dummy_prepare(
+            _: *const LogosRuntimeControlBinding,
+            _: *const c_char,
+            _: *const u8,
+            _: usize,
+            _: *const LogosAsyncOptions,
+            _: *const LogosAsyncCallbacks,
+            _: *mut LogosAsyncCall,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn dummy_observe(
+            _: *const LogosRuntimeControlBinding,
+            _: Option<LogosSubscriptionEndHandler>,
+            _: *mut c_void,
+        ) -> LogosResult {
+            LogosResult::OK
+        }
+        unsafe extern "C" fn remote_release(binding: *mut LogosRuntimeControlBinding) {
+            // SAFETY: `state` points to `MockConnect` for the test duration.
+            let m = unsafe { &*(*binding).state.cast::<MockConnect>() };
+            m.remote_releases.fetch_add(1, Ordering::SeqCst);
+        }
+        unsafe extern "C" fn mock_connect(
+            binding: *const LogosRuntimeControlBinding,
+            endpoint_cbor: *const u8,
+            endpoint_cbor_len: usize,
+            expected_contract_root: *const [u8; 32],
+            out_binding: *mut LogosRuntimeControlBinding,
+            out_admission_valid_until: *mut u64,
+        ) -> LogosResult {
+            // SAFETY: test-owned `MockConnect` and valid caller buffers.
+            let m = unsafe { &*(*binding).state.cast::<MockConnect>() };
+            // SAFETY: caller passes non-empty slice and non-null pointer.
+            *m.saw_endpoint.lock().unwrap() =
+                unsafe { std::slice::from_raw_parts(endpoint_cbor, endpoint_cbor_len) }.to_vec();
+            // SAFETY: caller passes pointer to 32-byte root.
+            *m.saw_root.lock().unwrap() = unsafe { *expected_contract_root };
+            match m.mode {
+                0 => {
+                    // Mutual Enrollment: out_admission_valid_until stays 0.
+                    // SAFETY: valid out_binding pointer.
+                    unsafe {
+                        (*out_binding).vtable = &REMOTE_VT_GOOD;
+                        (*out_binding).state = (*binding).state;
+                    }
+                    LogosResult::OK
+                }
+                1 => {
+                    // Open Admission: out_admission_valid_until > 0.
+                    // SAFETY: valid output pointers.
+                    unsafe {
+                        (*out_binding).vtable = &REMOTE_VT_GOOD;
+                        (*out_binding).state = (*binding).state;
+                        *out_admission_valid_until = 1_780_000_000_000;
+                    }
+                    LogosResult::OK
+                }
+                2 => {
+                    // Mismatched schema_root: must be rejected WITHOUT calling release.
+                    // SAFETY: valid out_binding pointer.
+                    unsafe {
+                        (*out_binding).vtable = &REMOTE_VT_WRONG;
+                        (*out_binding).state = (*binding).state;
+                    }
+                    LogosResult::OK
+                }
+                3 => {
+                    // Failure that improperly modifies out_admission_valid_until.
+                    // SAFETY: valid output pointer.
+                    unsafe {
+                        *out_admission_valid_until = 1234;
+                    }
+                    LogosResult { code: ErrorCode::NotAuthorised.raw(), ..LogosResult::OK }
+                }
+                _ => LogosResult { code: ErrorCode::NotAuthorised.raw(), ..LogosResult::OK },
+            }
+        }
+
+        static REMOTE_VT_GOOD: LogosRuntimeControlVtable = LogosRuntimeControlVtable {
+            abi_version: LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION,
+            struct_size: size_of::<LogosRuntimeControlVtable>(),
+            schema_root: REMOTE_ROOT,
+            call: Some(dummy_call),
+            release_response: Some(dummy_release_response),
+            subscribe: Some(dummy_subscribe),
+            unsubscribe: Some(dummy_unsubscribe),
+            materialize_route: Some(dummy_materialize),
+            connect_remote: Some(mock_connect),
+            release: Some(remote_release),
+            prepare_call: Some(dummy_prepare),
+            observe_subscription_end: Some(dummy_observe),
+        };
+        static REMOTE_VT_WRONG: LogosRuntimeControlVtable =
+            LogosRuntimeControlVtable { schema_root: WRONG_ROOT, ..REMOTE_VT_GOOD };
+        static LOCAL_VT: LogosRuntimeControlVtable =
+            LogosRuntimeControlVtable { schema_root: EXPECTED_RC_SCHEMA_ROOT, ..REMOTE_VT_GOOD };
+
+        // 0: Mutual Enrollment -> admission_valid_until is None; dropping releases once.
+        let mut st = MockConnect {
+            mode: 0,
+            remote_releases: AtomicUsize::new(0),
+            saw_endpoint: Mutex::default(),
+            saw_root: Mutex::new([0; 32]),
+        };
+        let rc =
+            LogosRuntimeControlBinding { vtable: &LOCAL_VT, state: (&raw mut st).cast::<c_void>() };
+        let set = mock_set(&rc);
+        let remote = set.connect_remote(&[0xA0], REMOTE_ROOT).expect("mutual enrollment");
+        assert_eq!(remote.admission_valid_until(), None);
+        assert_eq!(*st.saw_endpoint.lock().unwrap(), vec![0xA0]);
+        assert_eq!(*st.saw_root.lock().unwrap(), REMOTE_ROOT);
+        drop(remote);
+        assert_eq!(st.remote_releases.load(Ordering::SeqCst), 1);
+
+        // 1: Open Admission -> admission_valid_until is Some(ts).
+        st.mode = 1;
+        let remote = set.connect_remote(&[0xA0], REMOTE_ROOT).expect("open admission");
+        assert_eq!(remote.admission_valid_until(), Some(1_780_000_000_000));
+        remote.release();
+        assert_eq!(st.remote_releases.load(Ordering::SeqCst), 2);
+
+        // 2: Mismatched schema_root -> VersionMismatch, release NOT called.
+        st.mode = 2;
+        let err = set.connect_remote(&[0xA0], REMOTE_ROOT).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::VersionMismatch);
+        assert_eq!(st.remote_releases.load(Ordering::SeqCst), 2);
+
+        // 3: Failure with modified out_admission_valid_until -> Module error.
+        st.mode = 3;
+        let err = set.connect_remote(&[0xA0], REMOTE_ROOT).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::Module);
+
+        // 4: Clean failure preserves Runtime error code.
+        st.mode = 4;
+        let err = set.connect_remote(&[0xA0], REMOTE_ROOT).unwrap_err();
+        assert_eq!(err.code(), ErrorCode::NotAuthorised);
+
+        // 5: Surviving RemoteBindings are swept exactly once by `Bindings::end()` (IFC-0503/0504),
+        // `with_raw` works while alive and fails with `NotReady` post-end (IFC-0507), and later
+        // `Drop` does not double-release.
+        st.mode = 0;
+        let surviving_a = set.connect_remote(&[0xA0], REMOTE_ROOT).expect("surviving a");
+        let surviving_b = set.connect_remote(&[0xA0], REMOTE_ROOT).expect("surviving b");
+        let saw_vtable = surviving_a
+            .with_raw(|raw| {
+                // SAFETY: `raw` is live for the duration of `with_raw`.
+                Ok(unsafe { (*raw).vtable })
+            })
+            .expect("with_raw while alive");
+        assert!(std::ptr::eq(saw_vtable, &REMOTE_VT_GOOD));
+        assert_eq!(st.remote_releases.load(Ordering::SeqCst), 2);
+
+        end_the_instance(&set.core.fail);
+        assert_eq!(
+            st.remote_releases.load(Ordering::SeqCst),
+            4,
+            "Bindings::end() must release both surviving remote bindings before destroy returns"
+        );
+        let post_end = surviving_a.with_raw(|_| Ok(())).unwrap_err();
+        assert_eq!(post_end.code(), ErrorCode::NotReady);
+        let post_end_b = surviving_b.with_raw(|_| Ok(())).unwrap_err();
+        assert_eq!(post_end_b.code(), ErrorCode::NotReady);
+        drop(surviving_a);
+        surviving_b.release();
+        assert_eq!(
+            st.remote_releases.load(Ordering::SeqCst),
+            4,
+            "subsequent Drop/release must not double-release"
+        );
+
+        // 6: Releasing a RemoteBinding inside an RC end callback or async completion callback
+        // (IFC-0506) must NOT invoke `vtable.release` re-entrantly; `Bindings::end()` sweeps it.
+        let set_cb = mock_set(&rc);
+        let cb_rc = set_cb.connect_remote(&[0xA0], REMOTE_ROOT).expect("cb rc");
+        let cb_comp = set_cb.connect_remote(&[0xA0], REMOTE_ROOT).expect("cb comp");
+        {
+            let _g = crate::service::RcEndCallbackGuard::enter();
+            drop(cb_rc);
+            assert_eq!(
+                st.remote_releases.load(Ordering::SeqCst),
+                4,
+                "must not release inside RC end callback"
+            );
+        }
+        {
+            let _g = CompletionGuard::enter(99);
+            cb_comp.release();
+            assert_eq!(
+                st.remote_releases.load(Ordering::SeqCst),
+                4,
+                "must not release inside completion callback"
+            );
+        }
+        end_the_instance(&set_cb.core.fail);
+        assert_eq!(
+            st.remote_releases.load(Ordering::SeqCst),
+            6,
+            "Bindings::end() must sweep both deferred remote bindings exactly once"
+        );
+    }
+
+    /// [SPEC RUNTIME §9.3.13] `renew_route_response` decodes optional `? session`
+    /// (`RenewalSessionOutcome::Continued | NotContinued | Unconfirmed`) as well as absent
+    /// `session`, and `renew_route` preserves backwards-compatible `RouteRecord` access.
+    #[test]
+    fn renew_route_response_decodes_optional_session_outcome() {
+        struct MockRenew {
+            response: Mutex<Vec<u8>>,
+        }
+
+        unsafe extern "C" fn renew_call(
+            binding: *const LogosRuntimeControlBinding,
+            _method: *const c_char,
+            _params: *const u8,
+            _params_len: usize,
+            out_buf: *mut *mut u8,
+            out_len: *mut usize,
+        ) -> LogosResult {
+            // SAFETY: test-owned `MockRenew` and non-null out pointers.
+            let m = unsafe { &*(*binding).state.cast::<MockRenew>() };
+            let bytes = m.response.lock().unwrap().clone();
+            let len = bytes.len();
+            let ptr = Box::into_raw(bytes.into_boxed_slice()).cast::<u8>();
+            // SAFETY: valid out pointers.
+            unsafe {
+                *out_buf = ptr;
+                *out_len = len;
+            }
+            LogosResult::OK
+        }
+        unsafe extern "C" fn renew_release_response(
+            _: *const LogosRuntimeControlBinding,
+            buf: *mut u8,
+            len: usize,
+        ) {
+            if !buf.is_null() {
+                // SAFETY: allocated by `Box::into_raw(bytes.into_boxed_slice())` in `renew_call`.
+                unsafe { drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(buf, len))) };
+            }
+        }
+
+        static RENEW_VT: LogosRuntimeControlVtable = LogosRuntimeControlVtable {
+            call: Some(renew_call),
+            release_response: Some(renew_release_response),
+            ..MOCK_CONTROL
+        };
+
+        let sample_record = RouteRecord {
+            access: RouteAccess { methods: None, publish_events: None, subscribe_events: None },
+            consumer: ConsumerReference::LogosNsRuntimeModuleInstanceAddress(
+                ModuleInstanceAddress {
+                    module_instance_id: ModuleInstanceId(BoundedText::new("c1").unwrap()),
+                    runtime_instance_id: RuntimeInstanceId(BoundedText::new("r1").unwrap()),
+                },
+            ),
+            decision_id: None,
+            expected_contract: None,
+            expires_at: Some(999_000),
+            failure: None,
+            instance: None,
+            invocation: None,
+            module: ModuleName(BoundedText::new("meter").unwrap()),
+            route: RouteId(BoundedText::new("route-1").unwrap()),
+            state: RouteState::Ready,
+            target_provider: ModuleProviderAddress {
+                provider: ModuleProviderId(BoundedText::new("p1").unwrap()),
+                runtime_instance_id: None,
+            },
+        };
+
+        let mut st = MockRenew { response: Mutex::new(Vec::new()) };
+        let rc =
+            LogosRuntimeControlBinding { vtable: &RENEW_VT, state: (&raw mut st).cast::<c_void>() };
+        let set = mock_set(&rc);
+
+        let outcomes = [
+            None,
+            Some(RenewalSessionOutcome::LogosNsRuntimeControlRenewalSessionContinued(
+                RenewalSessionContinued {
+                    expires_at: 2_000_000,
+                    revision: 3,
+                    valid_for_ms: 60_000,
+                },
+            )),
+            Some(RenewalSessionOutcome::LogosNsRuntimeControlRenewalSessionNotContinued(
+                RenewalSessionNotContinued {},
+            )),
+            Some(RenewalSessionOutcome::LogosNsRuntimeControlRenewalSessionUnconfirmed(
+                RenewalSessionUnconfirmed {},
+            )),
+        ];
+
+        for expected_session in outcomes {
+            let expected =
+                RenewRouteResponse { route: sample_record.clone(), session: expected_session };
+            *st.response.lock().unwrap() = typed::to_cbor(&expected);
+            let got = set.renew_route_response("route-1").expect("renew_route_response");
+            assert_eq!(got, expected);
+            let got_rec = set.renew_route("route-1").expect("renew_route");
+            assert_eq!(got_rec, sample_record);
+        }
     }
 }
 

@@ -2,7 +2,7 @@
 
 > **Audience:** module authors writing a Logos module in Rust, contributors to this SDK, and reviewers who need to know what crosses the C ABI and how.
 >
-> **Specification baseline:** logos-lips `draft/logos-core-module-specs` at `6cac8335`. The SDK takes that revision from the binding descriptions of `logos-sdk-common`, pinned in `flake.lock` at `v0.1.13` (`fab4259a`); every rendered file names it in its `CONTEXT` (`spec_revision`). Checked against `master` `21b3c0a` (`v0.1.5` plus two commits).
+> **Specification baseline:** logos-lips `draft/logos-core-module-specs` at `513c8faa` plus the provisional `[D32]` `shared-module-host` overlay (`98328ef0` rebased onto `513c8faa`, awaiting spec-owner acceptance) — C mapping revision 7, Runtime Control vtable ABI v5, Invocation Context ABI v2. The SDK takes that revision from the binding descriptions of `logos-sdk-common`; every rendered file names it in its `CONTEXT` (`spec_revision`).
 >
 > **Companion documents:** [MODULE-KIT.md](MODULE-KIT.md) (the author's guide), [R1.md](R1.md) and [R2.md](R2.md) (records of the first two build steps, as they were then), and `logos-sdk-common`'s `docs/ROUTE-LEASE.md`.
 
@@ -94,7 +94,7 @@ The core is not linked. No crate has a `build.rs`, a `links` key or a `-l` flag.
 
 ## 2. Specification-to-Code Traceability
 
-Section numbers are those of the specifications at `6cac8335`.
+Section numbers are those of the specifications at `513c8faa`.
 
 | Specification section | What the SDK does | Where |
 |---|---|---|
@@ -108,7 +108,7 @@ Section numbers are those of the specifications at `6cac8335`.
 | INTERFACE §4.6 Contract Outcomes and Invocation Failures | `Failure`, ten `ErrorCode`s, normalization before the ABI | `failure.rs` |
 | INTERFACE §5.1, §5.2 Common Schema Surface and `logos_types.h` | The `abi` mirror and the rendered common types | `abi.rs`, `generated/logos_types.rs` |
 | RUNTIME §7.3 Module Event Publishing, §7.3.1 Invocation-Scoped Events | `Services::publish`, `publish_scoped`; the confined publisher thread | `provider.rs`, `executor.rs` |
-| RUNTIME §7.5 Calling Other Modules, §9.3.13 Route Establishment And Renewal | `RouteSet::open_route` (`establish_route` + `materialize_route`), `renew_route`, `close_route`; `request_key` | `consumer.rs` |
+| RUNTIME §7.5 Calling Other Modules, §9.3.13 Route Establishment And Renewal | `RouteSet::open_route` (`establish_route` + `materialize_route`), `renew_route` / `renew_route_response` (`? session`), `connect_remote` (6-arg remote RC binding), `close_route`; `request_key` | `consumer.rs` |
 | RUNTIME §8.1 Module Initialization Inputs | Checks of the init input before the author's `init` | `provider.rs`, `async_provider.rs` |
 | RUNTIME §10.1 Module Failure and Restart | One `report_failure` after a caught panic | `panic.rs`, `report.rs` |
 | CONFIGURATION §6 Startup Delivery, §8 Live Reconfiguration | Typed configuration at `init`; `apply_configuration` for live configuration | rendered `<stem>_provider.rs`, `provider.rs` |
@@ -120,7 +120,7 @@ Section numbers are those of the specifications at `6cac8335`.
 
 | Path | Role |
 |---|---|
-| `crates/logos-sdk/src/abi.rs` | Mirror of every typedef, struct, function pointer and constant of `logos_types.h` at C mapping revision 4; `pub mod c` gives the C names. |
+| `crates/logos-sdk/src/abi.rs` | Mirror of every typedef, struct, union, function pointer and constant of `logos_types.h` at C mapping revision 7; `pub mod c` gives the C names. |
 | `crates/logos-sdk/src/cbor/` | Logos deterministic CBOR: strict decoder and canonical encoder. |
 | `crates/logos-sdk/src/schema.rs`, `typed.rs`, `convert.rs` | The validator over description tables; codec traits (`Encode`, `FromValid`, `Typed`), bounded text and bytes; C ↔ value conversion. |
 | `crates/logos-sdk/src/failure.rs`, `diag.rs` | Failures and their normalization; per-thread diagnostic buffers. |
@@ -307,7 +307,7 @@ sequenceDiagram
   SDK->>SDK: join SDK threads, end binding uses,<br/>close RouteSets, release prepared calls
 ```
 
-- **Init** (RUNTIME §8.1). `SharedHooks::init` checks the init input in a fixed order (ABI version and size, the Runtime Control binding, invocation access, `publish` when the module declares events, the configuration bytes, a UTF-8 `state_dir`) and that configuration is present exactly when the module declares a configuration schema. Only then does it call the author's `init`, which receives `ModuleInit { services, state_dir, configuration, configuration_revision }`; a configured module also receives its typed, validated configuration (CONFIGURATION §6). In confined mode `init` runs on the module thread.
+- **Init** (RUNTIME §8.1). `SharedHooks::init` and `ConfinedHooks::init` check the init input in a fixed order (ABI version and size, the Runtime Control binding including `schema_root == EXPECTED_RC_SCHEMA_ROOT` before any RC call, invocation access, `publish` when the module declares events, the configuration bytes, a UTF-8 `state_dir`) and that configuration is present exactly when the module declares a configuration schema. On any mismatch, `*out_context` is written null and the corresponding error (`LOGOS_ERR_VERSION_MISMATCH` for ABI/schema-root mismatches) is returned. Only then does it call the author's `init`, which receives `ModuleInit { services, state_dir, configuration, configuration_revision }`; a configured module also receives its typed, validated configuration (CONFIGURATION §6). In confined mode `init` runs on the module thread.
 - **Dispatch.** `_MODULE_dispatch` decodes and validates the request against the description's tables, calls the handler, then encodes the response and validates it before it crosses the ABI. A typed `_CALL_` entry converts the C arguments to values, validates them, and returns the response in a call arena (§7.1).
 - **Asynchronous providers** (INTERFACE §2.9.2, §2.9.3). In confined mode `ConfinedHooks` exports a static `LogosAsyncProviderApi { submit, request_cancel }`. An invocation already cancelled when it arrives is answered `CANCELLED` before dispatch. Handlers see an `Invocation` with `is_cancelled`, a `cancelled()` future, cancel hooks, the caller, `publish_scoped` and completion.
 - **Events** (RUNTIME §7.3, §7.3.1). `Services::publish` publishes instance-wide; `publish_scoped` publishes in the current invocation's scope. In confined mode `publish` enqueues to a publisher thread bounded at 64 events or 1 MiB and answers `NOT_READY` when full; `publish_async` waits for the Runtime's answer.
@@ -364,8 +364,8 @@ The exported functions are `extern "C"`, not `"C-unwind"`. Since Rust 1.81 a pan
 
 ### 7.5 FFI & ABI Boundaries
 
-- **Header.** `abi.rs` mirrors `logos_types.h` (INTERFACE §5.2) at C mapping revision 4. The `layout-*` checks generate a C probe from the Rust mirror, compile it against common's header with `_Static_assert`s, diff the figures, and require that every type and macro of the header is covered. The probe guards data layout, not function signatures.
-- **ABI versions** are checked exactly and struct sizes at least to the version's extent: the init input and the Runtime Control and route vtables at version 3; the async call, async provider and invocation context at version 1.
+- **Header.** `abi.rs` mirrors `logos_types.h` (INTERFACE §5.2) at C mapping revision 7 (`logos_value_commitment_t`, tagged-union `logos_caller_view_t` with `LOGOS_CALLER_ADMISSION`, `logos_runtime_control_vtable_t` with `schema_root` and 6-argument `connect_remote`). The `layout-*` checks generate a C probe from the Rust mirror, compile it against common's header with `_Static_assert`s, diff the figures, and require that every type and macro of the header is covered. The probe guards data layout, not function signatures.
+- **ABI versions** are checked exactly and struct sizes at least to the version's extent: the Runtime Control vtable at version 5 (plus exact `schema_root` equality against `EXPECTED_RC_SCHEMA_ROOT`), the init input and route vtable at version 3, the invocation context at version 2 (rejecting `LOGOS_CALLER_ADMISSION` unless the provider opted into `accepts_admission_reference: true`), and the async call and async provider at version 1.
 - **Symbols.** Only generated code and the SDK use `#[unsafe(no_mangle)]` and `extern "C"`. What a library exports is decided at the link by the module's own list (version script on Linux and Android, export list on macOS and iOS), never by rustc's list; the planted-symbol checks build a module with a stray `#[no_mangle]` function in the SDK crate and require that it is not exported.
 
 ### 7.6 `unsafe` Code

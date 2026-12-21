@@ -1,6 +1,6 @@
 //! The fixed ABI types of `logos_types.h` [SPEC INTERFACE §5.2], as `repr(C)` mirrors.
 //!
-//! These are the declarations every module and every Runtime shares, at C mapping revision 4
+//! These are the declarations every module and every Runtime shares, at C mapping revision 7
 //! (`LOGOS_C_MAPPING_REVISION`). The header itself is the reference: the layout check
 //! (`tools/sdk-checks`, `layout-c` and `layout-rust`) compiles a probe from these mirrors against
 //! the header with the target's C compiler, and compares every size, alignment, member offset
@@ -19,7 +19,7 @@ use std::ffi::{CStr, c_char, c_int, c_void};
 use std::marker::{PhantomData, PhantomPinned};
 
 /// `LOGOS_C_MAPPING_REVISION`: the C mapping these declarations follow [SPEC INTERFACE §2].
-pub const LOGOS_C_MAPPING_REVISION: u32 = 4;
+pub const LOGOS_C_MAPPING_REVISION: u32 = 7;
 
 /// The commitment context the header names in its `LOGOS_C_CONTEXT_*` macros, whose suffix is the
 /// identifier's bytes in hex. The layout check derives the macro names from these.
@@ -169,6 +169,14 @@ pub struct LogosSchemaCommitment {
     pub schema_root: [u8; 32],
 }
 
+/// `logos_value_commitment_t`
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct LogosValueCommitment {
+    pub schema_subtree_root: [u8; 32],
+    pub value_root: [u8; 32],
+}
+
 // -- Result type --------------------------------------------------------------------------------
 
 /// `LOGOS_ERROR_MESSAGE_MAX_LEN`
@@ -264,11 +272,13 @@ pub const LOGOS_ASYNC_CALL_ABI_VERSION: u32 = 1;
 /// `LOGOS_ASYNC_PROVIDER_ABI_VERSION`
 pub const LOGOS_ASYNC_PROVIDER_ABI_VERSION: u32 = 1;
 /// `LOGOS_INVOCATION_CONTEXT_ABI_VERSION`
-pub const LOGOS_INVOCATION_CONTEXT_ABI_VERSION: u32 = 1;
+pub const LOGOS_INVOCATION_CONTEXT_ABI_VERSION: u32 = 2;
 /// `LOGOS_CALLER_MODULE`
 pub const LOGOS_CALLER_MODULE: u32 = 1;
 /// `LOGOS_CALLER_SYSTEM_SERVICE`
 pub const LOGOS_CALLER_SYSTEM_SERVICE: u32 = 2;
+/// `LOGOS_CALLER_ADMISSION`
+pub const LOGOS_CALLER_ADMISSION: u32 = 3;
 
 /// `logos_utf8_view_t`
 #[repr(C)]
@@ -278,13 +288,43 @@ pub struct LogosUtf8View {
     pub len: usize,
 }
 
+/// The `module` member of `logos_caller_view_t.value`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct LogosCallerModule {
+    pub runtime_instance_id: LogosUtf8View,
+    pub module_instance_id: LogosUtf8View,
+}
+
+/// The `admission` member of `logos_caller_view_t.value`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct LogosCallerAdmission {
+    pub target_runtime: LogosUtf8View,
+    pub admission_id: [u8; 32],
+}
+
+/// The anonymous `value` union of `logos_caller_view_t`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union LogosCallerValue {
+    pub module: LogosCallerModule,
+    pub system_service: LogosUtf8View,
+    pub admission: LogosCallerAdmission,
+}
+
+impl std::fmt::Debug for LogosCallerValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("LogosCallerValue { .. }")
+    }
+}
+
 /// `logos_caller_view_t`
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct LogosCallerView {
     pub kind: u32,
-    pub runtime_instance_id: LogosUtf8View,
-    pub module_instance_id: LogosUtf8View,
+    pub value: LogosCallerValue,
 }
 
 /// `logos_invocation_context_t`
@@ -446,7 +486,7 @@ pub struct LogosModuleInitInput {
 // -- Runtime Control binding and route handle ---------------------------------------------------
 
 /// `LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION`
-pub const LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION: u32 = 3;
+pub const LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION: u32 = 5;
 /// `LOGOS_ROUTE_VTABLE_ABI_VERSION`
 pub const LOGOS_ROUTE_VTABLE_ABI_VERSION: u32 = 3;
 
@@ -494,6 +534,7 @@ pub struct LogosRouteHandle {
 pub struct LogosRuntimeControlVtable {
     pub abi_version: u32,
     pub struct_size: usize,
+    pub schema_root: [u8; 32],
     pub call: Option<
         unsafe extern "C" fn(
             binding: *const LogosRuntimeControlBinding,
@@ -543,6 +584,7 @@ pub struct LogosRuntimeControlVtable {
             endpoint_cbor_len: usize,
             expected_contract_root: *const [u8; 32],
             out_binding: *mut LogosRuntimeControlBinding,
+            out_admission_valid_until: *mut u64,
         ) -> LogosResult,
     >,
     pub release: Option<unsafe extern "C" fn(binding: *mut LogosRuntimeControlBinding)>,
@@ -660,6 +702,8 @@ pub mod c {
     pub type logos_invalid_params_detail_t = super::LogosInvalidParamsDetail;
     /// `logos_schema_commitment_t`.
     pub type logos_schema_commitment_t = super::LogosSchemaCommitment;
+    /// `logos_value_commitment_t`.
+    pub type logos_value_commitment_t = super::LogosValueCommitment;
     /// `logos_result_t`.
     pub type logos_result_t = super::LogosResult;
     /// `logos_response_owner_t`.
