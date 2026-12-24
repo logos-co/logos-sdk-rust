@@ -103,7 +103,7 @@ pub(crate) fn refused(message: impl Into<String>) -> Failure {
 /// The same on a confined module's thread, where nothing may block.
 pub(crate) fn may_not_block(what: &str) -> Failure {
     let message = format!("synchronous {what} refused on confined module thread");
-    Failure::refused_here(RefusedHere::Other, message)
+    Failure::refused_here(RefusedHere::MayNotBlock, message)
 }
 
 /// [DECISIONS G339] A fresh `request_key` (R l.3072): 128 random bits from the operating system,
@@ -1555,6 +1555,11 @@ impl Route {
     /// Whether the handle has had a subscription that its consumer made on it, for whose handler its release waits.
     pub(crate) fn has_own_subs(&self) -> bool {
         self.inner.lock_subs().all.iter().any(|(_, s)| !s.carried)
+    }
+
+    /// Whether this thread runs a handler of the route, where the handle takes no call.
+    pub(crate) fn in_own_handler(&self) -> bool {
+        is_in_route_handler(self.inner.id)
     }
 
     /// Releases a handle that no route set holds.

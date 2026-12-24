@@ -353,9 +353,11 @@ pub(crate) fn read_open(resp: &EstablishRouteResponse, now: Time) -> Plan {
 /// [ROUTE-LEASE R7] Whether a call that failed with `failure` never reached the provider, so that it may be made once
 /// more on another handle [SPEC RUNTIME l.1271-1272, l.1279; SPEC INTERFACE l.3331-3334].
 ///
-/// Not when a lease has no handle to give.
+/// Not after a refusal of this SDK's own that another handle would repeat: a blocking call on a confined module's
+/// thread, and a lease that has no handle to give.
 pub fn retry_is_safe(failure: &Failure) -> bool {
-    let asks_again = failure.why_refused_here() != Some(RefusedHere::Lease);
+    let asks_again =
+        !matches!(failure.why_refused_here(), Some(RefusedHere::MayNotBlock | RefusedHere::Lease));
     asks_again && matches!(failure.code(), ErrorCode::NotAuthorised | ErrorCode::NotReady)
 }
 
@@ -667,7 +669,7 @@ pub(crate) mod tests {
         assert_eq!(code(open(vec![closed])), Some(ErrorCode::Module));
     }
 
-    /// (R7)
+    /// (R7) [G1413]
     #[test]
     fn a_retry_is_safe_for_a_refused_admission_only() {
         let safe = |c: &ErrorCode| retry_is_safe(&Failure::bare(*c));
@@ -677,7 +679,7 @@ pub(crate) mod tests {
         // By the cause, where this SDK refused it.
         let refused = |why| retry_is_safe(&Failure::refused_here(why, ""));
         assert!(refused(RefusedHere::Other));
-        assert!(!refused(RefusedHere::Lease));
+        assert!(!refused(RefusedHere::MayNotBlock) && !refused(RefusedHere::Lease));
         assert!(!retry_is_safe(&Failure::of_lease(ErrorCode::NotAuthorised, "")));
     }
 }

@@ -18,7 +18,7 @@ use crate::common::logos::SchemaCommitment;
 use crate::consumer::{
     AsyncCall, Callee, OnDone, PreparedCall, RawCallResult, Route, RouteSet, SetCore, SubShared,
     Submitted, SubscriptionEndCallback, decode_as, decode_checked_response, decode_sensitive,
-    deliver_typed, encode_checked_request, fresh_request_key, may_wait_here,
+    deliver_typed, encode_checked_request, fresh_request_key, may_not_block, may_wait_here,
 };
 use crate::executor::is_on_any_module_thread;
 use crate::failure::{ErrorCode, Failure};
@@ -308,6 +308,8 @@ struct Need {
     ms: u64,
     /// The handle that refused the use's call.
     refused: Option<u64>,
+    /// It refused because the call was made in a handler of its route.
+    in_handler: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -322,7 +324,7 @@ enum NeedKind {
 
 impl Need {
     fn of(kind: NeedKind) -> Self {
-        Need { kind, ms: 0, refused: None }
+        Need { kind, ms: 0, refused: None, in_handler: false }
     }
 
     fn handle(ms: u64) -> Self {
@@ -330,8 +332,8 @@ impl Need {
     }
 
     /// Another handle than `route`, which has just refused a call of this thread's [ROUTE-LEASE R7].
-    fn instead(ms: u64, route: &Route) -> Self {
-        Need { refused: Some(route.id()), ..Need::handle(ms) }
+    fn instead(ms: u64, route: &Route, in_handler: bool) -> Self {
+        Need { refused: Some(route.id()), in_handler, ..Need::handle(ms) }
     }
 }
 
@@ -354,6 +356,8 @@ struct Job {
     reopen: bool,
     /// When it began there was no handle, or its end was reported, or it had refused the call.
     gone: bool,
+    /// It had, and only because the call was made in a handler of its route.
+    in_handler: bool,
     /// [`RouteLease::renew_now`], with a live handle.
     on_demand: bool,
     start: Time,
@@ -479,11 +483,23 @@ impl State {
             serial: self.started,
             reopen: self.route.is_none() || self.refusal.is_some(),
             gone: self.usable(need.refused).is_none(),
+            in_handler: need.in_handler && self.usable(None).is_some(),
             on_demand: need.kind == NeedKind::Now && self.live(need.refused, t).is_some(),
             start: t,
             call: None,
             plan: None,
         });
+    }
+
+    /// A use whose call the Runtime refused on the current handle waits for a renewal that a call in a handler began:
+    /// from now on a refused renewal re-opens [ROUTE-LEASE R4].
+    fn join(&mut self, need: &Need) {
+        let current = self.current.as_ref().map(Route::id);
+        if let Some(job) = &mut self.job {
+            if need.refused.is_some() && !need.in_handler && need.refused == current {
+                job.in_handler = false;
+            }
+        }
     }
 
     /// Whether the replacement that a use waited for left it with nothing but the handle that refused its call.
@@ -685,8 +701,10 @@ impl LeaseCore {
             Err(failure) => failure,
         };
         // [ROUTE-LEASE R4; G1408; SPEC RUNTIME l.2840] A refusal alone does not say that the route ended.
+        // [ROUTE-LEASE R7; G1413] Nor does a call that this SDK refused in a handler of the route: that handle lives.
         let (code, asked) = (failure.code(), failure.why_refused_here().is_none());
         let refused = asked && matches!(code, ErrorCode::NotAuthorised | ErrorCode::NotReady);
+        let gone = if job.in_handler { ended } else { gone };
         let dead = g.closed || g.over.is_some();
         if refused && !dead && (gone || g.term.left(t) <= 0) {
             g.refusal = Some(code);
@@ -876,6 +894,7 @@ impl LeaseCore {
             }
             if g.job.is_some() {
                 // [G348] Rather than take a handle that may end first.
+                g.join(need);
                 waited = g.started;
                 let waits = |g: &mut State| g.settled < waited && !g.is_dead();
                 drop(self.changed.wait_while(g, waits));
@@ -949,6 +968,7 @@ impl LeaseCore {
         let step =
             if lives && need.kind != NeedKind::Now { g.term.next(t, need.ms) } else { Step::Renew };
         if g.job.is_some() {
+            g.join(need);
         } else if step == Step::Renew {
             g.begin(need, t);
         }
@@ -1397,6 +1417,10 @@ impl RouteLease {
     /// [ROUTE-LEASE R7] Runs `f` on the handle, and once more on another one when `f` failed as [`retry_is_safe`]
     /// says. When there is no other handle the first failure stands.
     ///
+    /// A call inside a handler of the lease's own route is refused by the route [SPEC INTERFACE l.1934]. The lease then
+    /// takes another handle for the same route: each such call costs a renewal, a handle and a move of the
+    /// subscriptions. Better make the call after the handler, with the asynchronous form.
+    ///
     /// It takes the handle before it runs `f`, on a confined module's thread too, and so may begin a renewal that is
     /// due.
     pub fn call<T>(
@@ -1410,7 +1434,7 @@ impl RouteLease {
             Err(f) if retry_is_safe(&f) => f,
             r => return r,
         };
-        let need = Need::instead(ms, &held.route);
+        let need = Need::instead(ms, &held.route, held.route.in_own_handler());
         // The lease may let go of it now.
         drop(held);
         match self.core().take(&need) {
@@ -1442,8 +1466,11 @@ impl RouteLease {
     /// had no traffic for a while. OK when the Runtime renewed the route and the lease has a handle, also when nothing
     /// was gained. While a renewal runs it takes the answer of that one.
     ///
-    /// On a confined module's thread use [`renew_now_async`](Self::renew_now_async).
+    /// Refused on a confined module's thread, where it starts nothing: use [`renew_now_async`](Self::renew_now_async).
     pub fn renew_now(&self) -> Result<(), Failure> {
+        if is_on_any_module_thread() && self.core().in_hook().is_none() {
+            return Err(may_not_block("renewal of a route lease"));
+        }
         self.core().take(&Need::of(NeedKind::Now)).map(drop)
     }
 
@@ -1690,7 +1717,8 @@ pub(crate) struct LeasedCall {
 }
 
 impl LeasedCall {
-    /// Takes a handle, and submits the call on it.
+    /// Takes a handle, and submits the call on it. Without a waker, as the call is made, not in a handler of its route:
+    /// polled after that handler it needs no other handle [ROUTE-LEASE R7].
     pub(crate) fn begin(&mut self, waker: Option<&Waker>) -> Poll<Result<Submitted, Failure>> {
         loop {
             if self.cancelled.load(Ordering::SeqCst) {
@@ -1702,11 +1730,14 @@ impl LeasedCall {
                 Err(f) => return Poll::Ready(Err(self.first.take().unwrap_or(f))),
             };
             let route = &held.route;
+            if waker.is_none() && route.in_own_handler() {
+                return Poll::Pending;
+            }
             let begun =
                 route.submit_async(&self.method, &self.params.bytes, self.timeout_ms, self.marked);
             self.on = Some(route.clone());
             match begun {
-                Err(f) if self.tries_again(&f) => {}
+                Err(f) if self.try_again(&f, held.route.in_own_handler()) => {}
                 begun => return Poll::Ready(begun),
             }
         }
@@ -1714,12 +1745,16 @@ impl LeasedCall {
 
     /// Whether the call that has just failed is made once more. [`begin`](Self::begin) does that.
     pub(crate) fn tries_again(&mut self, failure: &Failure) -> bool {
+        self.try_again(failure, false)
+    }
+
+    fn try_again(&mut self, failure: &Failure, in_handler: bool) -> bool {
         let first = self.first.is_none() && !self.cancelled.load(Ordering::SeqCst);
         let Some(on) = self.on.take().filter(|_| first && retry_is_safe(failure)) else {
             return false;
         };
         self.first = Some(failure.clone());
-        self.take.need = Need::instead(self.take.need.ms, &on);
+        self.take.need = Need::instead(self.take.need.ms, &on, in_handler);
         self.take.waited = 0;
         true
     }
@@ -1766,7 +1801,8 @@ impl RouteLease {
 impl crate::consumer::sealed::Sealed for RouteLease {}
 
 /// Each call asks the lease for the handle, and is made once more as [`RouteLease::call`] says. Its deadline is what the
-/// handle must have left. An [`AsyncCall`] that has to wait for a handle goes on when it is polled.
+/// handle must have left. An [`AsyncCall`] that has to wait for a handle, or that is made in a handler of the route, goes
+/// on when it is polled.
 impl Callee for RouteLease {
     type Subscription = LeaseSubscription;
 
@@ -1777,6 +1813,10 @@ impl Callee for RouteLease {
         sensitive_req: bool,
         sensitive_resp: bool,
     ) -> Result<Resp, Failure> {
+        // [ROUTE-LEASE R7] Before the lease looks at its end: here it starts nothing.
+        if is_on_any_module_thread() {
+            return Err(may_not_block("call through a route lease"));
+        }
         let params = Params::of(request, sensitive_req)?;
         let mut answer =
             self.call(Duration::ZERO, |route| route.call_raw(method, &params.bytes))?;

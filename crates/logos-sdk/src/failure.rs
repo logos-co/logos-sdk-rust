@@ -279,6 +279,8 @@ pub struct Failure {
 /// [ROUTE-LEASE R7].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RefusedHere {
+    /// The calling thread may not block: a confined module's.
+    MayNotBlock,
     /// A route lease has no handle to give.
     Lease,
     /// Anything else, as a handle that is released.

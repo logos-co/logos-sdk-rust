@@ -4,6 +4,7 @@ use super::mock::*;
 use super::*;
 use crate::consumer::RemoteBinding;
 use crate::executor::ConfinedExecutor;
+use crate::failure::RefusedHere;
 use crate::panic::FailState;
 use crate::report::ReleaseSet;
 use crate::service::ServiceThread;
@@ -713,6 +714,120 @@ fn a_call_of_the_consumers_own() {
     r.done();
 }
 
+/// (R7) [G1413] A blocking call in a handler of its route is made on another handle for the same route. The events that
+/// wait for that handler are not lost.
+#[test]
+fn a_call_in_a_handler_of_its_route() {
+    let r = Rig::plain();
+    let l = r.lease();
+    r.m.set_session(Session::NotContinued);
+    let (events, event) = seen();
+    let (gate_tx, gate) = channel::<()>();
+    let (gate, in_handler) = (Mutex::new(gate), l.clone());
+    let sub = l
+        .subscribe(
+            move |e: Reading| {
+                if e.revision == 1 {
+                    gate.lock().unwrap().recv_timeout(HUNG).unwrap();
+                }
+                let served = (e.revision <= 2).then(|| read(&in_handler).map_err(|f| f.code()));
+                event((e.revision, served));
+            },
+            None,
+        )
+        .unwrap();
+    (1..=5).for_each(|n| r.m.publish(n));
+    gate_tx.send(()).unwrap();
+    until("the events", || events.lock().unwrap().len() == 5);
+    let got = all(&events);
+    assert_eq!(got.iter().map(|e| e.0).collect::<Vec<_>>(), [1, 2, 3, 4, 5]);
+    assert_eq!(got[0].1, Some(Ok(1)));
+    assert!(matches!(got[1].1, Some(Ok(1 | 2))));
+    assert_eq!(r.m.opens.load(SeqCst), 1, "a second route");
+    drop(sub);
+    r.done();
+}
+
+/// (R7) [G1413] There a refused renewal opens nothing, and the first failure stands. A handle that ended meanwhile has
+/// ended all the same.
+#[test]
+fn a_refused_renewal_in_a_handler() {
+    for ends in [false, true] {
+        let r = Rig::plain();
+        let (m, l) = (r.m, r.lease());
+        assert_eq!(read(&l).unwrap(), 0);
+        m.renew_code.store(ErrorCode::NotReady.raw().0, SeqCst);
+        if ends {
+            m.on(move |what| {
+                if what == "renew_route" && m.opens.load(SeqCst) == 1 {
+                    m.handle(0).end(ErrorCode::Transport);
+                }
+            });
+        }
+        let (told, tell) = seen();
+        let in_handler = l.clone();
+        let sub =
+            l.subscribe(move |_: Reading| tell(read(&in_handler).map_err(|f| f.code())), None);
+        m.publish(1);
+        until("the handler", || !told.lock().unwrap().is_empty());
+        let (answer, opens) = if ends { (Ok(1), 2) } else { (Err(ErrorCode::NotReady), 1) };
+        assert_eq!((all(&told), m.counts().0), (vec![answer], opens));
+        assert!(l.left().is_some());
+        m.off();
+        m.renew_code.store(0, SeqCst);
+        assert_eq!(read(&l).unwrap(), usize::from(ends), "the handle still lives");
+        drop(sub);
+        r.done();
+    }
+}
+
+/// (R7) [G1413] A use whose call the Runtime refused joins the renewal that a handler began, and that one may open.
+#[test]
+fn a_refused_call_joins_a_handlers_renewal() {
+    let r = Rig::plain();
+    let (m, l) = (r.m, r.lease());
+    assert_eq!(read(&l).unwrap(), 0);
+    m.revoke(1);
+    m.handle(0).code.store(ErrorCode::NotAuthorised.raw().0, SeqCst);
+    let ((call_tx, call), (renew_tx, renew)) = (channel::<()>(), channel::<()>());
+    let gates = Mutex::new((call, renew));
+    let (began_tx, began) = channel();
+    m.on(move |what| {
+        if m.opens.load(SeqCst) > 1 {
+            return;
+        }
+        let gates = &gates;
+        if what == "route" {
+            let _ = began_tx.send(what.to_owned());
+            // Not both at once: the other's call began first.
+            let _ = gates.lock().unwrap().0.recv_timeout(HUNG);
+        } else if what == "renew_route" {
+            let _ = began_tx.send(what.to_owned());
+            let _ = gates.lock().unwrap().1.recv_timeout(HUNG);
+        }
+    });
+    let (told, tell) = seen();
+    let in_handler = l.clone();
+    let on_event = move |_: Reading| tell(read(&in_handler).map_err(|f| f.code()));
+    let sub = l.subscribe(on_event, None).unwrap();
+    // This call is on its way when the handler's renewal begins, and then the Runtime refuses it.
+    let other = l.clone();
+    let other = on_a_thread(move || read(&other).map_err(|f| f.code()));
+    assert_eq!(got(&began), "route");
+    m.publish(1);
+    std::thread::sleep(Duration::from_millis(30));
+    drop(call_tx);
+    assert_eq!(got(&began), "renew_route");
+    std::thread::sleep(Duration::from_millis(30));
+    drop(renew_tx);
+    assert_eq!(got(&other), Ok(1));
+    until("the handler", || !told.lock().unwrap().is_empty());
+    assert_eq!((all(&told), m.counts()), (vec![Ok(1)], (2, 1, 2)));
+    m.off();
+    drop(sub);
+    r.done();
+}
+
 // Subscriptions (R6) -------------------------------------------------------------------------------
 
 /// (R6) It stays on its handle across a renewal, and moves to a new one before the replacement callback.
@@ -1287,6 +1402,87 @@ fn both_forms_wait_for_one_renewal() {
     m.pending("establish_route").unwrap().finish(None);
     assert_eq!(got(&blocks), got(&waits));
     assert_eq!(m.counts(), (2, 1, 2));
+    r.done();
+}
+
+/// (R7) [G1413] On a confined module's thread a blocking call is refused by its cause, whatever the lease's state, and
+/// starts nothing: no renewal, one that is due included, no handle and no callback.
+#[test]
+fn a_blocking_call_there_starts_nothing() {
+    let r = Rig::confined();
+    let m = r.m;
+    let (told, tell) = seen();
+    let l = r.builder().on_replaced(move |_| tell(())).start().unwrap();
+    let there = |what: &str| {
+        let l = l.clone();
+        let before = (m.counts(), m.calls.lock().unwrap().len());
+        r.on(move || {
+            for f in [read(&l).unwrap_err(), l.renew_now().unwrap_err()] {
+                assert_eq!(f.code(), ErrorCode::NotReady);
+                assert_eq!(f.why_refused_here(), Some(RefusedHere::MayNotBlock));
+                assert!(!retry_is_safe(&f));
+            }
+        });
+        assert_eq!((m.counts(), m.calls.lock().unwrap().len()), before, "{what}");
+        assert!(told.lock().unwrap().is_empty(), "{what}");
+    };
+    there("not opened");
+    assert_eq!(read(&l).unwrap(), 0);
+    there("a live handle");
+    // Through a function of the consumer's own as well, which is run once.
+    let own = l.clone();
+    let runs = r.on(move || {
+        let mut runs = 0;
+        let answer = own.call(ANY, |route| {
+            runs += 1;
+            route.call_raw("meter.read", &[0xA0])
+        });
+        (code(answer), runs)
+    });
+    assert_eq!((runs, m.counts()), ((ErrorCode::NotReady, 1), (1, 0, 1)));
+    m.advance(DUE);
+    there("one is due");
+    m.handle(0).end(ErrorCode::Transport);
+    there("an ended handle");
+    // Six of them, with a Runtime that refuses: still the one route.
+    m.renew_code.store(ErrorCode::NotAuthorised.raw().0, SeqCst);
+    (0..6).for_each(|_| there("a Runtime that refuses"));
+    m.renew_code.store(0, SeqCst);
+    // The form for that thread begins one that is due.
+    let due = l.clone();
+    assert!(r.on(move || due.renew_if_due()).is_ok());
+    until("the renewal", || m.counts() == (1, 1, 2));
+    r.done();
+}
+
+/// (R7) An asynchronous call in a handler of its route waits for the handler's end, and needs no other handle.
+#[test]
+fn a_future_that_a_handler_makes() {
+    let r = Rig::plain();
+    let (m, l) = (r.m, r.lease());
+    let (tx, calls) = channel();
+    let in_handler = l.clone();
+    let on_event = move |e: Reading| {
+        if e.revision == 1 {
+            tx.send(read_async(&in_handler, None)).unwrap();
+        } else {
+            // Polled there it needs one.
+            let mut call = read_async(&in_handler, None);
+            let _ = tx.send(AsyncCall::immediate_err(Failure::bare(ErrorCode::Timeout)));
+            assert_eq!(block_on(&mut call).unwrap().revision, 1);
+        }
+    };
+    let sub = l.subscribe(on_event, None).unwrap();
+    m.publish(1);
+    let call = got(&calls);
+    std::thread::sleep(Duration::from_millis(20));
+    assert_eq!(block_on(call).unwrap().revision, 0);
+    assert_eq!(m.counts(), (1, 0, 1));
+    m.publish(2);
+    assert_eq!(code(block_on(got(&calls))), ErrorCode::Timeout);
+    until("the second handler", || m.counts() == (1, 1, 2));
+    until("the second handler", || m.handle(1).subscriptions() == 1);
+    drop(sub);
     r.done();
 }
 
