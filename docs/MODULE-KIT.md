@@ -309,7 +309,9 @@ let changes = meter.subscribe_changed_event(|ev| changed(ev), None)?;
   the thread of the use that found them due, or on a thread of the lease's where that one must not wait. In
   `on_replaced` a use of the lease gets the new handle and renews nothing. Each may close the lease, and
   `on_replaced` and `on_end` may close the set. Handlers of a carried subscription, its end handler included, run on
-  the subscription's own thread, in confined mode too. Give each of them a `Weak` of what holds the lease.
+  the subscription's own thread, in confined mode too. The lease's `on_end` is queued only when each of those end
+  handlers has returned, so what one of them posts to the module thread is there before it. Give each of them a `Weak`
+  of what holds the lease.
 - **A call inside a handler of the lease's own route** is refused for that handle, and made on another one: each
   costs a renewal, a handle and a move. When the Runtime refuses the renewal, the call fails, and no second route is
   opened. Make the call after the handler. `<m>_async` waits for that by itself: made in a handler, it begins when it

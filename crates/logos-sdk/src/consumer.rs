@@ -889,7 +889,7 @@ impl SubShared {
         self.lock_queue().closed || self.end_fired.load(Ordering::SeqCst)
     }
 
-    /// Whether [`finish`](Self::finish) would wait for a handler that runs now.
+    /// Whether [`finish`](Self::finish) would wait for a handler that runs now, its end handler included.
     pub(crate) fn is_running(&self) -> bool {
         self.lock_queue().running
     }

@@ -1057,10 +1057,9 @@ impl LeaseCore {
         }
     }
 
-    /// One of the lease's subscriptions that has not ended and that `which` asks for. None once the lease was closed.
+    /// One of the lease's subscriptions that `which` asks for. None once the lease was closed.
     fn next_sub(&self, which: impl Fn(&Carried) -> bool) -> Option<Arc<Carried>> {
-        let g = self.lock();
-        g.subs.iter().find(|s| !s.sub.has_ended() && which(s)).cloned()
+        self.lock().subs.iter().find(|s| which(s)).cloned()
     }
 
     /// False when the rest of it needs a thread that may wait.
@@ -1075,8 +1074,9 @@ impl LeaseCore {
                 self.call_back(move |me| me.run_hook(&what));
             }
             Tell::Over(code) => {
-                // Each subscription's end first. A close in one of them stops the rest.
-                while let Some(s) = self.next_sub(|_| true) {
+                // Each subscription's end handler has returned first, also one that its own end has begun. A close in
+                // one of them stops the rest.
+                while let Some(s) = self.next_sub(|s| !s.sub.worker().is_finished()) {
                     if !may_wait && s.sub.is_running() {
                         return false;
                     }
@@ -1091,7 +1091,9 @@ impl LeaseCore {
 
     fn move_subs(&self, to: &Route, may_wait: bool) -> bool {
         let id = to.id();
-        let untried = |s: &Carried| s.tried.load(Ordering::SeqCst) != id && s.sub.route_id() != id;
+        let untried = |s: &Carried| {
+            !s.sub.has_ended() && s.tried.load(Ordering::SeqCst) != id && s.sub.route_id() != id
+        };
         while let Some(s) = self.next_sub(untried) {
             if !may_wait && s.sub.would_wait(to) {
                 return false;

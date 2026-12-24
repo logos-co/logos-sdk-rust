@@ -1747,6 +1747,41 @@ fn an_admissions_end() {
     }
 }
 
+/// (R11, R12) The lease's end waits for each end handler, also for one that the subscription's own end has begun. What
+/// such a handler posts to a confined module's thread is there before the lease's end.
+#[test]
+fn an_end_comes_after_each_end_handler() {
+    for (confined, own) in [(false, false), (false, true), (true, false), (true, true)] {
+        let r = Remote::new(confined, T0 + ADMISSION);
+        let far = r.far;
+        let poster = r.r.exec.as_ref().map(|e| e.poster());
+        let (begins, begun) = channel();
+        let on_end = move |c: ErrorCode| {
+            begins.send(()).unwrap();
+            // Longer than a lease's end takes that does not wait.
+            std::thread::sleep(Duration::from_millis(50));
+            let note = move || far.note(format!("subscription {c:?}"));
+            match &poster {
+                Some(p) => assert!(p.post(note)),
+                None => note(),
+            }
+        };
+        let sub = r.lease.subscribe(|_: Reading| {}, Some(Box::new(on_end))).unwrap();
+        if own {
+            far.handle(0).end_subscriptions(ErrorCode::Timeout);
+            got(&begun);
+        }
+        far.advance(ADMISSION);
+        assert_eq!(code(read(&r.lease)), ErrorCode::NotAuthorised);
+        until("the end", || r.ended());
+        let first = if own { "subscription Timeout" } else { "subscription NotAuthorised" };
+        until("both", || far.log().len() >= 2);
+        assert_eq!(far.log()[..2], [first, "lease NotAuthorised"], "{confined} {own}");
+        drop(sub);
+        r.done();
+    }
+}
+
 /// (R11) Before its deadline: a renewal and an open that are both refused, with a handle that has reported its end. The
 /// refusals alone prove nothing, and neither does a lease without an admission.
 #[test]
