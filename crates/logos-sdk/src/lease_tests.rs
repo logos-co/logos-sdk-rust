@@ -172,8 +172,13 @@ fn read_async(l: &RouteLease, timeout: Option<u64>) -> AsyncCall<Reading> {
 /// One more handle, beside the one there is: a refused call makes it (R7).
 #[track_caller]
 fn replace(l: &RouteLease) {
+    try_replace(l).unwrap();
+}
+
+/// The same where a callback may close the lease before the second attempt has its handle.
+fn try_replace(l: &RouteLease) -> Result<(), Failure> {
     let mut first = None;
-    let again = l.call(ANY, |route| match first {
+    l.call(ANY, |route| match first {
         None => {
             first = Some(route.id());
             Err(Failure::bare(ErrorCode::NotReady))
@@ -182,8 +187,7 @@ fn replace(l: &RouteLease) {
             assert_ne!(old, route.id());
             Ok(())
         }
-    });
-    again.unwrap();
+    })
 }
 
 fn seen<T: Send + 'static>() -> (Arc<Mutex<Vec<T>>>, impl Fn(T) + Send + Sync + Clone) {
@@ -1019,6 +1023,29 @@ fn the_callback_uses_the_lease() {
     r.done();
 }
 
+/// (R12) A use in a handler does not run the callback there: what the callback does may wait for that handler.
+#[test]
+fn a_use_in_a_handler_runs_no_callback() {
+    let r = Rig::plain();
+    let (hooks, hook) = seen();
+    let on = move |_: &Replacement| hook(std::thread::current().id());
+    let l = r.builder().on_replaced(on).start().unwrap();
+    r.m.set_session(Session::NotContinued);
+    let (handlers, handler) = seen();
+    let in_handler = l.clone();
+    let on_event = move |_: Reading| {
+        assert_eq!(read(&in_handler).unwrap(), 1);
+        handler(std::thread::current().id());
+    };
+    let sub = l.subscribe(on_event, None).unwrap();
+    r.m.publish(1);
+    until("the handler", || handlers.lock().unwrap().len() == 1);
+    until("the callback", || hooks.lock().unwrap().len() == 1);
+    assert_ne!(all(&hooks), all(&handlers));
+    drop(sub);
+    r.done();
+}
+
 /// (R12) The replacement callback may close the lease and its set, an event's handler the lease.
 #[test]
 fn a_callback_may_close_the_lease() {
@@ -1065,6 +1092,7 @@ fn a_callback_may_close_the_lease() {
 
 /// A panic in a callback fails the instance, as in every callback of the author's [G611], and nothing hangs.
 #[test]
+#[cfg_attr(miri, ignore = "a failed instance reads the system's clock, which Miri keeps from it")]
 fn a_callback_that_panics() {
     let mut r = Rig::plain();
     r.m.set_session(Session::NotContinued);
@@ -1244,7 +1272,7 @@ fn many_threads() {
 /// (R12) A close while other threads use the lease.
 #[test]
 fn a_close_among_uses() {
-    for _ in 0..20 {
+    for _ in 0..if cfg!(miri) { 4 } else { 20 } {
         let r = Rig::plain();
         let (m, l) = (r.m, r.lease());
         let (_sub, ..) = listen(&l);
@@ -1395,10 +1423,12 @@ fn both_forms_wait_for_one_renewal() {
     m.advance(VALIDITY);
     let waits = l.clone();
     let waits = r.spawn(move || async move { waits.route_async(ANY).await.unwrap().id() });
+    until("the renewal", || m.pending("renew_route").is_some());
     let blocks = l.clone();
     let blocks = on_a_thread(move || blocks.route_for(ANY).unwrap().id());
     std::thread::sleep(Duration::from_millis(30));
     m.pending("renew_route").unwrap().finish(None);
+    until("the open", || m.pending("establish_route").is_some());
     m.pending("establish_route").unwrap().finish(None);
     assert_eq!(got(&blocks), got(&waits));
     assert_eq!(m.counts(), (2, 1, 2));
@@ -1460,7 +1490,7 @@ fn a_blocking_call_there_starts_nothing() {
 fn a_future_that_a_handler_makes() {
     let r = Rig::plain();
     let (m, l) = (r.m, r.lease());
-    let (tx, calls) = channel();
+    let ((tx, calls), (over, second)) = (channel(), channel());
     let in_handler = l.clone();
     let on_event = move |e: Reading| {
         if e.revision == 1 {
@@ -1469,7 +1499,7 @@ fn a_future_that_a_handler_makes() {
             // Polled there it needs one.
             let mut call = read_async(&in_handler, None);
             let _ = tx.send(AsyncCall::immediate_err(Failure::bare(ErrorCode::Timeout)));
-            assert_eq!(block_on(&mut call).unwrap().revision, 1);
+            over.send(block_on(&mut call).map(|r| r.revision).map_err(|f| f.code())).unwrap();
         }
     };
     let sub = l.subscribe(on_event, None).unwrap();
@@ -1480,7 +1510,8 @@ fn a_future_that_a_handler_makes() {
     assert_eq!(m.counts(), (1, 0, 1));
     m.publish(2);
     assert_eq!(code(block_on(got(&calls))), ErrorCode::Timeout);
-    until("the second handler", || m.counts() == (1, 1, 2));
+    assert_eq!(got(&second), Ok(1));
+    assert_eq!(m.counts(), (1, 1, 2));
     until("the second handler", || m.handle(1).subscriptions() == 1);
     drop(sub);
     r.done();
@@ -1573,7 +1604,9 @@ fn a_confined_modules_callback_closes() {
         };
         let l = r.builder().on_replaced(on).start().unwrap();
         *own.lock().unwrap() = Some(l.clone());
-        replace(&l);
+        // The callback comes first where it can (R12).
+        let answer = try_replace(&l).map_err(|f| f.code());
+        assert!(matches!(answer, Ok(()) | Err(ErrorCode::NotReady)));
         until("the callback", || !told.lock().unwrap().is_empty());
         block_on(l.close_async());
         assert_eq!((all(&told), m.closes.load(SeqCst)), (vec![true], 1));
@@ -1959,31 +1992,34 @@ fn a_stop_releases_and_tells_nothing() {
 /// (R10, R11) A lease for each thread over one set, until the release.
 #[test]
 fn a_lease_for_each_thread() {
-    for _ in 0..5 {
+    for _ in 0..if cfg!(miri) { 1 } else { 5 } {
         let mut r = Remote::new(false, 0);
+        let (served, first_calls) = channel();
         let users: Vec<_> = (0..5)
             .map(|_| {
                 let l = r.set.lease(request()).clock(MockClock(r.far)).start().unwrap();
+                let served = served.clone();
                 on_a_thread(move || {
                     let (sub, _, ends) = listen(&l);
-                    let mut calls = 0;
+                    // From here on it has its subscription, which the release has to end.
+                    read(&l).unwrap();
+                    served.send(()).unwrap();
                     loop {
-                        match read(&l) {
-                            Ok(_) => calls += 1,
-                            Err(f) => return (f.code(), calls > 0, ends, sub),
+                        if let Err(f) = read(&l) {
+                            return (f.code(), ends, sub);
                         }
                     }
                 })
             })
             .collect();
-        until("the calls", || r.far.counts().2 == 5);
+        (0..5).for_each(|_| got(&first_calls));
         (1..=10).for_each(|n| r.far.publish(n));
         let binding = r.binding.take().unwrap();
         let released = on_a_thread(move || binding.release());
         let users: Vec<_> = users.iter().map(got).collect();
         got(&released);
-        for (code, called, ends, _sub) in users {
-            assert_eq!((code, called), (ErrorCode::NotReady, true));
+        for (code, ends, _sub) in users {
+            assert_eq!(code, ErrorCode::NotReady);
             assert_eq!(all(&ends), [ErrorCode::NotReady]);
         }
         let far = r.far;
