@@ -5,48 +5,56 @@
 use super::sensor_module_types as t__;
 use ::logos_sdk as sdk__;
 
-/// Typed consumer client over a materialized [`sdk__::consumer::Route`].
+/// Typed consumer client over a materialized [`sdk__::consumer::Route`], or over a
+/// [`sdk__::lease::RouteLease`], which keeps the route open and makes a refused call once more.
 #[derive(Clone, Debug)]
-pub struct Client {
-    route: sdk__::consumer::Route,
+pub struct Client<T = sdk__::consumer::Route> {
+    on: T,
+}
+
+impl Client {
+    /// Borrows the underlying route handle.
+    pub fn route(&self) -> &sdk__::consumer::Route { &self.on }
+}
+
+impl Client<sdk__::lease::RouteLease> {
+    /// Borrows the underlying lease.
+    pub fn lease(&self) -> &sdk__::lease::RouteLease { &self.on }
 }
 
 #[rustfmt::skip]
-impl Client {
-    /// Wraps a materialized route.
-    pub fn new(route: sdk__::consumer::Route) -> Self { Self { route } }
-
-    /// Borrows the underlying route handle.
-    pub fn route(&self) -> &sdk__::consumer::Route { &self.route }
+impl<T: sdk__::consumer::Callee> Client<T> {
+    /// Over a materialized route, or a lease.
+    pub fn new(on: T) -> Self { Self { on } }
 
     /// Blocking call to `configure` (`sensor.control.configure`).
     pub fn configure(&self, request: &t__::sensor::control::ConfigureRequest) -> ::core::result::Result<t__::sensor::control::ConfigureResponse, sdk__::failure::Failure> {
-        self.route.call_typed::<t__::sensor::control::ConfigureRequest, t__::sensor::control::ConfigureResponse>("configure", request, false, false)
+        self.on.call_typed::<t__::sensor::control::ConfigureRequest, t__::sensor::control::ConfigureResponse>("configure", request, false, false)
     }
 
     /// Asynchronous future call to `configure` (`sensor.control.configure`).
     pub fn configure_async(&self, request: &t__::sensor::control::ConfigureRequest, timeout_ms: ::core::option::Option<u64>) -> sdk__::consumer::AsyncCall<t__::sensor::control::ConfigureResponse> {
-        self.route.call_async_typed::<t__::sensor::control::ConfigureRequest, t__::sensor::control::ConfigureResponse>("configure", request, timeout_ms, false, false)
+        self.on.call_async_typed::<t__::sensor::control::ConfigureRequest, t__::sensor::control::ConfigureResponse>("configure", request, timeout_ms, false, false)
     }
 
     /// Prepares an asynchronous callback call to `configure` (`sensor.control.configure`).
     pub fn prepare_configure(&self, request: &t__::sensor::control::ConfigureRequest, timeout_ms: ::core::option::Option<u64>, on_done: impl ::core::ops::FnOnce(::core::result::Result<t__::sensor::control::ConfigureResponse, sdk__::failure::Failure>) + Send + 'static) -> ::core::result::Result<sdk__::consumer::PreparedCall, sdk__::failure::Failure> {
-        self.route.prepare_typed::<t__::sensor::control::ConfigureRequest, t__::sensor::control::ConfigureResponse>("configure", request, timeout_ms, false, false, on_done)
+        self.on.prepare_typed::<t__::sensor::control::ConfigureRequest, t__::sensor::control::ConfigureResponse>("configure", request, timeout_ms, false, false, on_done)
     }
 
     /// Blocking call to `snapshot` (`metrics_provider.snapshot`).
     pub fn snapshot(&self, request: &t__::metrics_provider::SnapshotRequest) -> ::core::result::Result<t__::metrics_provider::SnapshotResponse, sdk__::failure::Failure> {
-        self.route.call_typed::<t__::metrics_provider::SnapshotRequest, t__::metrics_provider::SnapshotResponse>("snapshot", request, false, false)
+        self.on.call_typed::<t__::metrics_provider::SnapshotRequest, t__::metrics_provider::SnapshotResponse>("snapshot", request, false, false)
     }
 
     /// Asynchronous future call to `snapshot` (`metrics_provider.snapshot`).
     pub fn snapshot_async(&self, request: &t__::metrics_provider::SnapshotRequest, timeout_ms: ::core::option::Option<u64>) -> sdk__::consumer::AsyncCall<t__::metrics_provider::SnapshotResponse> {
-        self.route.call_async_typed::<t__::metrics_provider::SnapshotRequest, t__::metrics_provider::SnapshotResponse>("snapshot", request, timeout_ms, false, false)
+        self.on.call_async_typed::<t__::metrics_provider::SnapshotRequest, t__::metrics_provider::SnapshotResponse>("snapshot", request, timeout_ms, false, false)
     }
 
     /// Prepares an asynchronous callback call to `snapshot` (`metrics_provider.snapshot`).
     pub fn prepare_snapshot(&self, request: &t__::metrics_provider::SnapshotRequest, timeout_ms: ::core::option::Option<u64>, on_done: impl ::core::ops::FnOnce(::core::result::Result<t__::metrics_provider::SnapshotResponse, sdk__::failure::Failure>) + Send + 'static) -> ::core::result::Result<sdk__::consumer::PreparedCall, sdk__::failure::Failure> {
-        self.route.prepare_typed::<t__::metrics_provider::SnapshotRequest, t__::metrics_provider::SnapshotResponse>("snapshot", request, timeout_ms, false, false, on_done)
+        self.on.prepare_typed::<t__::metrics_provider::SnapshotRequest, t__::metrics_provider::SnapshotResponse>("snapshot", request, timeout_ms, false, false, on_done)
     }
 
 }

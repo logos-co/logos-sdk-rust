@@ -1,15 +1,18 @@
 //! What an instance has of its Runtime until `_MODULE_destroy` returns [SPEC INTERFACE l.1956-1962, l.2005]:
-//! the uses in progress of its bindings, and its route sets.
+//! the uses in progress of its bindings, its route sets, and the threads of its route leases.
 //!
 //! A detached lane's job outlives the instance, and it may hold a route set. Destroy waits for the uses in
 //! progress, lets no other begin, and closes the sets that are still open.
 
 use crate::consumer::{RemoteBindingCore, SetCore};
-use crate::failure::{ErrorCode, Failure};
+use crate::failure::{Failure, RefusedHere};
+use crate::panic;
 use crate::report::ReleaseSet;
 use crate::service::{InOperation, ServiceThread};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
-use std::thread::ThreadId;
+use crate::threads;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
+use std::thread::{JoinHandle, ThreadId};
+use std::time::{Duration, Instant};
 
 /// One instance's, part of its [`FailState`](crate::panic::FailState), which every part of it has.
 ///
@@ -21,6 +24,9 @@ pub(crate) struct Bindings {
     state: Mutex<State>,
     /// A use is over.
     over: Condvar,
+    /// The leases' Runtime Control calls, which outlive their set's close: an open that was asked for names a route
+    /// that has to be closed [ROUTE-LEASE R8].
+    lease_calls: OnceLock<Arc<ReleaseSet>>,
 }
 
 #[derive(Default)]
@@ -34,8 +40,14 @@ struct State {
     /// The acquired remote Runtime Control bindings whose release is not yet done
     /// [SPEC INTERFACE §5.2, IFC-0503/0504].
     remotes: Vec<Arc<RemoteBindingCore>>,
+    /// Threads that work for a lease or a remote binding's release [ROUTE-LEASE R8].
+    helpers: Vec<JoinHandle<()>>,
     #[cfg(test)]
     waits: bool,
+}
+
+fn ending() -> Failure {
+    Failure::refused_here(RefusedHere::Other, "module instance is being destroyed")
 }
 
 /// One use, over when dropped. It is not `Send`, for it must be dropped on the thread that began it, whose entry
@@ -61,10 +73,12 @@ impl Bindings {
                 uses: Vec::new(),
                 sets: Vec::new(),
                 remotes: Vec::new(),
+                helpers: Vec::new(),
                 #[cfg(test)]
                 waits: false,
             }),
             over: Condvar::new(),
+            lease_calls: OnceLock::new(),
         }
     }
 
@@ -76,7 +90,7 @@ impl Bindings {
     pub(crate) fn begin_use(&self) -> Result<BindingUse<'_>, Failure> {
         let mut g = self.lock();
         if g.ended {
-            return Err(Failure::new(ErrorCode::NotReady, "module instance is being destroyed"));
+            return Err(ending());
         }
         g.uses.push(std::thread::current().id());
         Ok(BindingUse(self, InOperation::enter()))
@@ -85,6 +99,45 @@ impl Bindings {
     /// Whether this thread is inside a use, whose end destroy or a close may be waiting for.
     pub(crate) fn in_use(&self) -> bool {
         self.lock().uses.contains(&std::thread::current().id())
+    }
+
+    pub(crate) fn lease_calls(&self) -> &Arc<ReleaseSet> {
+        self.lease_calls.get_or_init(Arc::default)
+    }
+
+    /// Runs `body` on a thread of its own, which destroy waits for [ROUTE-LEASE R8]. Refused once destroy has ended
+    /// the uses: what is left then, it does itself.
+    pub(crate) fn start_helper(
+        &self,
+        name: &str,
+        body: impl FnOnce() + Send + 'static,
+    ) -> Result<(), Failure> {
+        let ended = {
+            let mut g = self.lock();
+            if g.ended {
+                return Err(ending());
+            }
+            let helper = threads::start(name.to_owned(), move || {
+                panic::guard_thread();
+                let _ = panic::catch(body);
+            })?;
+            let (ended, mut running): (Vec<_>, Vec<_>) =
+                g.helpers.drain(..).partition(JoinHandle::is_finished);
+            running.push(helper);
+            g.helpers = running;
+            ended
+        };
+        for h in ended {
+            let _ = h.join();
+        }
+        Ok(())
+    }
+
+    /// Waits for the releases of remote bindings that run now, for at most `limit`.
+    pub(crate) fn wait_for_releases(&self, limit: Duration) {
+        let until = Instant::now() + limit;
+        let remotes = self.lock().remotes.clone();
+        remotes.iter().for_each(|r| r.wait_release(until));
     }
 
     /// Adds a new route set, for destroy to close.
@@ -124,14 +177,21 @@ impl Bindings {
         drop(removed);
     }
 
-    /// Destroy's last step, after the author's `destroy`: runs what is left for the service thread, ends the
-    /// uses, closes every route set, releases every surviving remote Runtime Control binding, and
-    /// releases the instance's own prepared calls. It waits for the uses on other threads, never for
-    /// this thread's own.
+    /// Destroy's last step, after the author's `destroy`: runs what is left for the service thread, ends the leases,
+    /// with their routes closed, and releases the remote Runtime Control bindings while the uses may still begin.
+    /// Then it ends the uses, waits for the leases' threads, closes every route set, and releases the instance's own
+    /// prepared calls. It waits for the uses on other threads, never for this thread's own.
     pub(crate) fn end(&self, service: &ServiceThread, releases: &ReleaseSet) {
         service.shutdown_and_join();
-        let me = std::thread::current().id();
         let (sets, remotes) = {
+            let g = self.lock();
+            (g.sets.clone(), g.remotes.clone())
+        };
+        remotes.iter().for_each(|remote| remote.release_on_end());
+        sets.iter().for_each(|set| set.end_leases());
+        drop((sets, remotes));
+        let me = std::thread::current().id();
+        {
             let mut g = self.lock();
             g.ended = true;
             while g.uses.iter().any(|thread| *thread != me) {
@@ -141,10 +201,22 @@ impl Bindings {
                 }
                 g = self.over.wait(g).unwrap_or_else(|p| p.into_inner());
             }
+        }
+        if let Some(calls) = self.lease_calls.get() {
+            calls.sweep();
+        }
+        let helpers = std::mem::take(&mut self.lock().helpers);
+        for h in helpers {
+            let _ = h.join();
+        }
+        // What came meanwhile.
+        let (sets, remotes) = {
+            let mut g = self.lock();
             (std::mem::take(&mut g.sets), std::mem::take(&mut g.remotes))
         };
         for set in sets {
             set.close();
+            set.drop_leases();
         }
         for remote in remotes {
             remote.release_on_end();
@@ -162,6 +234,7 @@ impl Bindings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::ErrorCode;
     use crate::tests::leak;
     use std::sync::mpsc;
     use std::time::{Duration, Instant};

@@ -1,4 +1,4 @@
-//! The start of the SDK's threads that an author asks for: a lane's workers and a subscription's.
+//! The start of the SDK's threads that an author asks for: a lane's workers, a subscription's and a lease's.
 
 use crate::failure::Failure;
 use std::sync::{Mutex, OnceLock};
@@ -44,6 +44,12 @@ impl Worker {
         if let Some(h) = handle.take() {
             let _ = h.join();
         }
+    }
+
+    /// Whether the thread has run all of its code. It may be waited for all the same, and then not for long.
+    pub(crate) fn is_finished(&self) -> bool {
+        let handle = self.handle.try_lock();
+        handle.is_ok_and(|h| h.as_ref().is_none_or(JoinHandle::is_finished))
     }
 
     #[cfg(test)]

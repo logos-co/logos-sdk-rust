@@ -5,18 +5,26 @@
 use super::idle_module_types as t__;
 use ::logos_sdk as sdk__;
 
-/// Typed consumer client over a materialized [`sdk__::consumer::Route`].
+/// Typed consumer client over a materialized [`sdk__::consumer::Route`], or over a
+/// [`sdk__::lease::RouteLease`], which keeps the route open and makes a refused call once more.
 #[derive(Clone, Debug)]
-pub struct Client {
-    route: sdk__::consumer::Route,
+pub struct Client<T = sdk__::consumer::Route> {
+    on: T,
+}
+
+impl Client {
+    /// Borrows the underlying route handle.
+    pub fn route(&self) -> &sdk__::consumer::Route { &self.on }
+}
+
+impl Client<sdk__::lease::RouteLease> {
+    /// Borrows the underlying lease.
+    pub fn lease(&self) -> &sdk__::lease::RouteLease { &self.on }
 }
 
 #[rustfmt::skip]
-impl Client {
-    /// Wraps a materialized route.
-    pub fn new(route: sdk__::consumer::Route) -> Self { Self { route } }
-
-    /// Borrows the underlying route handle.
-    pub fn route(&self) -> &sdk__::consumer::Route { &self.route }
+impl<T: sdk__::consumer::Callee> Client<T> {
+    /// Over a materialized route, or a lease.
+    pub fn new(on: T) -> Self { Self { on } }
 
 }

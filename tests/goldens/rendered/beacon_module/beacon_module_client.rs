@@ -5,23 +5,31 @@
 use super::beacon_module_types as t__;
 use ::logos_sdk as sdk__;
 
-/// Typed consumer client over a materialized [`sdk__::consumer::Route`].
+/// Typed consumer client over a materialized [`sdk__::consumer::Route`], or over a
+/// [`sdk__::lease::RouteLease`], which keeps the route open and makes a refused call once more.
 #[derive(Clone, Debug)]
-pub struct Client {
-    route: sdk__::consumer::Route,
+pub struct Client<T = sdk__::consumer::Route> {
+    on: T,
+}
+
+impl Client {
+    /// Borrows the underlying route handle.
+    pub fn route(&self) -> &sdk__::consumer::Route { &self.on }
+}
+
+impl Client<sdk__::lease::RouteLease> {
+    /// Borrows the underlying lease.
+    pub fn lease(&self) -> &sdk__::lease::RouteLease { &self.on }
 }
 
 #[rustfmt::skip]
-impl Client {
-    /// Wraps a materialized route.
-    pub fn new(route: sdk__::consumer::Route) -> Self { Self { route } }
-
-    /// Borrows the underlying route handle.
-    pub fn route(&self) -> &sdk__::consumer::Route { &self.route }
+impl<T: sdk__::consumer::Callee> Client<T> {
+    /// Over a materialized route, or a lease.
+    pub fn new(on: T) -> Self { Self { on } }
 
     /// Subscribes to event `beacon.flashed_event` (G339 1024 delivery bound).
-    pub fn subscribe_flashed_event(&self, on_event: impl ::core::ops::Fn(t__::beacon::FlashedEvent) + Send + Sync + 'static, on_end: ::core::option::Option<sdk__::consumer::SubscriptionEndCallback>) -> ::core::result::Result<sdk__::consumer::Subscription, sdk__::failure::Failure> {
-        self.route.subscribe::<t__::beacon::FlashedEvent>(on_event, on_end)
+    pub fn subscribe_flashed_event(&self, on_event: impl ::core::ops::Fn(t__::beacon::FlashedEvent) + Send + Sync + 'static, on_end: ::core::option::Option<sdk__::consumer::SubscriptionEndCallback>) -> ::core::result::Result<T::Subscription, sdk__::failure::Failure> {
+        self.on.subscribe::<t__::beacon::FlashedEvent>(on_event, on_end)
     }
 
 }

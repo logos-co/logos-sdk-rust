@@ -272,6 +272,17 @@ pub struct Failure {
     code: ErrorCode,
     message: Option<String>,
     detail: Option<InvalidParamsDetail>,
+    refused_here: Option<RefusedHere>,
+}
+
+/// Why this SDK refused an operation before it asked the binding. Such a failure says nothing of the route
+/// [ROUTE-LEASE R7].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RefusedHere {
+    /// A route lease has no handle to give.
+    Lease,
+    /// Anything else, as a handle that is released.
+    Other,
 }
 
 /// Prints the code only: the message and detail may hold a marked method's payload (Fable P7).
@@ -288,12 +299,31 @@ impl std::fmt::Debug for Failure {
 impl Failure {
     /// A failure with `code` and `message`.
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
-        Failure { code, message: Some(message.into()), detail: None }
+        Failure { code, message: Some(message.into()), detail: None, refused_here: None }
+    }
+
+    /// NOT_READY, which this SDK answers before it asks the binding.
+    pub(crate) fn refused_here(why: RefusedHere, message: impl Into<String>) -> Self {
+        let mut f = Failure::new(ErrorCode::NotReady, message);
+        f.refused_here = Some(why);
+        f
+    }
+
+    /// A route lease's own answer, with `code`.
+    pub(crate) fn of_lease(code: ErrorCode, message: impl Into<String>) -> Self {
+        let mut f = Failure::new(code, message);
+        f.refused_here = Some(RefusedHere::Lease);
+        f
+    }
+
+    /// Whether the SDK refused it, and why.
+    pub(crate) fn why_refused_here(&self) -> Option<RefusedHere> {
+        self.refused_here
     }
 
     /// A failure with `code` and no diagnostics.
     pub fn bare(code: ErrorCode) -> Self {
-        Failure { code, message: None, detail: None }
+        Failure { code, message: None, detail: None, refused_here: None }
     }
 
     /// MODULE_ERROR with `message`.
@@ -303,7 +333,7 @@ impl Failure {
 
     /// INVALID_PARAMS with `detail` and no message (the kit's `toFailure`).
     pub fn invalid_params(detail: InvalidParamsDetail) -> Self {
-        Failure { code: ErrorCode::InvalidParams, message: None, detail: Some(detail) }
+        Failure::bare(ErrorCode::InvalidParams).with_detail(detail)
     }
 
     /// The failure for a module payload the decoder refused: the kit's `decodePayload` and
@@ -324,7 +354,9 @@ impl Failure {
             (ErrorCode::InvalidParams, Some(r)) => Some(InvalidParamsDetail::new(r)),
             _ => None,
         };
-        Failure { code, message: None, detail }
+        let mut f = Failure::bare(code);
+        f.detail = detail;
+        f
     }
 
     /// Attaches `detail`.

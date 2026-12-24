@@ -40,6 +40,8 @@ pub mod diag;
 pub mod executor;
 pub mod failure;
 pub mod lanes;
+pub mod lease;
+mod lease_term;
 pub mod module;
 pub mod panic;
 pub mod provider;

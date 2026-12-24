@@ -23,7 +23,7 @@ const KEYWORDS: &[&str] = &[
 pub const PROVIDER_OWN: &[&str] = &["init", "destroy", "apply_configuration"];
 
 /// [IMPL] The names the generated `Client` owns beside a contract's methods.
-pub const CLIENT_OWN: &[&str] = &["new", "route"];
+pub const CLIENT_OWN: &[&str] = &["new", "route", "lease"];
 
 /// A contract method's identifier on a generated type that owns the names `own`: `.` becomes
 /// `_`, as for [`ident`]; a method with one of those names takes a trailing `_`, which no schema
@@ -114,6 +114,7 @@ mod tests {
         assert_eq!(method_ident("type", PROVIDER_OWN), "r#type");
         assert_eq!(method_ident("new", CLIENT_OWN), "new_");
         assert_eq!(method_ident("route", CLIENT_OWN), "route_");
+        assert_eq!(method_ident("lease", CLIENT_OWN), "lease_");
         assert_eq!(method_ident("init", CLIENT_OWN), "init");
         assert_eq!(method_ident("a.b", CLIENT_OWN), "a_b");
     }

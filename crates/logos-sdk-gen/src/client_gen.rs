@@ -2,14 +2,15 @@
 //! (stepSDK-plan §3.5, §7.1 R5).
 //!
 //! For every provider module binding, `<stem>_client.rs` emits:
-//! - `pub struct Client` wrapping `logos_sdk::consumer::Route`;
+//! - `pub struct Client<T>` over a `T` that is a `logos_sdk::consumer::Route`, the default, or a
+//!   `logos_sdk::lease::RouteLease` (`logos_sdk::consumer::Callee`);
 //! - for every exposed method:
 //!   - `<bare>(&self, request) -> Result<Resp, Failure>` (blocking sync call),
 //!   - `<bare>_async(&self, request, timeout_ms) -> AsyncCall<Resp>` (runtime-neutral future),
 //!   - `prepare_<bare>(&self, request, timeout_ms, on_done) -> Result<PreparedCall, Failure>`
 //!     (callback form);
 //! - for every declared event:
-//!   - `subscribe_<event>(&self, on_event, on_end) -> Result<Subscription, Failure>`.
+//!   - `subscribe_<event>(&self, on_event, on_end) -> Result<T::Subscription, Failure>`.
 
 use crate::names::{camel, ident, lit, modules, split};
 use crate::provider_gen::ProviderContext;
@@ -55,17 +56,24 @@ pub fn render_client(ctx: &ProviderContext<'_>) -> R<Option<String>> {
 
     let _ = writeln!(
         o,
-        "/// Typed consumer client over a materialized [`sdk__::consumer::Route`].\n\
+        "/// Typed consumer client over a materialized [`sdk__::consumer::Route`], or over a\n\
+         /// [`sdk__::lease::RouteLease`], which keeps the route open and makes a refused call once more.\n\
          #[derive(Clone, Debug)]\n\
-         pub struct Client {{\n    \
-         route: sdk__::consumer::Route,\n\
+         pub struct Client<T = sdk__::consumer::Route> {{\n    \
+         on: T,\n\
+         }}\n\n\
+         impl Client {{\n    \
+         /// Borrows the underlying route handle.\n    \
+         pub fn route(&self) -> &sdk__::consumer::Route {{ &self.on }}\n\
+         }}\n\n\
+         impl Client<sdk__::lease::RouteLease> {{\n    \
+         /// Borrows the underlying lease.\n    \
+         pub fn lease(&self) -> &sdk__::lease::RouteLease {{ &self.on }}\n\
          }}\n\n\
          #[rustfmt::skip]\n\
-         impl Client {{\n    \
-         /// Wraps a materialized route.\n    \
-         pub fn new(route: sdk__::consumer::Route) -> Self {{ Self {{ route }} }}\n\n    \
-         /// Borrows the underlying route handle.\n    \
-         pub fn route(&self) -> &sdk__::consumer::Route {{ &self.route }}\n"
+         impl<T: sdk__::consumer::Callee> Client<T> {{\n    \
+         /// Over a materialized route, or a lease.\n    \
+         pub fn new(on: T) -> Self {{ Self {{ on }} }}\n"
     );
 
     for m in &d.surface.methods {
@@ -89,7 +97,7 @@ pub fn render_client(ctx: &ProviderContext<'_>) -> R<Option<String>> {
                 o,
                 "    /// Blocking call to `{}` (`{}`).\n    \
                  pub fn {fn_name}(&self, request: {req_param}) -> ::core::result::Result<{resp_ret}, sdk__::failure::Failure> {{\n        \
-                 self.route.call_typed::<{req_ty}, {resp_ty}>({bare_lit}, {req_ref}, {sreq}, true).map(sdk__::wipe::Sensitive::new)\n    }}\n",
+                 self.on.call_typed::<{req_ty}, {resp_ty}>({bare_lit}, {req_ref}, {sreq}, true).map(sdk__::wipe::Sensitive::new)\n    }}\n",
                 m.bare, m.name
             );
         } else {
@@ -97,7 +105,7 @@ pub fn render_client(ctx: &ProviderContext<'_>) -> R<Option<String>> {
                 o,
                 "    /// Blocking call to `{}` (`{}`).\n    \
                  pub fn {fn_name}(&self, request: {req_param}) -> ::core::result::Result<{resp_ret}, sdk__::failure::Failure> {{\n        \
-                 self.route.call_typed::<{req_ty}, {resp_ty}>({bare_lit}, {req_ref}, {sreq}, false)\n    }}\n",
+                 self.on.call_typed::<{req_ty}, {resp_ty}>({bare_lit}, {req_ref}, {sreq}, false)\n    }}\n",
                 m.bare, m.name
             );
         }
@@ -108,7 +116,7 @@ pub fn render_client(ctx: &ProviderContext<'_>) -> R<Option<String>> {
                 o,
                 "    /// Asynchronous future call to `{}` (`{}`).\n    \
                  pub fn {async_name}(&self, request: {req_param}, timeout_ms: ::core::option::Option<u64>) -> sdk__::consumer::AsyncCall<{resp_ret}> {{\n        \
-                 self.route.call_async_sensitive::<{req_ty}, {resp_ty}>({bare_lit}, {req_ref}, timeout_ms, {sreq})\n    }}\n",
+                 self.on.call_async_sensitive::<{req_ty}, {resp_ty}>({bare_lit}, {req_ref}, timeout_ms, {sreq})\n    }}\n",
                 m.bare, m.name
             );
         } else {
@@ -116,7 +124,7 @@ pub fn render_client(ctx: &ProviderContext<'_>) -> R<Option<String>> {
                 o,
                 "    /// Asynchronous future call to `{}` (`{}`).\n    \
                  pub fn {async_name}(&self, request: {req_param}, timeout_ms: ::core::option::Option<u64>) -> sdk__::consumer::AsyncCall<{resp_ret}> {{\n        \
-                 self.route.call_async_typed::<{req_ty}, {resp_ty}>({bare_lit}, {req_ref}, timeout_ms, {sreq}, false)\n    }}\n",
+                 self.on.call_async_typed::<{req_ty}, {resp_ty}>({bare_lit}, {req_ref}, timeout_ms, {sreq}, false)\n    }}\n",
                 m.bare, m.name
             );
         }
@@ -127,7 +135,7 @@ pub fn render_client(ctx: &ProviderContext<'_>) -> R<Option<String>> {
                 o,
                 "    /// Prepares an asynchronous callback call to `{}` (`{}`).\n    \
                  pub fn {prep_name}(&self, request: {req_param}, timeout_ms: ::core::option::Option<u64>, on_done: impl ::core::ops::FnOnce(::core::result::Result<{resp_ret}, sdk__::failure::Failure>) + Send + 'static) -> ::core::result::Result<sdk__::consumer::PreparedCall, sdk__::failure::Failure> {{\n        \
-                 self.route.prepare_typed::<{req_ty}, {resp_ty}>({bare_lit}, {req_ref}, timeout_ms, {sreq}, true, move |r__| on_done(r__.map(sdk__::wipe::Sensitive::new)))\n    }}\n",
+                 self.on.prepare_typed::<{req_ty}, {resp_ty}>({bare_lit}, {req_ref}, timeout_ms, {sreq}, true, move |r__| on_done(r__.map(sdk__::wipe::Sensitive::new)))\n    }}\n",
                 m.bare, m.name
             );
         } else {
@@ -135,7 +143,7 @@ pub fn render_client(ctx: &ProviderContext<'_>) -> R<Option<String>> {
                 o,
                 "    /// Prepares an asynchronous callback call to `{}` (`{}`).\n    \
                  pub fn {prep_name}(&self, request: {req_param}, timeout_ms: ::core::option::Option<u64>, on_done: impl ::core::ops::FnOnce(::core::result::Result<{resp_ret}, sdk__::failure::Failure>) + Send + 'static) -> ::core::result::Result<sdk__::consumer::PreparedCall, sdk__::failure::Failure> {{\n        \
-                 self.route.prepare_typed::<{req_ty}, {resp_ty}>({bare_lit}, {req_ref}, timeout_ms, {sreq}, false, on_done)\n    }}\n",
+                 self.on.prepare_typed::<{req_ty}, {resp_ty}>({bare_lit}, {req_ref}, timeout_ms, {sreq}, false, on_done)\n    }}\n",
                 m.bare, m.name
             );
         }
@@ -159,8 +167,8 @@ pub fn render_client(ctx: &ProviderContext<'_>) -> R<Option<String>> {
         let _ = writeln!(
             o,
             "    /// Subscribes to event `{}` (G339 1024 delivery bound).\n    \
-             pub fn {fn_name}(&self, on_event: impl ::core::ops::Fn({ev_ty}) + Send + Sync + 'static, on_end: ::core::option::Option<sdk__::consumer::SubscriptionEndCallback>) -> ::core::result::Result<sdk__::consumer::Subscription, sdk__::failure::Failure> {{\n        \
-             self.route.subscribe::<{ev_ty}>(on_event, on_end)\n    }}\n",
+             pub fn {fn_name}(&self, on_event: impl ::core::ops::Fn({ev_ty}) + Send + Sync + 'static, on_end: ::core::option::Option<sdk__::consumer::SubscriptionEndCallback>) -> ::core::result::Result<T::Subscription, sdk__::failure::Failure> {{\n        \
+             self.on.subscribe::<{ev_ty}>(on_event, on_end)\n    }}\n",
             e.id
         );
     }

@@ -20,7 +20,7 @@ use crate::abi::{
     LogosAsyncOptions, LogosResponseOwner, LogosResult, LogosRuntimeControlBinding,
 };
 use crate::cbor;
-use crate::failure::{ErrorCode, Failure};
+use crate::failure::{ErrorCode, Failure, RefusedHere};
 use crate::panic;
 use crate::runtime_control::logos::runtime_control::{Reason, ReportFailureRequest};
 use crate::service::{
@@ -30,7 +30,7 @@ use crate::threads::Worker;
 use crate::typed::{BoundedText, Encode};
 use std::collections::HashMap;
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::thread::ThreadId;
 
@@ -71,12 +71,30 @@ impl Drop for CallbackState {
     }
 }
 
+/// Keeps a route's handle from being released by the lease that holds it, until dropped.
+pub(crate) struct Hold(Arc<AtomicUsize>);
+
+impl Hold {
+    pub(crate) fn new(holds: &Arc<AtomicUsize>) -> Self {
+        holds.fetch_add(1, Ordering::SeqCst);
+        Hold(Arc::clone(holds))
+    }
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// Heap-pinned `LogosAsyncCall` slot so its address never moves while `submit`/`cancel` run
 /// outside the lock and `release` waits for `in_op == 0` (IF l.2039).
 struct PinnedCallSlot {
     raw: *mut LogosAsyncCall,
     state: Mutex<PinnedState>,
     cv: Condvar,
+    /// The call's handle stays until the call is released.
+    _hold: Option<Hold>,
 }
 
 struct PinnedState {
@@ -101,12 +119,13 @@ unsafe impl Send for PinnedCallSlot {}
 unsafe impl Sync for PinnedCallSlot {}
 
 impl PinnedCallSlot {
-    fn new(call: LogosAsyncCall, callback: CallbackState) -> Arc<Self> {
+    fn new(call: LogosAsyncCall, callback: CallbackState, hold: Option<Hold>) -> Arc<Self> {
         let raw = Box::into_raw(Box::new(call));
         Arc::new(PinnedCallSlot {
             raw,
             state: Mutex::new(PinnedState { in_op: 0, phase: Phase::Prepared(callback) }),
             cv: Condvar::new(),
+            _hold: hold,
         })
     }
 
@@ -248,13 +267,15 @@ pub(crate) struct Preparing<'a> {
 impl Preparing<'_> {
     /// Adds the call that was prepared with `callback`, which it takes. After a sweep that began meanwhile the
     /// call is released instead, unsubmitted, and refused: the sweep waits for that, unless it ran on this
-    /// thread. `callback` is given back then, for the caller to drop once the preparation is over.
+    /// thread. `callback` is given back then, for the caller to drop once the preparation is over. `hold` lasts
+    /// until the call's release.
     pub(crate) fn register(
         self,
         call: LogosAsyncCall,
         callback: &mut Option<CallbackState>,
+        hold: Option<Hold>,
     ) -> Result<(), Failure> {
-        let slot = PinnedCallSlot::new(call, callback.take().expect("the call's"));
+        let slot = PinnedCallSlot::new(call, callback.take().expect("the call's"), hold);
         {
             let mut g = self.set.lock();
             if !g.swept {
@@ -275,7 +296,7 @@ impl Drop for Preparing<'_> {
 }
 
 pub(crate) fn swept() -> Failure {
-    Failure::new(ErrorCode::NotReady, "the route set is being closed")
+    Failure::refused_here(RefusedHere::Other, "the route set is being closed")
 }
 
 /// Per-instance set of live prepared calls (Fable S7: one releaser per entry, swept at destroy).
@@ -283,7 +304,7 @@ pub struct ReleaseSet {
     calls: Mutex<Calls>,
     /// A release or a prepare returned.
     changed: Condvar,
-    /// The workers whose own handler closed the route set, which could not wait for them.
+    /// The workers that nobody has waited for: whose own handler closed the route set, or whose lease was closed.
     workers: Mutex<Vec<Arc<Worker>>>,
 }
 
@@ -439,7 +460,13 @@ impl ReleaseSet {
 
     /// Keeps the worker thread this is for a later [`join_workers`](Self::join_workers).
     pub(crate) fn keep_worker(&self, worker: Arc<Worker>) {
-        self.workers.lock().unwrap_or_else(|p| p.into_inner()).push(worker);
+        let mut g = self.workers.lock().unwrap_or_else(|p| p.into_inner());
+        // Those that have ended are joined here: a lease may go through many in one set's life.
+        let (ended, mut kept): (Vec<_>, Vec<_>) = g.drain(..).partition(|w| w.is_finished());
+        kept.push(worker);
+        *g = kept;
+        drop(g);
+        ended.iter().for_each(|w| w.join());
     }
 
     /// Waits for the workers that were kept. Everybody who calls it does. False on one of them, which cannot
@@ -681,7 +708,7 @@ unsafe fn submit_report_failure_now(
         panic::log_line(&format!("{module_name}: report_failure returned malformed async call"));
         return;
     }
-    if preparing.register(raw_call, &mut callback).is_ok() {
+    if preparing.register(raw_call, &mut callback, None).is_ok() {
         releases.submit_id(call_id);
     }
 }
@@ -745,7 +772,7 @@ mod tests {
     fn a_released_call_is_not_submitted() {
         let state = Arc::new(());
         let m: &'static Mock = leak(Mock::default());
-        let slot = PinnedCallSlot::new(mock_call(m), CallbackState::new(Arc::clone(&state)));
+        let slot = PinnedCallSlot::new(mock_call(m), CallbackState::new(Arc::clone(&state)), None);
         let callback = slot.release_once();
         slot.submit();
         slot.cancel();
@@ -754,7 +781,7 @@ mod tests {
         drop(callback);
         assert_eq!(Arc::strong_count(&state), 1);
         drop(slot);
-        drop(PinnedCallSlot::new(mock_call(m), CallbackState::new(Arc::clone(&state))));
+        drop(PinnedCallSlot::new(mock_call(m), CallbackState::new(Arc::clone(&state)), None));
         assert_eq!(Arc::strong_count(&state), 1, "the dropped call's state is still there");
         assert_eq!(m.submitted.load(Ordering::SeqCst), 0);
         assert_eq!(m.released.load(Ordering::SeqCst), 2);

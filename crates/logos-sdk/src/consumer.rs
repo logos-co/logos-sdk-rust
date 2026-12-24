@@ -12,19 +12,18 @@ use crate::abi::{
 use crate::async_provider::ConfinedServices;
 use crate::bindings::BindingUse;
 use crate::cbor::{self, DecodeOptions};
-use crate::common::logos::SchemaCommitment;
 use crate::executor::{Poster, is_on_any_module_thread};
-use crate::failure::{ErrorCode, Failure};
+use crate::failure::{ErrorCode, Failure, RefusedHere};
+use crate::lease::{LeaseCore, LeasedCall, RouteRequest};
 use crate::panic::{self, FAILED_MESSAGE, FailState};
 use crate::provider::{
     Event, Services, check_runtime_control, check_runtime_control_with_root, read_status,
 };
-use crate::report::{CallbackState, HandoffFn, ReleaseSet, swept};
+use crate::report::{CallbackState, HandoffFn, Hold, ReleaseSet, swept};
 use crate::runtime_control::logos::runtime::RouteId;
 use crate::runtime_control::logos::runtime_control::{
-    CloseRouteRequest, CloseRouteResponse, EstablishRouteRequest, EstablishRouteResponse,
-    ProviderRequirementCardinality, Reason, RenewRouteRequest, RenewRouteResponse, RouteAccess,
-    RouteRecord, RouteState,
+    CloseRouteRequest, CloseRouteResponse, EstablishRouteResponse, ProviderRequirementCardinality,
+    Reason, RenewRouteRequest, RenewRouteResponse, RouteRecord, RouteState,
 };
 use crate::schema;
 use crate::service::{
@@ -40,10 +39,11 @@ use std::ffi::{CStr, CString, c_char, c_void};
 use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
-use std::task::{Context, Poll, Waker};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, Weak};
+use std::task::{Context, Poll, Waker, ready};
 use std::thread::ThreadId;
+use std::time::{Duration, Instant};
 
 /// [DECISIONS G339] Default subscription delivery queue bound (1024 waiting events).
 pub const MAX_SUBSCRIPTION_DELIVERIES: usize = 1024;
@@ -72,9 +72,9 @@ impl RouteCallbackGuard {
         Self::mark(route_id, std::ptr::null())
     }
 
-    /// One of the subscription's handlers.
-    fn enter_subscription(sub: &SubShared) -> Self {
-        Self::mark(sub.route_id, sub)
+    /// One of the subscription's handlers, for what came on the route `route_id`.
+    fn enter_subscription(sub: &SubShared, route_id: u64) -> Self {
+        Self::mark(route_id, sub)
     }
 
     fn mark(route_id: u64, sub: *const SubShared) -> Self {
@@ -95,13 +95,24 @@ fn is_in_route_handler(route_id: u64) -> bool {
     ACTIVE_ROUTES.with(|c| c.has(route_id))
 }
 
+/// NOT_READY, before the binding is asked.
+pub(crate) fn refused(message: impl Into<String>) -> Failure {
+    Failure::refused_here(RefusedHere::Other, message)
+}
+
+/// The same on a confined module's thread, where nothing may block.
+pub(crate) fn may_not_block(what: &str) -> Failure {
+    let message = format!("synchronous {what} refused on confined module thread");
+    Failure::refused_here(RefusedHere::Other, message)
+}
+
 /// [DECISIONS G339] A fresh `request_key` (R l.3072): 128 random bits from the operating system,
 /// as hex, as the Nim kit's `freshKey`. A module that restarts in a new process is the same
 /// authenticated consumer, so a key its old process used would replay that process's retained,
 /// closed route (R l.3072-3082). Without system randomness (a sandbox that refuses the call): a
 /// counter and the wall clock, unique within this process and, unless the clock goes back, across
 /// its restarts.
-fn fresh_request_key() -> BoundedText<1, 128> {
+pub(crate) fn fresh_request_key() -> BoundedText<1, 128> {
     let mut b = [0u8; 16];
     if !system_random(&mut b) {
         let n = NEXT_REQ_KEY.fetch_add(1, Ordering::Relaxed);
@@ -165,6 +176,14 @@ fn system_random(buf: &mut [u8; 16]) -> bool {
 )))]
 fn system_random(_buf: &mut [u8; 16]) -> bool {
     false
+}
+
+/// Set once a remote binding is released where nothing may wait, or is dropped: no handler and no callback of the
+/// module begins any more for what was made over it [ROUTE-LEASE R11]. None for the module's own binding.
+pub(crate) type Silence = Option<Arc<AtomicBool>>;
+
+fn is_silent(silence: &Silence) -> bool {
+    silence.as_ref().is_some_and(|s| s.load(Ordering::SeqCst))
 }
 
 /// Validates a `LogosRouteHandle` returned by `materialize_route` (I66 order).
@@ -300,6 +319,10 @@ impl std::fmt::Debug for PreparedCall {
 }
 
 impl PreparedCall {
+    pub(crate) fn id(&self) -> u64 {
+        self.inner.call_id
+    }
+
     /// Submits this prepared call once (INTERFACE §2.9.1). Calling a second time is a no-op.
     ///
     /// Returning says nothing about the outcome, and dropping the call before its completion ran cancels
@@ -343,7 +366,7 @@ impl PreparedCall {
 
 /// Whether a release, a close or `destroy` may be waiting for this thread, of whatever set or instance: the
 /// completion that a release waits for may close another set.
-fn may_be_waited_for() -> bool {
+pub(crate) fn may_be_waited_for() -> bool {
     ACTIVE_ROUTES.with(Marks::any) || is_in_any_completion() || is_in_any_operation()
 }
 
@@ -354,11 +377,13 @@ impl Drop for PreparedCall {
 }
 
 /// Who gets a prepared call's outcome.
-enum OnDone {
+pub(crate) enum OnDone {
     /// An author's handler, which a failed instance does not run.
     Handler(Box<dyn FnOnce(RawCallResult) + Send + 'static>),
     /// The [`AsyncCall`] of a task, which wakes whatever became of the instance.
     Task(Arc<AsyncWaiter>),
+    /// The SDK's own, which runs whatever became of the instance and of the call.
+    Own(Box<dyn FnOnce(RawCallResult) + Send + 'static>),
 }
 
 struct CompletionBox {
@@ -373,9 +398,14 @@ struct CompletionBox {
 /// CANCELLED is the outcome of a submitted call [SPEC INTERFACE l.2024, l.2041], which a provider may have seen.
 impl Drop for CompletionBox {
     fn drop(&mut self) {
-        if let Some(OnDone::Task(waiter)) = self.on_done.take() {
-            let f = if self.fail.is_failed() { Failure::module(FAILED_MESSAGE) } else { swept() };
-            waiter.complete(Err(f), &self.fail);
+        match self.on_done.take() {
+            Some(OnDone::Task(waiter)) => {
+                let failed = self.fail.is_failed();
+                let f = if failed { Failure::module(FAILED_MESSAGE) } else { swept() };
+                waiter.complete(Err(f), &self.fail);
+            }
+            Some(OnDone::Own(f)) => f(Err(swept())),
+            Some(OnDone::Handler(_)) | None => {}
         }
     }
 }
@@ -430,13 +460,17 @@ unsafe extern "C" fn consumer_complete_trampoline(
             Some(OnDone::Task(waiter)) => {
                 waiter.complete(outcome.map(Sensitive::into_inner), &cb.fail);
             }
+            Some(OnDone::Own(f)) => f(outcome.map(Sensitive::into_inner)),
             None => {}
         }
     });
 }
 
+/// A call that was submitted, and what gets its answer.
+pub(crate) type Submitted = (PreparedCall, Arc<AsyncWaiter>);
+
 /// Shared waiter state behind [`AsyncCall`].
-struct AsyncWaiter {
+pub(crate) struct AsyncWaiter {
     marked: bool,
     state: Mutex<AsyncWaiterState>,
 }
@@ -486,6 +520,8 @@ impl Drop for AsyncWaiter {
 pub struct AsyncCall<Resp> {
     call: Option<PreparedCall>,
     waiter: Option<Arc<AsyncWaiter>>,
+    /// Through a route lease: what may still get a handle for it.
+    leased: Option<Box<LeasedCall>>,
     immediate: Option<Result<Resp, Failure>>,
     decode: fn(&[u8]) -> Result<Resp, Failure>,
     marked: bool,
@@ -504,6 +540,7 @@ impl<Resp> AsyncCall<Resp> {
         AsyncCall {
             call: None,
             waiter: None,
+            leased: None,
             immediate: Some(Err(f)),
             decode: |_| Err(Failure::module("unreachable")),
             marked: false,
@@ -511,9 +548,23 @@ impl<Resp> AsyncCall<Resp> {
         }
     }
 
+    /// Of a call that was submitted, or of one that waits for a handle of its lease.
+    pub(crate) fn begun(
+        begun: Option<Submitted>,
+        leased: Option<Box<LeasedCall>>,
+        decode: fn(&[u8]) -> Result<Resp, Failure>,
+        marked: bool,
+    ) -> Self {
+        let (call, waiter) = begun.unzip();
+        AsyncCall { call, waiter, leased, immediate: None, decode, marked, _marker: PhantomData }
+    }
+
     /// Requests cancellation of this in-flight async call (`&self` so Drop waits for active
     /// `cancel`, Case 4).
     pub fn cancel(&self) {
+        if let Some(l) = &self.leased {
+            l.cancel();
+        }
         if let Some(c) = &self.call {
             c.cancel();
         }
@@ -529,22 +580,45 @@ impl<Resp> Future for AsyncCall<Resp> {
         if let Some(res) = self.immediate.take() {
             return Poll::Ready(res);
         }
-        let Some(waiter) = &self.waiter else {
-            return Poll::Ready(Err(Failure::module("AsyncCall polled after completion")));
-        };
-        // Cloned and dropped outside the lock, for either runs the author's code. The old one may be the last of a
-        // task that holds the route set: its close waits for this call's completion, which takes the lock.
-        let waker = cx.waker().clone();
-        let (raw, old) = {
-            let mut g = waiter.state.lock().unwrap_or_else(|p| p.into_inner());
-            match g.result.take() {
-                Some(r) => (Some(r), None),
-                None => (None, g.waker.replace(waker)),
+        let raw = loop {
+            if self.waiter.is_none() {
+                if let Some(leased) = &mut self.leased {
+                    match ready!(leased.begin(Some(cx.waker()))) {
+                        Ok((call, waiter)) => (self.call, self.waiter) = (Some(call), Some(waiter)),
+                        Err(f) => {
+                            self.leased = None;
+                            return Poll::Ready(Err(f));
+                        }
+                    }
+                }
             }
-        };
-        drop(old);
-        let Some(raw) = raw else {
-            return Poll::Pending;
+            let Some(waiter) = &self.waiter else {
+                return Poll::Ready(Err(Failure::module("AsyncCall polled after completion")));
+            };
+            // Cloned and dropped outside the lock, for either runs the author's code. The old one may be the last of
+            // a task that holds the route set: its close waits for this call's completion, which takes the lock.
+            let waker = cx.waker().clone();
+            let (raw, old) = {
+                let mut g = waiter.state.lock().unwrap_or_else(|p| p.into_inner());
+                match g.result.take() {
+                    Some(r) => (Some(r), None),
+                    None => (None, g.waker.replace(waker)),
+                }
+            };
+            drop(old);
+            let Some(raw) = raw else {
+                return Poll::Pending;
+            };
+            // [ROUTE-LEASE R7] Once more, on another handle.
+            let again = match (&raw, &mut self.leased) {
+                (Err(f), Some(leased)) => leased.tries_again(f),
+                _ => false,
+            };
+            if !again {
+                break raw;
+            }
+            self.waiter = None;
+            self.call = None;
         };
         let out = match raw {
             Ok(mut bytes) => {
@@ -560,13 +634,35 @@ impl<Resp> Future for AsyncCall<Resp> {
     }
 }
 
+pub(crate) fn decode_as<Resp: Typed>(marked: bool) -> fn(&[u8]) -> Result<Resp, Failure> {
+    if marked {
+        |b| decode_checked_response(b, true)
+    } else {
+        |b| decode_checked_response(b, false)
+    }
+}
+
+pub(crate) fn decode_sensitive<Resp: Typed + Wipe>(b: &[u8]) -> Result<Sensitive<Resp>, Failure> {
+    decode_checked_response(b, true).map(Sensitive::new)
+}
+
 // Subscriptions with G339 1024 delivery bound --------------------------------------------------
 
 /// Callback invoked for each delivered event payload.
 pub type EventCallback = Box<dyn Fn(Vec<u8>) + Send + Sync + 'static>;
 
 /// Delivers one event to the author's handler, or names the event that does not decode.
-type Deliver = Box<dyn Fn(Vec<u8>) -> Result<(), &'static CStr> + Send + Sync + 'static>;
+pub(crate) type Deliver = Box<dyn Fn(Vec<u8>) -> Result<(), &'static CStr> + Send + Sync + 'static>;
+
+pub(crate) fn deliver_typed<E: Event + 'static>(
+    on_event: impl Fn(E) + Send + Sync + 'static,
+) -> Deliver {
+    Box::new(move |bytes| {
+        let event = decode_checked_response::<E>(&bytes, false).map_err(|_| E::EVENT_ID)?;
+        on_event(event);
+        Ok(())
+    })
+}
 
 /// Callback invoked once when a subscription ends (by Runtime, G339 overflow, or a typed event that
 /// does not decode).
@@ -575,10 +671,29 @@ pub type SubscriptionEndCallback = Box<dyn FnOnce(ErrorCode) + Send + 'static>;
 /// Callback invoked when a route ends.
 pub type RouteEndCallback = Box<dyn Fn(ErrorCode) + Send + Sync + 'static>;
 
+/// Where a subscription is at the Runtime.
+struct Part {
+    route_id: u64,
+    route: Weak<RouteInner>,
+    sub_id: LogosSubscriptionId,
+}
+
+/// A carried subscription's move to another handle of its lease. What comes on that one meanwhile waits behind
+/// what the old one had received [ROUTE-LEASE R6; G1412].
+struct Move {
+    route_id: u64,
+    events: VecDeque<Vec<u8>>,
+    end: Option<ErrorCode>,
+}
+
 struct SubQueue {
+    part: Part,
+    moving: Option<Move>,
     /// The Runtime has the subscription, and its id is known. Nothing is delivered before that.
     admitted: bool,
     events: VecDeque<Vec<u8>>,
+    /// The worker runs a handler, or what follows one.
+    running: bool,
     overflowed: bool,
     runtime_end: Option<ErrorCode>,
     closed: bool,
@@ -591,6 +706,20 @@ impl SubQueue {
     fn close(&mut self) {
         self.closed = true;
         self.events.clear();
+    }
+
+    /// Its unsubscription, or the close of the lease that carries it: no handler of it begins any more, its end
+    /// handler included.
+    fn end_unheard(&mut self) {
+        self.unsubscription = Unsubscription::Done;
+        self.overflowed = false;
+        self.runtime_end = None;
+        self.close();
+    }
+
+    /// Whether it takes no event any more.
+    fn is_over(&self) -> bool {
+        self.closed || self.overflowed || self.runtime_end.is_some()
     }
 }
 
@@ -605,12 +734,12 @@ enum Unsubscription {
     Done,
 }
 
-struct SubShared {
-    route_id: u64,
+pub(crate) struct SubShared {
     fail: Arc<FailState>,
-    sub_id: AtomicU64,
+    silence: Silence,
     delivery_bound: usize,
-    route_weak: Weak<RouteInner>,
+    /// A route lease's, which moves it from handle to handle: no handle's release ends it.
+    carried: bool,
     deliver: Deliver,
     on_end: Mutex<Option<SubscriptionEndCallback>>,
     end_fired: AtomicBool,
@@ -620,8 +749,161 @@ struct SubShared {
 }
 
 impl SubShared {
+    /// Subscribes to `event_id` on `route`, with a worker thread that runs the handlers.
+    fn start(
+        route: &Route,
+        event_id: &CStr,
+        delivery_bound: usize,
+        carried: bool,
+        deliver: Deliver,
+        on_end: Option<SubscriptionEndCallback>,
+    ) -> Result<Arc<SubShared>, Failure> {
+        route.check_usable()?;
+        let route_id = route.inner.id;
+        let sub = Arc::new(SubShared {
+            fail: Arc::clone(&route.inner.fail),
+            silence: route.inner.silence.clone(),
+            delivery_bound,
+            carried,
+            deliver,
+            on_end: Mutex::new(on_end),
+            end_fired: AtomicBool::new(false),
+            queue: Mutex::new(SubQueue {
+                part: Part { route_id, route: Arc::downgrade(&route.inner), sub_id: 0 },
+                moving: None,
+                admitted: false,
+                events: VecDeque::new(),
+                running: false,
+                overflowed: false,
+                runtime_end: None,
+                closed: false,
+                unsubscription: Unsubscription::Open,
+            }),
+            cv: Condvar::new(),
+            worker: Arc::default(),
+        });
+        // The worker comes first, so a failure to start it leaves nothing to undo at the Runtime.
+        let for_loop = Arc::clone(&sub);
+        let handle = threads::start(format!("lcn-sub-{route_id}"), move || {
+            subscription_delivery_loop(for_loop);
+        })?;
+        sub.worker.set(handle);
+        match route.attach(&sub, event_id) {
+            Ok(sub_id) => {
+                let mut g = sub.lock_queue();
+                g.part.sub_id = sub_id;
+                g.admitted = true;
+                sub.cv.notify_all();
+                drop(g);
+                Ok(sub)
+            }
+            Err(f) => {
+                // It was not admitted, so this stops the worker and calls no one.
+                sub.stop();
+                Err(f)
+            }
+        }
+    }
+
+    /// [ROUTE-LEASE R6; G1412] Moves a carried subscription to the handle `to`: subscribes there, ends it on the
+    /// old handle, and puts what came on the new one meanwhile behind what the old one had received. A refusal
+    /// that a later handle may not repeat leaves it where it is; any other ends it, with that code.
+    pub(crate) fn carry(self: &Arc<Self>, event_id: &CStr, to: &Route) {
+        let (old, old_id) = {
+            let mut g = self.lock_queue();
+            if g.is_over()
+                || g.unsubscription != Unsubscription::Open
+                || g.part.route_id == to.inner.id
+            {
+                return;
+            }
+            g.moving = Some(Move { route_id: to.inner.id, events: VecDeque::new(), end: None });
+            (g.part.route.upgrade(), g.part.sub_id)
+        };
+        let next = to.attach(self, event_id);
+        let stays = matches!(&next, Err(f) if matches!(f.code(),
+            ErrorCode::NotAuthorised | ErrorCode::NotReady | ErrorCode::Transport));
+        if stays {
+            let mut g = self.lock_queue();
+            g.moving = None;
+            if !g.closed {
+                return;
+            }
+        }
+        if let Some(old) = old.filter(|old| old.has_sub(old_id, self)) {
+            let _ = old.raw_unsubscribe(old_id);
+            old.forget_sub(old_id, self);
+        }
+        let mut g = self.lock_queue();
+        let moved = g.moving.take();
+        match next {
+            Ok(sub_id) if !g.is_over() => {
+                g.part = Part { route_id: to.inner.id, route: Arc::downgrade(&to.inner), sub_id };
+                if let Some(m) = moved {
+                    g.events.extend(m.events);
+                    g.runtime_end = m.end;
+                }
+            }
+            Ok(sub_id) => {
+                // It ended meanwhile, and so does the new part.
+                drop(g);
+                let _ = to.inner.raw_unsubscribe(sub_id);
+                to.inner.forget_sub(sub_id, self);
+                return;
+            }
+            Err(f) if !g.is_over() => g.runtime_end = Some(f.code()),
+            Err(_) => {}
+        }
+        self.cv.notify_all();
+    }
+
+    /// Whether [`carry`](Self::carry) to `to` would wait for another thread's operation on one of the handles.
+    pub(crate) fn would_wait(&self, to: &Route) -> bool {
+        let on = self.lock_queue().part.route.upgrade();
+        to.inner.is_busy() || on.is_some_and(|on| on.is_busy())
+    }
+
+    /// [ROUTE-LEASE R11, R12] Ends a carried one with its lease, unless it has ended: no handler of it begins any
+    /// more but the end's, for which this waits.
+    pub(crate) fn finish(&self, code: ErrorCode) {
+        {
+            let mut g = self.lock_queue();
+            if !g.is_over() {
+                g.runtime_end = Some(code);
+            }
+            g.events.clear();
+            self.cv.notify_all();
+        }
+        self.worker.join();
+    }
+
+    /// [ROUTE-LEASE R6] Ends a carried one with the close of its lease, which it does not hear.
+    pub(crate) fn finish_unheard(&self) {
+        self.lock_queue().end_unheard();
+        self.cv.notify_all();
+        drop(self.on_end.lock().unwrap_or_else(|p| p.into_inner()).take());
+    }
+
+    /// Whether it has ended for its consumer.
+    pub(crate) fn has_ended(&self) -> bool {
+        self.lock_queue().closed || self.end_fired.load(Ordering::SeqCst)
+    }
+
+    /// Whether [`finish`](Self::finish) would wait for a handler that runs now.
+    pub(crate) fn is_running(&self) -> bool {
+        self.lock_queue().running
+    }
+
+    pub(crate) fn worker(&self) -> Arc<Worker> {
+        Arc::clone(&self.worker)
+    }
+
+    pub(crate) fn route_id(&self) -> u64 {
+        self.lock_queue().part.route_id
+    }
+
     fn id(&self) -> LogosSubscriptionId {
-        self.sub_id.load(Ordering::SeqCst)
+        self.lock_queue().part.sub_id
     }
 
     /// Whether this thread is executing one of this subscription's handlers.
@@ -642,15 +924,25 @@ impl SubShared {
     /// the worker has already taken still runs, and an author's unsubscription waits for it as for an
     /// event's handler.
     fn ask_runtime(&self) -> Result<bool, Failure> {
-        let route = self.route_weak.upgrade();
-        let answer = route.map_or(Ok(true), |route| route.raw_unsubscribe(self.id()));
+        let (route, id) = {
+            let g = self.lock_queue();
+            (g.part.route.upgrade(), g.part.sub_id)
+        };
+        let answer = route.map_or(Ok(true), |route| {
+            // Whoever moved a carried one has ended it there.
+            if self.carried && !route.has_sub(id, self) {
+                return Ok(true);
+            }
+            let answer = route.raw_unsubscribe(id)?;
+            if self.carried {
+                route.forget_sub(id, self);
+            }
+            Ok(answer)
+        });
         let mut g = self.lock_queue();
         g.unsubscription = Unsubscription::Open;
         if answer.is_ok() {
-            g.unsubscription = Unsubscription::Done;
-            g.overflowed = false;
-            g.runtime_end = None;
-            g.close();
+            g.end_unheard();
         }
         self.cv.notify_all();
         answer
@@ -663,13 +955,23 @@ impl SubShared {
     /// the route's release. A second one does not wait where the first may be waiting for this thread [IMPL]
     /// (Fable R1): the handler that the first waits for may itself wait for this thread, in the release of a
     /// call whose completion this is (IF l.2041). A first one waits there too: that is the author's to avoid.
-    fn unsubscribe(&self) -> Result<(), Failure> {
+    pub(crate) fn unsubscribe(&self) -> Result<(), Failure> {
+        let route_id = self.route_id();
+        if is_in_route_handler(route_id) && !self.in_own_handler() {
+            return Err(refused(
+                "unsubscribe refused inside another handler on its route (INTERFACE l.1937)",
+            ));
+        }
         let asks = {
             let mut g = self.lock_queue();
+            if g.moving.is_some() && !g.closed {
+                // The thread that moves it ends it on both handles.
+                g.end_unheard();
+                self.cv.notify_all();
+            }
             match g.unsubscription {
                 Unsubscription::Running => {
-                    return Err(Failure::new(
-                        ErrorCode::NotReady,
+                    return Err(refused(
                         "another unsubscription of this subscription is in progress",
                     ));
                 }
@@ -734,53 +1036,76 @@ impl SubShared {
             return;
         }
         let cb = self.on_end.lock().unwrap_or_else(|p| p.into_inner()).take();
-        if let Some(f) = cb {
-            let _guard = RouteCallbackGuard::enter_subscription(self);
+        if let Some(f) = cb.filter(|_| !is_silent(&self.silence)) {
+            let _guard = RouteCallbackGuard::enter_subscription(self, self.route_id());
             self.fail.guard_callback("subscription end handler", move || f(reason));
         }
     }
 
-    fn push_event(&self, bytes: Vec<u8>) {
-        let mut g = self.queue.lock().unwrap_or_else(|p| p.into_inner());
-        if g.closed || g.overflowed || g.runtime_end.is_some() {
+    /// Takes an event that came on the route `route_id`.
+    fn push_from(&self, route_id: u64, bytes: Vec<u8>) {
+        let mut g = self.lock_queue();
+        if g.is_over() {
             return;
         }
-        if g.events.len() >= self.delivery_bound {
+        let apart = g.moving.as_ref().map_or(0, |m| m.events.len());
+        if g.events.len() + apart >= self.delivery_bound {
             // [G339] Exceeded delivery bound: stop accepting, let already-queued events drain,
             // then end subscription MODULE_ERROR.
             g.overflowed = true;
             self.cv.notify_all();
             return;
         }
-        g.events.push_back(bytes);
-        self.cv.notify_one();
+        if let Some(m) = g.moving.as_mut().filter(|m| m.route_id == route_id) {
+            m.events.push_back(bytes);
+        } else if g.part.route_id == route_id {
+            g.events.push_back(bytes);
+            self.cv.notify_one();
+        }
     }
 
-    /// Records an end that the Runtime reports. False when the subscription had ended before: the
-    /// report is another one's, which has got the identifier since.
-    fn signal_runtime_end(&self, reason: ErrorCode) -> bool {
-        let mut g = self.queue.lock().unwrap_or_else(|p| p.into_inner());
-        if g.closed || g.overflowed || g.runtime_end.is_some() {
+    /// Records an end that the Runtime reports on the route `route_id`. False when the subscription had ended
+    /// before: the report is another one's, which has got the identifier since.
+    fn end_from(&self, route_id: u64, reason: ErrorCode) -> bool {
+        let mut g = self.lock_queue();
+        if g.is_over() {
+            return false;
+        }
+        if let Some(m) = g.moving.as_mut().filter(|m| m.route_id == route_id) {
+            return m.end.replace(reason).is_none();
+        }
+        if g.part.route_id != route_id {
             return false;
         }
         g.runtime_end = Some(reason);
         self.cv.notify_all();
         true
     }
+
+    #[cfg(test)]
+    fn push_event(&self, bytes: Vec<u8>) {
+        self.push_from(self.route_id(), bytes);
+    }
+
+    #[cfg(test)]
+    fn signal_runtime_end(&self, reason: ErrorCode) -> bool {
+        self.end_from(self.route_id(), reason)
+    }
 }
 
 fn subscription_delivery_loop(sub: Arc<SubShared>) {
     panic::guard_thread();
     loop {
-        let step = {
-            let mut g = sub.queue.lock().unwrap_or_else(|p| p.into_inner());
+        let (route_id, step) = {
+            let mut g = sub.lock_queue();
+            g.running = false;
             while !g.closed
                 && (!g.admitted
                     || (g.events.is_empty() && !g.overflowed && g.runtime_end.is_none()))
             {
                 g = sub.cv.wait(g).unwrap_or_else(|p| p.into_inner());
             }
-            if let Some(ev) = g.events.pop_front() {
+            let step = if let Some(ev) = g.events.pop_front() {
                 Ok(ev)
             } else if g.overflowed {
                 Err(Some(ErrorCode::Module))
@@ -788,13 +1113,16 @@ fn subscription_delivery_loop(sub: Arc<SubShared>) {
                 Err(Some(rc))
             } else {
                 Err(None)
-            }
+            };
+            g.running = true;
+            (g.part.route_id, step)
         };
         match step {
+            Ok(_) if is_silent(&sub.silence) => {}
             Ok(bytes) => {
                 let mut delivered = Ok(());
                 {
-                    let _guard = RouteCallbackGuard::enter_subscription(&sub);
+                    let _guard = RouteCallbackGuard::enter_subscription(&sub, route_id);
                     sub.fail.guard_callback("event handler", || delivered = (sub.deliver)(bytes));
                 }
                 if let Err(event) = delivered {
@@ -812,6 +1140,7 @@ fn subscription_delivery_loop(sub: Arc<SubShared>) {
             Err(None) => break,
         }
     }
+    sub.lock_queue().running = false;
 }
 
 /// Active event subscription on a [`Route`]. Unsubscribes on [`Subscription::unsubscribe`] or
@@ -847,12 +1176,6 @@ impl Subscription {
     /// handler, or an operation that re-entered the module. A first one waits there too: in a call's
     /// completion, do not unsubscribe the subscription whose handler drops that call.
     pub fn unsubscribe(&self) -> Result<(), Failure> {
-        if is_in_route_handler(self.inner.route_id) && !self.inner.in_own_handler() {
-            return Err(Failure::new(
-                ErrorCode::NotReady,
-                "unsubscribe refused inside another handler on its route (INTERFACE l.1937)",
-            ));
-        }
         self.inner.unsubscribe()
     }
 }
@@ -872,7 +1195,13 @@ struct RouteInner {
     handoff: HandoffFn,
     /// The instance's: a panic in one of the route's handlers fails it.
     fail: Arc<FailState>,
+    silence: Silence,
+    /// The end that the Runtime reported.
+    ended: OnceLock<ErrorCode>,
     on_end: Option<RouteEndCallback>,
+    /// What keeps the lease that made the handle from releasing it: its open prepared calls, and the uses that
+    /// the lease has given it to.
+    holds: Arc<AtomicUsize>,
     subs: Mutex<RouteSubs>,
     /// Keeps raw user_data pointer for `observe_end` / `observe_subscription_end` alive until
     /// `raw_release` returns (so the Runtime finishes all end callbacks before we free it!).
@@ -884,8 +1213,8 @@ struct RouteInner {
 #[derive(Default)]
 struct RouteSubs {
     /// Every subscription until the release, which waits for their handlers. The identifier of one that
-    /// is gone may be another's later.
-    all: Vec<Arc<SubShared>>,
+    /// is gone may be another's later. A carried one is taken out where it leaves the handle.
+    all: Vec<(LogosSubscriptionId, Arc<SubShared>)>,
     /// The ends reported for none of `all` while a `subscribe` runs: one may be that of the subscription
     /// it makes, which is not in `all` yet. `None` otherwise.
     early_ends: Option<BTreeMap<LogosSubscriptionId, ErrorCode>>,
@@ -936,9 +1265,12 @@ unsafe extern "C" fn route_end_trampoline(reason: LogosErrorCode, user_data: *mu
         let st = unsafe { &*user_data.cast::<RouteCbState>() };
         if let Some(inner) = st.inner.upgrade() {
             let code = ErrorCode::from_raw(reason).unwrap_or(ErrorCode::Module);
+            let _ = inner.ended.set(code);
             let _guard = RouteCallbackGuard::enter(st.route_id);
             if let Some(cb) = &inner.on_end {
-                inner.fail.guard_callback("route end handler", || cb(code));
+                if !is_silent(&inner.silence) {
+                    inner.fail.guard_callback("route end handler", || cb(code));
+                }
             }
         }
     });
@@ -958,7 +1290,7 @@ unsafe extern "C" fn route_sub_end_trampoline(
         if let Some(inner) = st.inner.upgrade() {
             let code = ErrorCode::from_raw(reason).unwrap_or(ErrorCode::Module);
             let mut subs = inner.subs.lock().unwrap_or_else(|p| p.into_inner());
-            if !subs.all.iter().any(|s| s.id() == sub_id && s.signal_runtime_end(code)) {
+            if !subs.all.iter().any(|(id, s)| *id == sub_id && s.end_from(st.route_id, code)) {
                 if let Some(ends) = &mut subs.early_ends {
                     ends.entry(sub_id).or_insert(code);
                 }
@@ -969,6 +1301,7 @@ unsafe extern "C" fn route_sub_end_trampoline(
 
 struct SubEventCbState {
     sub: Weak<SubShared>,
+    route_id: u64,
 }
 
 unsafe extern "C" fn sub_event_trampoline(
@@ -992,7 +1325,7 @@ unsafe extern "C" fn sub_event_trampoline(
             // SAFETY: `cbor_data` holds `cbor_data_len` bytes for the duration of this callback.
             unsafe { std::slice::from_raw_parts(cbor_data, cbor_data_len) }.to_vec()
         };
-        sub.push_event(bytes);
+        sub.push_from(st.route_id, bytes);
     });
 }
 
@@ -1013,10 +1346,34 @@ impl RouteInner {
             releases,
             handoff,
             fail,
+            silence: None,
+            ended: OnceLock::new(),
             on_end,
+            holds: Arc::default(),
             subs: Mutex::default(),
             cb_state: Mutex::new(None),
         }
+    }
+
+    fn lock_subs(&self) -> MutexGuard<'_, RouteSubs> {
+        self.subs.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    fn has_sub(&self, id: LogosSubscriptionId, sub: &SubShared) -> bool {
+        self.lock_subs().all.iter().any(|(i, s)| *i == id && std::ptr::eq(&raw const **s, sub))
+    }
+
+    /// Takes a carried subscription out, which has left this handle.
+    fn forget_sub(&self, id: LogosSubscriptionId, sub: &SubShared) {
+        let mut taken = None;
+        let mut g = self.lock_subs();
+        if let Some(i) =
+            g.all.iter().position(|(i, s)| *i == id && std::ptr::eq(&raw const **s, sub))
+        {
+            taken = Some(g.all.swap_remove(i));
+        }
+        drop(g);
+        drop(taken);
     }
 
     /// Waits for the handle's other operations and begins one. Refused once the release has begun,
@@ -1026,7 +1383,7 @@ impl RouteInner {
         let mut g = self.operation.lock().unwrap_or_else(|p| p.into_inner());
         loop {
             if self.released.load(Ordering::SeqCst) {
-                return Err(Failure::new(ErrorCode::NotReady, "route handle has been released"));
+                return Err(refused("route handle has been released"));
             }
             match g.thread {
                 None => {
@@ -1037,8 +1394,7 @@ impl RouteInner {
                     return Ok(operation);
                 }
                 Some(t) if t == std::thread::current().id() => {
-                    return Err(Failure::new(
-                        ErrorCode::NotReady,
+                    return Err(refused(
                         "route operation refused inside another operation on its handle \
                          (INTERFACE l.1935)",
                     ));
@@ -1054,6 +1410,11 @@ impl RouteInner {
     fn in_operation(&self) -> bool {
         let g = self.operation.lock().unwrap_or_else(|p| p.into_inner());
         g.thread == Some(std::thread::current().id())
+    }
+
+    /// Whether an operation is in progress, which another one would wait for.
+    fn is_busy(&self) -> bool {
+        self.operation.lock().unwrap_or_else(|p| p.into_inner()).thread.is_some()
     }
 
     /// Unsubscribes at the Runtime. True: the release has begun, which ends every subscription (IF l.1961)
@@ -1106,11 +1467,11 @@ impl RouteInner {
         let _inside = InOperation::enter();
         // Every subscription's handlers return before the route handle's release (IF §2.5), which ends the
         // subscription at the Runtime (IF l.1961), whatever became of an unsubscription.
-        let subs: Vec<Arc<SubShared>> = {
-            let mut g = self.subs.lock().unwrap_or_else(|p| p.into_inner());
-            std::mem::take(&mut g.all)
-        };
-        for s in subs {
+        let subs = std::mem::take(&mut self.lock_subs().all);
+        for (_, s) in subs {
+            if s.carried {
+                continue;
+            }
             s.stop();
             if s.worker.is_current() {
                 // A set closed by the subscription's own handler: a later close waits for it.
@@ -1165,16 +1526,72 @@ impl std::fmt::Debug for Route {
     }
 }
 
+/// For the lease that holds the handle.
+impl Route {
+    pub(crate) fn id(&self) -> u64 {
+        self.inner.id
+    }
+
+    /// The end that the Runtime reported.
+    pub(crate) fn ended(&self) -> Option<ErrorCode> {
+        self.inner.ended.get().copied()
+    }
+
+    /// Keeps the lease from releasing the handle until dropped.
+    pub(crate) fn hold(&self) -> Hold {
+        Hold::new(&self.inner.holds)
+    }
+
+    /// Whether nothing uses the handle: no operation, and no prepared call that is not released.
+    pub(crate) fn is_idle(&self) -> bool {
+        self.inner.holds.load(Ordering::SeqCst) == 0 && !self.inner.is_busy()
+    }
+
+    /// Whether this thread is inside an operation on the handle.
+    pub(crate) fn in_operation(&self) -> bool {
+        self.inner.in_operation()
+    }
+
+    /// Whether the handle has had a subscription that its consumer made on it, for whose handler its release waits.
+    pub(crate) fn has_own_subs(&self) -> bool {
+        self.inner.lock_subs().all.iter().any(|(_, s)| !s.carried)
+    }
+
+    /// Releases a handle that no route set holds.
+    pub(crate) fn release_unlisted(&self) {
+        self.inner.release_once(true);
+        free_sub_cbs(&self.sub_cbs);
+    }
+
+    /// A subscription that a lease carries.
+    pub(crate) fn subscribe_carried(
+        &self,
+        event_id: &CStr,
+        deliver: Deliver,
+        on_end: Option<SubscriptionEndCallback>,
+    ) -> Result<Arc<SubShared>, Failure> {
+        SubShared::start(self, event_id, MAX_SUBSCRIPTION_DELIVERIES, true, deliver, on_end)
+    }
+}
+
+/// Frees the `SubEventCbState`s of a route whose `vtable.release` has returned.
+fn free_sub_cbs(list: &Mutex<Vec<usize>>) {
+    for addr in std::mem::take(&mut *list.lock().unwrap_or_else(|p| p.into_inner())) {
+        // SAFETY: allocated by `Box::into_raw(Box::new(SubEventCbState))` and unreachable
+        // now that `vtable.release` has returned.
+        unsafe { drop(Box::from_raw(addr as *mut SubEventCbState)) };
+    }
+}
+
 impl Route {
     fn check_usable(&self) -> Result<(), Failure> {
         if is_in_route_handler(self.inner.id) {
-            return Err(Failure::new(
-                ErrorCode::NotReady,
+            return Err(refused(
                 "route operation refused inside its own handler (INTERFACE l.1934)",
             ));
         }
         if self.inner.released.load(Ordering::SeqCst) {
-            return Err(Failure::new(ErrorCode::NotReady, "route handle has been released"));
+            return Err(refused("route handle has been released"));
         }
         Ok(())
     }
@@ -1189,10 +1606,7 @@ impl Route {
     pub fn call_raw(&self, method: &str, params: &[u8]) -> Result<Vec<u8>, Failure> {
         self.check_usable()?;
         if is_on_any_module_thread() {
-            return Err(Failure::new(
-                ErrorCode::NotReady,
-                "synchronous route call refused on confined module thread",
-            ));
+            return Err(may_not_block("route call"));
         }
         let c_method = CString::new(method)
             .map_err(|_| Failure::new(ErrorCode::InvalidParams, "method contains NUL"))?;
@@ -1271,7 +1685,13 @@ impl Route {
     ) -> Result<PreparedCall, Failure> {
         // A response that `on_done` does not get is wiped either way.
         let _ = marked;
-        self.prepare(method, params, timeout_ms, OnDone::Handler(Box::new(on_done)))
+        let silence = self.inner.silence.clone();
+        let handler = Box::new(move |outcome: RawCallResult| match outcome {
+            Ok(mut bytes) if is_silent(&silence) => bytes.wipe(),
+            Err(_) if is_silent(&silence) => {}
+            outcome => on_done(outcome),
+        });
+        self.prepare(method, params, timeout_ms, OnDone::Handler(handler))
     }
 
     fn prepare(
@@ -1329,7 +1749,7 @@ impl Route {
         }
         // SAFETY: validating returned `raw_call`.
         unsafe { check_async_call_vtable(&raw_call)? };
-        preparing.register(raw_call, &mut callback)?;
+        preparing.register(raw_call, &mut callback, Some(self.hold()))?;
         Ok(PreparedCall {
             inner: Arc::new(PreparedCallInner {
                 call_id,
@@ -1384,30 +1804,31 @@ impl Route {
             Ok(b) => b,
             Err(f) => return AsyncCall::immediate_err(f),
         };
-        let waiter = AsyncWaiter::new(sensitive_resp);
-        let on_done = OnDone::Task(Arc::clone(&waiter));
-        let prep = self.prepare(method, &req_bytes, timeout_ms, on_done);
+        let begun = self.submit_async(method, &req_bytes, timeout_ms, sensitive_resp);
         if sensitive_req {
             req_bytes.wipe();
         }
-        let call = match prep {
-            Ok(c) => c,
-            Err(f) => return AsyncCall::immediate_err(f),
-        };
-        call.submit();
-        let decode: fn(&[u8]) -> Result<Resp, Failure> = if sensitive_resp {
-            |b| decode_checked_response::<Resp>(b, true)
-        } else {
-            |b| decode_checked_response::<Resp>(b, false)
-        };
-        AsyncCall {
-            call: Some(call),
-            waiter: Some(waiter),
-            immediate: None,
-            decode,
-            marked: sensitive_resp,
-            _marker: PhantomData,
+        match begun {
+            Ok(b) => {
+                AsyncCall::begun(Some(b), None, decode_as::<Resp>(sensitive_resp), sensitive_resp)
+            }
+            Err(f) => AsyncCall::immediate_err(f),
         }
+    }
+
+    /// Prepares and submits a call for an [`AsyncCall`].
+    pub(crate) fn submit_async(
+        &self,
+        method: &str,
+        params: &[u8],
+        timeout_ms: Option<u64>,
+        marked: bool,
+    ) -> Result<Submitted, Failure> {
+        let waiter = AsyncWaiter::new(marked);
+        let on_done = OnDone::Task(Arc::clone(&waiter));
+        let call = self.prepare(method, params, timeout_ms, on_done)?;
+        call.submit();
+        Ok((call, waiter))
     }
 
     /// Starts an asynchronous sensitive-response call, wrapping the response in [`Sensitive<Resp>`].
@@ -1422,24 +1843,13 @@ impl Route {
             Ok(b) => b,
             Err(f) => return AsyncCall::immediate_err(f),
         };
-        let waiter = AsyncWaiter::new(true);
-        let on_done = OnDone::Task(Arc::clone(&waiter));
-        let prep = self.prepare(method, &req_bytes, timeout_ms, on_done);
+        let begun = self.submit_async(method, &req_bytes, timeout_ms, true);
         if sensitive_req {
             req_bytes.wipe();
         }
-        let call = match prep {
-            Ok(c) => c,
-            Err(f) => return AsyncCall::immediate_err(f),
-        };
-        call.submit();
-        AsyncCall {
-            call: Some(call),
-            waiter: Some(waiter),
-            immediate: None,
-            decode: |b| decode_checked_response::<Resp>(b, true).map(Sensitive::new),
-            marked: true,
-            _marker: PhantomData,
+        match begun {
+            Ok(b) => AsyncCall::begun(Some(b), None, decode_sensitive::<Resp>, true),
+            Err(f) => AsyncCall::immediate_err(f),
         }
     }
 
@@ -1475,44 +1885,27 @@ impl Route {
         deliver: Deliver,
         on_end: Option<SubscriptionEndCallback>,
     ) -> Result<Subscription, Failure> {
+        let bound = delivery_bound.max(1);
+        let inner = SubShared::start(self, event_id, bound, false, deliver, on_end)?;
+        Ok(Subscription { inner })
+    }
+
+    /// Subscribes `sub` to `event_id` on this handle, whose release then ends it.
+    fn attach(
+        &self,
+        sub: &Arc<SubShared>,
+        event_id: &CStr,
+    ) -> Result<LogosSubscriptionId, Failure> {
         self.check_usable()?;
         // Held until the subscription is recorded, so a release finds it.
         let _operation = self.inner.begin_operation()?;
-        let bound = delivery_bound.max(1);
-        let placeholder_sub = Arc::new(SubShared {
-            route_id: self.inner.id,
-            fail: Arc::clone(&self.inner.fail),
-            sub_id: AtomicU64::new(0),
-            delivery_bound: bound,
-            route_weak: Arc::downgrade(&self.inner),
-            deliver,
-            on_end: Mutex::new(on_end),
-            end_fired: AtomicBool::new(false),
-            queue: Mutex::new(SubQueue {
-                admitted: false,
-                events: VecDeque::new(),
-                overflowed: false,
-                runtime_end: None,
-                closed: false,
-                unsubscription: Unsubscription::Open,
-            }),
-            cv: Condvar::new(),
-            worker: Arc::default(),
-        });
-        // The worker comes first, so a failure to start it leaves nothing to undo at the Runtime.
-        let sub_for_loop = Arc::clone(&placeholder_sub);
-        let handle = threads::start(format!("lcn-sub-{}", self.inner.id), move || {
-            subscription_delivery_loop(sub_for_loop);
-        })?;
-        placeholder_sub.worker.set(handle);
         // An event that arrives inside `subscribe` already reaches the queue. The worker begins with
         // it once the id is known.
-        let cb_ptr =
-            Box::into_raw(Box::new(SubEventCbState { sub: Arc::downgrade(&placeholder_sub) }));
+        let state = SubEventCbState { sub: Arc::downgrade(sub), route_id: self.inner.id };
+        let cb_ptr = Box::into_raw(Box::new(state));
         let mut sub_id: LogosSubscriptionId = 0;
-        let subs = || self.inner.subs.lock().unwrap_or_else(|p| p.into_inner());
         // The binding may end the subscription before it is recorded below (IF l.1478).
-        subs().early_ends = Some(BTreeMap::new());
+        self.inner.lock_subs().early_ends = Some(BTreeMap::new());
         // SAFETY: `self.inner.raw` passed `check_route_handle`; `event_id` is NUL-terminated.
         let r = unsafe {
             let vt = &*(*self.inner.raw).vtable;
@@ -1531,9 +1924,7 @@ impl Route {
             let failure = unsafe { read_status(r) }
                 .err()
                 .unwrap_or_else(|| Failure::module("subscribe failed"));
-            subs().early_ends = None;
-            // It was not admitted, so this stops the worker and calls no one.
-            placeholder_sub.stop();
+            self.inner.lock_subs().early_ends = None;
             // SAFETY: a failed `subscribe` does not invoke the handler (INTERFACE §2.5).
             unsafe { drop(Box::from_raw(cb_ptr)) };
             return Err(failure);
@@ -1541,16 +1932,12 @@ impl Route {
         // `sub_cbs` keeps the handler's state until the route's release has returned [SPEC INTERFACE
         // §2.5]. No path from here on frees it earlier.
         self.sub_cbs.lock().unwrap_or_else(|p| p.into_inner()).push(cb_ptr as usize);
-        placeholder_sub.sub_id.store(sub_id, Ordering::SeqCst);
-        placeholder_sub.queue.lock().unwrap_or_else(|p| p.into_inner()).admitted = true;
-        placeholder_sub.cv.notify_all();
-        let mut subs = subs();
-        subs.all.push(Arc::clone(&placeholder_sub));
+        let mut subs = self.inner.lock_subs();
+        subs.all.push((sub_id, Arc::clone(sub)));
         if let Some(reason) = subs.early_ends.take().and_then(|mut ends| ends.remove(&sub_id)) {
-            placeholder_sub.signal_runtime_end(reason);
+            sub.end_from(self.inner.id, reason);
         }
-        drop(subs);
-        Ok(Subscription { inner: placeholder_sub })
+        Ok(sub_id)
     }
 
     /// Subscribes to a typed [`Event`] on this route. An event that does not decode ends the
@@ -1560,11 +1947,7 @@ impl Route {
         on_event: impl Fn(E) + Send + Sync + 'static,
         on_end: Option<SubscriptionEndCallback>,
     ) -> Result<Subscription, Failure> {
-        let deliver: Deliver = Box::new(move |bytes| {
-            let event = decode_checked_response::<E>(&bytes, false).map_err(|_| E::EVENT_ID)?;
-            on_event(event);
-            Ok(())
-        });
+        let deliver = deliver_typed(on_event);
         self.subscribe_deliver(E::EVENT_ID, MAX_SUBSCRIPTION_DELIVERIES, deliver, on_end)
     }
 
@@ -1588,6 +1971,123 @@ impl Route {
     }
 }
 
+// What a generated client calls through ---------------------------------------------------------
+
+pub(crate) mod sealed {
+    pub trait Sealed {}
+}
+
+/// What a generated client makes its calls through: a [`Route`], or a [`RouteLease`](crate::lease::RouteLease). The
+/// arguments are what the generator knows of a method: its name, and whether its request and its response are marked.
+pub trait Callee: sealed::Sealed + Clone {
+    /// What a subscription made through it is.
+    type Subscription;
+
+    /// A blocking call.
+    fn call_typed<Req: Typed, Resp: Typed>(
+        &self,
+        method: &str,
+        request: &Req,
+        sensitive_req: bool,
+        sensitive_resp: bool,
+    ) -> Result<Resp, Failure>;
+
+    /// The same as a future.
+    fn call_async_typed<Req: Typed, Resp: Typed + 'static>(
+        &self,
+        method: &str,
+        request: &Req,
+        timeout_ms: Option<u64>,
+        sensitive_req: bool,
+        sensitive_resp: bool,
+    ) -> AsyncCall<Resp>;
+
+    /// The same with a marked response.
+    fn call_async_sensitive<Req: Typed, Resp: Typed + Wipe + 'static>(
+        &self,
+        method: &str,
+        request: &Req,
+        timeout_ms: Option<u64>,
+        sensitive_req: bool,
+    ) -> AsyncCall<Sensitive<Resp>>;
+
+    /// A call for [`PreparedCall::submit`], with a completion handler.
+    fn prepare_typed<Req: Typed, Resp: Typed + 'static>(
+        &self,
+        method: &str,
+        request: &Req,
+        timeout_ms: Option<u64>,
+        sensitive_req: bool,
+        sensitive_resp: bool,
+        on_done: impl FnOnce(Result<Resp, Failure>) + Send + 'static,
+    ) -> Result<PreparedCall, Failure>;
+
+    /// A subscription.
+    fn subscribe<E: Event + 'static>(
+        &self,
+        on_event: impl Fn(E) + Send + Sync + 'static,
+        on_end: Option<SubscriptionEndCallback>,
+    ) -> Result<Self::Subscription, Failure>;
+}
+
+impl sealed::Sealed for Route {}
+
+impl Callee for Route {
+    type Subscription = Subscription;
+
+    fn call_typed<Req: Typed, Resp: Typed>(
+        &self,
+        method: &str,
+        request: &Req,
+        sensitive_req: bool,
+        sensitive_resp: bool,
+    ) -> Result<Resp, Failure> {
+        Route::call_typed(self, method, request, sensitive_req, sensitive_resp)
+    }
+
+    fn call_async_typed<Req: Typed, Resp: Typed + 'static>(
+        &self,
+        method: &str,
+        request: &Req,
+        timeout_ms: Option<u64>,
+        sensitive_req: bool,
+        sensitive_resp: bool,
+    ) -> AsyncCall<Resp> {
+        Route::call_async_typed(self, method, request, timeout_ms, sensitive_req, sensitive_resp)
+    }
+
+    fn call_async_sensitive<Req: Typed, Resp: Typed + Wipe + 'static>(
+        &self,
+        method: &str,
+        request: &Req,
+        timeout_ms: Option<u64>,
+        sensitive_req: bool,
+    ) -> AsyncCall<Sensitive<Resp>> {
+        Route::call_async_sensitive(self, method, request, timeout_ms, sensitive_req)
+    }
+
+    fn prepare_typed<Req: Typed, Resp: Typed + 'static>(
+        &self,
+        method: &str,
+        request: &Req,
+        timeout_ms: Option<u64>,
+        sensitive_req: bool,
+        sensitive_resp: bool,
+        on_done: impl FnOnce(Result<Resp, Failure>) + Send + 'static,
+    ) -> Result<PreparedCall, Failure> {
+        let (sreq, sresp) = (sensitive_req, sensitive_resp);
+        Route::prepare_typed(self, method, request, timeout_ms, sreq, sresp, on_done)
+    }
+
+    fn subscribe<E: Event + 'static>(
+        &self,
+        on_event: impl Fn(E) + Send + Sync + 'static,
+        on_end: Option<SubscriptionEndCallback>,
+    ) -> Result<Subscription, Failure> {
+        Route::subscribe(self, on_event, on_end)
+    }
+}
+
 // RouteSet -------------------------------------------------------------------------------------
 
 /// One opened route returned by [`RouteSet::open_route`].
@@ -1597,6 +2097,20 @@ pub struct OpenedRoute {
     pub record: RouteRecord,
     /// Materialized route handle (or the materialization failure for this route).
     pub handle: Result<Route, Failure>,
+}
+
+/// Hands a release over to a confined module's thread, else to the set's service thread.
+fn handoff_to(poster: Option<&Poster>, service: &Arc<ServiceThread>) -> HandoffFn {
+    if let Some(poster) = poster {
+        let poster = poster.clone();
+        return Arc::new(move |task| poster.post_internal(task));
+    }
+    let service = Arc::clone(service);
+    Arc::new(move |task| service.post(task).is_ok())
+}
+
+fn released_binding() -> Failure {
+    refused("remote Runtime Control binding has been released")
 }
 
 fn closed_set() -> Failure {
@@ -1619,19 +2133,38 @@ pub struct OpenedRoutes {
 /// subscription, and releases every materialized route handle before `_MODULE_destroy` returns
 /// (IF l.2005).
 pub struct RouteSet {
-    rc_addr: usize,
-    handoff: HandoffFn,
     core: Arc<SetCore>,
+}
+
+/// The Runtime Control binding that a route set is over.
+pub(crate) enum RcSource {
+    /// The module's own: its address.
+    Own(usize),
+    /// One that [`RouteSet::connect_remote`] gave. Each operation holds it only while it runs.
+    Remote(Arc<RemoteBindingCore>),
+}
+
+/// One use of a set's Runtime Control binding.
+pub(crate) struct RcUse<'a> {
+    raw: *const LogosRuntimeControlBinding,
+    // In this order: the instance's use is the last to end.
+    _remote: Option<RemoteUseGuard<'a>>,
+    _binding: BindingUse<'a>,
 }
 
 /// What a set's close needs. The instance has it too, until that close is all done: the set may be gone by
 /// then, or be held by a detached lane's job.
 pub(crate) struct SetCore {
+    rc: RcSource,
+    /// A confined module's thread, where a lease's callbacks run.
+    poster: Option<Poster>,
+    handoff: HandoffFn,
     releases: Arc<ReleaseSet>,
     service: Arc<ServiceThread>,
     fail: Arc<FailState>,
     routes: Mutex<Vec<Route>>,
     sub_cbs_all: Mutex<Vec<Arc<Mutex<Vec<usize>>>>>,
+    leases: Mutex<Vec<Arc<LeaseCore>>>,
     closing: Mutex<Closing>,
     closing_done: Condvar,
 }
@@ -1672,9 +2205,8 @@ impl RouteSet {
         // SAFETY: validating Runtime Control binding.
         unsafe { check_runtime_control(rc)? };
         let service = Arc::new(ServiceThread::new("routeset"));
-        let svc_ho = Arc::clone(&service);
-        let handoff: HandoffFn = Arc::new(move |t| svc_ho.post(t).is_ok());
-        Ok(Self::with(rc, service, handoff, Arc::clone(fail)))
+        let handoff = handoff_to(None, &service);
+        Ok(Self::with(RcSource::Own(rc as usize), None, service, handoff, Arc::clone(fail)))
     }
 
     /// Creates a `RouteSet` over a confined-mode module's [`ConfinedServices`].
@@ -1686,106 +2218,56 @@ impl RouteSet {
         unsafe { check_runtime_control(rc)? };
         let poster: Poster = services.poster();
         let service = Arc::new(ServiceThread::new("routeset-confined"));
-        let svc_ho = Arc::clone(&service);
-        let handoff: HandoffFn = Arc::new(move |t| {
-            if poster.post_internal(t) {
-                true
-            } else {
-                let _ = svc_ho;
-                false
-            }
-        });
-        Ok(Self::with(rc, service, handoff, Arc::clone(fail)))
+        let handoff = handoff_to(Some(&poster), &service);
+        let own = RcSource::Own(rc as usize);
+        Ok(Self::with(own, Some(poster), service, handoff, Arc::clone(fail)))
     }
 
-    fn with(
-        rc: *const LogosRuntimeControlBinding,
+    /// Creates a `RouteSet` over a remote Runtime Control binding [ROUTE-LEASE R11]. Each operation holds the
+    /// binding only while it runs. The binding's release closes the set, which from then on answers `NOT_READY`.
+    pub fn over(binding: &RemoteBinding) -> Result<Self, Failure> {
+        let remote = &binding.core;
+        let service = Arc::new(ServiceThread::new("routeset-remote"));
+        let handoff = handoff_to(remote.poster.as_ref(), &service);
+        let source = RcSource::Remote(Arc::clone(remote));
+        let fail = Arc::clone(&remote.fail);
+        let set = Self::with(source, remote.poster.clone(), service, handoff, fail);
+        // On a refusal the drop closes the set, which has nothing yet.
+        remote.add_set(&set.core)?;
+        Ok(set)
+    }
+
+    pub(crate) fn with(
+        rc: RcSource,
+        poster: Option<Poster>,
         service: Arc<ServiceThread>,
         handoff: HandoffFn,
         fail: Arc<FailState>,
     ) -> Self {
         let core = Arc::new(SetCore {
+            rc,
+            poster,
+            handoff,
             releases: Arc::new(ReleaseSet::new()),
             service,
             fail,
             routes: Mutex::default(),
             sub_cbs_all: Mutex::default(),
+            leases: Mutex::default(),
             closing: Mutex::default(),
             closing_done: Condvar::new(),
         });
         core.fail.bindings.add_set(Arc::clone(&core));
-        RouteSet { rc_addr: rc as usize, handoff, core }
+        RouteSet { core }
     }
 
-    fn rc(&self) -> *const LogosRuntimeControlBinding {
-        self.rc_addr as *const LogosRuntimeControlBinding
-    }
-
-    /// Begins a use of the Runtime Control binding.
-    fn begin_use(&self) -> Result<BindingUse<'_>, Failure> {
-        let binding = self.core.fail.bindings.begin_use()?;
-        if self.core.is_closed() {
-            return Err(closed_set());
-        }
-        if is_in_rc_end_callback() {
-            return Err(Failure::new(
-                ErrorCode::NotReady,
-                "Runtime Control operation refused inside its own end callback (INTERFACE l.1480)",
-            ));
-        }
-        Ok(binding)
+    pub(crate) fn core(&self) -> &Arc<SetCore> {
+        &self.core
     }
 
     /// Synchronous raw Runtime Control call (refused on a confined module thread per §3.3).
     pub fn call_rc_raw(&self, method: &str, params: &[u8]) -> Result<Vec<u8>, Failure> {
-        let _binding = self.begin_use()?;
-        if is_on_any_module_thread() {
-            return Err(Failure::new(
-                ErrorCode::NotReady,
-                "synchronous Runtime Control call refused on confined module thread",
-            ));
-        }
-        let c_method = CString::new(method)
-            .map_err(|_| Failure::new(ErrorCode::InvalidParams, "method contains NUL"))?;
-        let mut out_ptr: *mut u8 = std::ptr::null_mut();
-        let mut out_len: usize = 0;
-        // SAFETY: `self.rc()` passed `check_runtime_control`.
-        let r = unsafe {
-            let vt = &*(*self.rc()).vtable;
-            let call = vt.call.expect("checked");
-            call(
-                self.rc(),
-                c_method.as_ptr(),
-                params.as_ptr(),
-                params.len(),
-                &mut out_ptr,
-                &mut out_len,
-            )
-        };
-        if r.code != ErrorCode::Ok.raw() {
-            // SAFETY: reading returned status.
-            return match unsafe { read_status(r) } {
-                Ok(()) => Err(Failure::module("Runtime Control call failed")),
-                Err(f) => Err(f),
-            };
-        }
-        let bytes = if out_len == 0 {
-            Vec::new()
-        } else if out_ptr.is_null() {
-            return Err(Failure::module("Runtime Control call returned null buffer"));
-        } else {
-            // SAFETY: `out_ptr` has `out_len` readable bytes until `release_response`.
-            unsafe { std::slice::from_raw_parts(out_ptr, out_len) }.to_vec()
-        };
-        if !out_ptr.is_null() {
-            // SAFETY: releasing Runtime Control response buffer.
-            unsafe {
-                let vt = &*(*self.rc()).vtable;
-                let rel = vt.release_response.expect("checked");
-                rel(self.rc(), out_ptr, out_len);
-            }
-        }
-        Ok(bytes)
+        self.core.call_rc(method, params, false)
     }
 
     /// Synchronous typed Runtime Control call.
@@ -1807,64 +2289,8 @@ impl RouteSet {
         timeout_ms: Option<u64>,
         on_done: impl FnOnce(RawCallResult) + Send + 'static,
     ) -> Result<PreparedCall, Failure> {
-        // Dropped after the use, as in `Route::prepare`.
-        let mut callback = None;
-        let _binding = self.begin_use()?;
-        let c_method = CString::new(method)
-            .map_err(|_| Failure::new(ErrorCode::InvalidParams, "method contains NUL"))?;
-        let preparing = self.core.releases.prepare()?;
-        let call_id = preparing.id;
-        let state = CompletionBox {
-            call_id,
-            fail: Arc::clone(&self.core.fail),
-            on_done: Some(OnDone::Handler(Box::new(on_done))),
-        };
-        let user_data = callback.insert(CallbackState::new(state)).user_data();
-        let opts = LogosAsyncOptions {
-            abi_version: LOGOS_ASYNC_CALL_ABI_VERSION,
-            struct_size: size_of::<LogosAsyncOptions>(),
-            has_timeout: timeout_ms.is_some(),
-            timeout_ms: timeout_ms.unwrap_or(0),
-        };
-        let callbacks = LogosAsyncCallbacks {
-            abi_version: LOGOS_ASYNC_CALL_ABI_VERSION,
-            struct_size: size_of::<LogosAsyncCallbacks>(),
-            complete: Some(consumer_complete_trampoline),
-            user_data,
-        };
-        let mut raw_call = LogosAsyncCall { vtable: std::ptr::null(), state: std::ptr::null_mut() };
-        // SAFETY: `self.rc()` passed `check_runtime_control`.
-        let r = unsafe {
-            let vt = &*(*self.rc()).vtable;
-            let prep = vt.prepare_call.expect("checked");
-            prep(
-                self.rc(),
-                c_method.as_ptr(),
-                params.as_ptr(),
-                params.len(),
-                &opts,
-                &callbacks,
-                &mut raw_call,
-            )
-        };
-        if r.code != ErrorCode::Ok.raw() {
-            // SAFETY: reading returned status.
-            return match unsafe { read_status(r) } {
-                Ok(()) => Err(Failure::module("Runtime Control prepare_call failed")),
-                Err(f) => Err(f),
-            };
-        }
-        // SAFETY: validating returned `raw_call`.
-        unsafe { check_async_call_vtable(&raw_call)? };
-        preparing.register(raw_call, &mut callback)?;
-        Ok(PreparedCall {
-            inner: Arc::new(PreparedCallInner {
-                call_id,
-                releases: Arc::clone(&self.core.releases),
-                handoff: Arc::clone(&self.handoff),
-                released: AtomicBool::new(false),
-            }),
-        })
+        let handler = OnDone::Handler(Box::new(on_done));
+        self.core.prepare_rc(method, params, timeout_ms, &self.core.releases, handler)
     }
 
     /// Prepares an asynchronous typed Runtime Control call.
@@ -1894,21 +2320,410 @@ impl RouteSet {
         schema_cbor: &[u8],
         on_route_end: Option<RouteEndCallback>,
     ) -> Result<Route, Failure> {
-        let _binding = self.begin_use()?;
+        let core = &self.core;
+        let rc = core.begin_use()?;
+        let route = core.make_handle(&rc, route_id, &contract_root, schema_cbor, on_route_end)?;
+        {
+            let mut g = core.routes.lock().unwrap_or_else(|p| p.into_inner());
+            // `close` marks the set before it takes this lock, so it takes every route added here.
+            if !core.is_closed() {
+                g.push(route.clone());
+                let mut lists = core.sub_cbs_all.lock().unwrap_or_else(|p| p.into_inner());
+                lists.push(Arc::clone(&route.sub_cbs));
+                return Ok(route);
+            }
+        }
+        route.inner.release_once(true);
+        Err(closed_set())
+    }
+
+    /// Establishes and materializes routes to `contract_root` via Runtime Control
+    /// `establish_route` + `materialize_route` (RUNTIME §9.3). [`open`](Self::open) takes the whole request.
+    pub fn open_route(
+        &self,
+        contract_root: [u8; 32],
+        schema_cbor: &[u8],
+        cardinality: ProviderRequirementCardinality,
+        on_route_end: Option<RouteEndCallback>,
+    ) -> Result<OpenedRoutes, Failure> {
+        let request = RouteRequest::new(contract_root, schema_cbor).cardinality(cardinality);
+        self.open(&request, on_route_end)
+    }
+
+    /// Establishes the routes that `request` asks for and makes their handles. They are the caller's to renew. A
+    /// [`lease`](Self::lease) renews one.
+    pub fn open(
+        &self,
+        request: &RouteRequest,
+        on_route_end: Option<RouteEndCallback>,
+    ) -> Result<OpenedRoutes, Failure> {
+        self.core.begin_use()?;
+        let req = request.establish(request.key()?.unwrap_or_else(fresh_request_key));
+        let (contract_root, schema_cbor) = (request.root, &request.schema);
+        let resp: EstablishRouteResponse = self.call_rc_typed("establish_route", &req)?;
+        if !resp.continuations.is_empty() {
+            return Err(Failure::module(
+                "establish_route returned continuations to a module's own binding (RUNTIME l.3020)",
+            ));
+        }
+        for rec in &resp.routes {
+            if rec.state != RouteState::Ready {
+                return Err(Failure::module(format!(
+                    "establish_route returned route {} in non-ready state",
+                    rec.route.0.as_str()
+                )));
+            }
+        }
+        let shared_end: Option<Arc<RouteEndCallback>> = on_route_end.map(Arc::new);
+        let mut opened = OpenedRoutes { partial: resp.partial, routes: Vec::new() };
+        for mut rec in resp.routes {
+            let cb: Option<RouteEndCallback> = shared_end.as_ref().map(|arc| {
+                let a = Arc::clone(arc);
+                Box::new(move |code| a(code)) as RouteEndCallback
+            });
+            let handle = self.materialize(rec.route.0.as_str(), contract_root, schema_cbor, cb);
+            rec.invocation = None;
+            opened.routes.push(OpenedRoute { record: rec, handle });
+        }
+        Ok(opened)
+    }
+
+    /// Renews a route by its `route_id` via Runtime Control `renew_route`, returning the full
+    /// [`RenewRouteResponse`] (including optional `session` renewal outcome for remote routes).
+    pub fn renew_route_response(&self, route_id: &str) -> Result<RenewRouteResponse, Failure> {
+        self.core.begin_use()?;
+        let rid = RouteId(
+            BoundedText::<1, 128>::new(route_id)
+                .map_err(|_| Failure::new(ErrorCode::InvalidParams, "invalid route_id"))?,
+        );
+        let req = RenewRouteRequest { request_key: fresh_request_key(), route: rid };
+        self.call_rc_typed("renew_route", &req)
+    }
+
+    /// Renews a route by its `route_id` via Runtime Control `renew_route`.
+    pub fn renew_route(&self, route_id: &str) -> Result<RouteRecord, Failure> {
+        self.renew_route_response(route_id).map(|resp| resp.route)
+    }
+
+    /// [SPEC INTERFACE §2.5, §5.2] Acquires a remote Runtime Control binding through the 6-arg
+    /// `connect_remote` operation. `endpoint_cbor` must encode
+    /// `logos.capability_authority.remote_binding_input`.
+    ///
+    /// It waits up to five seconds for the release of another remote binding of this instance that has begun
+    /// [ROUTE-LEASE R11]: until its end the new binding could share the old one's admission.
+    pub fn connect_remote(
+        &self,
+        endpoint_cbor: &[u8],
+        expected_contract_root: [u8; 32],
+    ) -> Result<RemoteBinding, Failure> {
+        if is_on_any_module_thread() {
+            return Err(may_not_block("connect_remote"));
+        }
+        if may_wait_here() {
+            self.core.fail.bindings.wait_for_releases(REMOTE_RELEASE_WAIT);
+        }
+        let rc = self.core.begin_use()?;
+        if endpoint_cbor.is_empty() {
+            return Err(Failure::new(
+                ErrorCode::InvalidParams,
+                "connect_remote: no endpoint bytes",
+            ));
+        }
+        let mut out_binding =
+            LogosRuntimeControlBinding { vtable: std::ptr::null(), state: std::ptr::null_mut() };
+        let mut out_admission_valid_until: u64 = 0;
+        // SAFETY: `rc.raw` passed `check_runtime_control`; all outputs are initialized per
+        // INTERFACE §2.5 and §5.2.
+        let r = unsafe {
+            let vt = &*(*rc.raw).vtable;
+            let conn = vt.connect_remote.expect("checked");
+            conn(
+                rc.raw,
+                endpoint_cbor.as_ptr(),
+                endpoint_cbor.len(),
+                &expected_contract_root,
+                &mut out_binding,
+                &mut out_admission_valid_until,
+            )
+        };
+        if r.code != ErrorCode::Ok.raw() {
+            if !out_binding.vtable.is_null()
+                || !out_binding.state.is_null()
+                || out_admission_valid_until != 0
+            {
+                return Err(Failure::module("connect_remote failed but modified outputs"));
+            }
+            // SAFETY: reading returned failure status.
+            return match unsafe { read_status(r) } {
+                Ok(()) => Err(Failure::module("connect_remote failed")),
+                Err(f) => Err(f),
+            };
+        }
+        // SAFETY: verifying `LOGOS_OK` carries no message or detail.
+        unsafe { read_status(r)? };
+        // SAFETY: validating the returned remote Runtime Control binding and matching
+        // `schema_root == expected_contract_root` without invoking `release` on rejection.
+        unsafe { check_runtime_control_with_root(&out_binding, Some(&expected_contract_root))? };
+        let admission = (out_admission_valid_until > 0).then_some(out_admission_valid_until);
+        let core = RemoteBindingCore::new(out_binding, admission, &self.core);
+        // Register while `rc` (its `BindingUse`) is still held so `Bindings::end()` cannot
+        // finish draining before seeing `core` in `remotes`.
+        if !self.core.fail.bindings.add_remote(Arc::clone(&core)) {
+            core.release_on_end();
+            return Err(refused("module instance is being destroyed"));
+        }
+        Ok(RemoteBinding { core, released: false })
+    }
+
+    /// Closes a route by its `route_id` via Runtime Control `close_route`.
+    pub fn close_route(
+        &self,
+        route_id: &str,
+        reason: Option<&str>,
+    ) -> Result<CloseRouteResponse, Failure> {
+        self.core.begin_use()?;
+        let rid = RouteId(
+            BoundedText::<1, 128>::new(route_id)
+                .map_err(|_| Failure::new(ErrorCode::InvalidParams, "invalid route_id"))?,
+        );
+        let reason_opt = match reason {
+            Some(s) => Some(Reason(
+                BoundedText::<0, 512>::new(s)
+                    .map_err(|_| Failure::new(ErrorCode::InvalidParams, "invalid reason"))?,
+            )),
+            None => None,
+        };
+        let req = CloseRouteRequest { reason: reason_opt, route: rid };
+        self.call_rc_typed("close_route", &req)
+    }
+
+    /// Releases every prepared call, ends every subscription, releases every route handle, and joins
+    /// the service thread before returning (IF l.1956-1961, l.2005). Idempotent: a later close waits for
+    /// the first one's end. It does not where the first may wait for it, which is on the first one's own
+    /// thread, in an event, end or completion handler, and on the set's service thread.
+    ///
+    /// Inside an event handler or a subscription's end handler it does not wait for the handler it runs
+    /// in. A later close from outside does.
+    ///
+    /// **Inside a completion handler of one of the set's own calls the first close is refused**, with a
+    /// line on standard error, and changes nothing: that call cannot be released there (IF l.2043). Nor can a
+    /// route inside an operation on it, a call that re-entered the module for one (IF l.1935). Close the set
+    /// from outside. A drop there leaves the close to the instance's `destroy`.
+    pub fn close(&self) {
+        self.core.close();
+    }
+}
+
+impl SetCore {
+    /// Begins a use of the Runtime Control binding.
+    pub(crate) fn begin_use(&self) -> Result<RcUse<'_>, Failure> {
+        let binding = self.fail.bindings.begin_use()?;
+        if self.is_closed() && !self.is_released() {
+            return Err(closed_set());
+        }
+        self.enter_rc(binding, false)
+    }
+
+    /// The same for a lease's `close_route`, which its set's close and its binding's release still make.
+    pub(crate) fn begin_own_use(&self) -> Result<RcUse<'_>, Failure> {
+        self.enter_rc(self.fail.bindings.begin_use()?, true)
+    }
+
+    fn enter_rc<'a>(&'a self, binding: BindingUse<'a>, own: bool) -> Result<RcUse<'a>, Failure> {
+        if is_in_rc_end_callback() {
+            return Err(refused(
+                "Runtime Control operation refused inside its own end callback (INTERFACE l.1480)",
+            ));
+        }
+        let (raw, remote) = match &self.rc {
+            RcSource::Own(address) => (*address as *const LogosRuntimeControlBinding, None),
+            RcSource::Remote(remote) => {
+                let (raw, guard) = remote.begin(own)?;
+                (raw, Some(guard))
+            }
+        };
+        Ok(RcUse { raw, _remote: remote, _binding: binding })
+    }
+
+    /// Whether the release of the set's remote binding has begun.
+    pub(crate) fn is_released(&self) -> bool {
+        matches!(&self.rc, RcSource::Remote(remote) if !remote.is_open())
+    }
+
+    /// The deadline of the admission that the set's routes are under.
+    pub(crate) fn admission(&self) -> Option<u64> {
+        match &self.rc {
+            RcSource::Own(_) => None,
+            RcSource::Remote(remote) => remote.admission,
+        }
+    }
+
+    pub(crate) fn is_silent(&self) -> bool {
+        is_silent(&self.silence())
+    }
+
+    fn silence(&self) -> Silence {
+        match &self.rc {
+            RcSource::Own(_) => None,
+            RcSource::Remote(remote) => Some(Arc::clone(&remote.silence)),
+        }
+    }
+
+    pub(crate) fn poster(&self) -> Option<&Poster> {
+        self.poster.as_ref()
+    }
+
+    pub(crate) fn fail(&self) -> &Arc<FailState> {
+        &self.fail
+    }
+
+    pub(crate) fn releases(&self) -> &Arc<ReleaseSet> {
+        &self.releases
+    }
+
+    /// [`RouteSet::call_rc_raw`]. `own`: a lease's `close_route`, which its set's close and its binding's release
+    /// still make.
+    pub(crate) fn call_rc(
+        &self,
+        method: &str,
+        params: &[u8],
+        own: bool,
+    ) -> Result<Vec<u8>, Failure> {
+        let rc = if own { self.begin_own_use()? } else { self.begin_use()? };
+        if is_on_any_module_thread() {
+            return Err(may_not_block("Runtime Control call"));
+        }
+        let c_method = CString::new(method)
+            .map_err(|_| Failure::new(ErrorCode::InvalidParams, "method contains NUL"))?;
+        let mut out_ptr: *mut u8 = std::ptr::null_mut();
+        let mut out_len: usize = 0;
+        // SAFETY: `rc.raw` passed `check_runtime_control`.
+        let r = unsafe {
+            let vt = &*(*rc.raw).vtable;
+            let call = vt.call.expect("checked");
+            call(
+                rc.raw,
+                c_method.as_ptr(),
+                params.as_ptr(),
+                params.len(),
+                &mut out_ptr,
+                &mut out_len,
+            )
+        };
+        if r.code != ErrorCode::Ok.raw() {
+            // SAFETY: reading returned status.
+            return match unsafe { read_status(r) } {
+                Ok(()) => Err(Failure::module("Runtime Control call failed")),
+                Err(f) => Err(f),
+            };
+        }
+        let bytes = if out_len == 0 {
+            Vec::new()
+        } else if out_ptr.is_null() {
+            return Err(Failure::module("Runtime Control call returned null buffer"));
+        } else {
+            // SAFETY: `out_ptr` has `out_len` readable bytes until `release_response`.
+            unsafe { std::slice::from_raw_parts(out_ptr, out_len) }.to_vec()
+        };
+        if !out_ptr.is_null() {
+            // SAFETY: releasing Runtime Control response buffer.
+            unsafe {
+                let vt = &*(*rc.raw).vtable;
+                let rel = vt.release_response.expect("checked");
+                rel(rc.raw, out_ptr, out_len);
+            }
+        }
+        Ok(bytes)
+    }
+
+    /// Prepares a Runtime Control call that `releases` tracks.
+    pub(crate) fn prepare_rc(
+        &self,
+        method: &str,
+        params: &[u8],
+        timeout_ms: Option<u64>,
+        releases: &Arc<ReleaseSet>,
+        on_done: OnDone,
+    ) -> Result<PreparedCall, Failure> {
+        // Dropped after the use, as in `Route::prepare`.
+        let mut callback = None;
+        let rc = self.begin_use()?;
+        let c_method = CString::new(method)
+            .map_err(|_| Failure::new(ErrorCode::InvalidParams, "method contains NUL"))?;
+        let preparing = releases.prepare()?;
+        let call_id = preparing.id;
+        let state = CompletionBox { call_id, fail: Arc::clone(&self.fail), on_done: Some(on_done) };
+        let user_data = callback.insert(CallbackState::new(state)).user_data();
+        let opts = LogosAsyncOptions {
+            abi_version: LOGOS_ASYNC_CALL_ABI_VERSION,
+            struct_size: size_of::<LogosAsyncOptions>(),
+            has_timeout: timeout_ms.is_some(),
+            timeout_ms: timeout_ms.unwrap_or(0),
+        };
+        let callbacks = LogosAsyncCallbacks {
+            abi_version: LOGOS_ASYNC_CALL_ABI_VERSION,
+            struct_size: size_of::<LogosAsyncCallbacks>(),
+            complete: Some(consumer_complete_trampoline),
+            user_data,
+        };
+        let mut raw_call = LogosAsyncCall { vtable: std::ptr::null(), state: std::ptr::null_mut() };
+        // SAFETY: `rc.raw` passed `check_runtime_control`.
+        let r = unsafe {
+            let vt = &*(*rc.raw).vtable;
+            let prep = vt.prepare_call.expect("checked");
+            prep(
+                rc.raw,
+                c_method.as_ptr(),
+                params.as_ptr(),
+                params.len(),
+                &opts,
+                &callbacks,
+                &mut raw_call,
+            )
+        };
+        if r.code != ErrorCode::Ok.raw() {
+            // SAFETY: reading returned status.
+            return match unsafe { read_status(r) } {
+                Ok(()) => Err(Failure::module("Runtime Control prepare_call failed")),
+                Err(f) => Err(f),
+            };
+        }
+        // SAFETY: validating returned `raw_call`.
+        unsafe { check_async_call_vtable(&raw_call)? };
+        preparing.register(raw_call, &mut callback, None)?;
+        Ok(PreparedCall {
+            inner: Arc::new(PreparedCallInner {
+                call_id,
+                releases: Arc::clone(releases),
+                handoff: Arc::clone(&self.handoff),
+                released: AtomicBool::new(false),
+            }),
+        })
+    }
+
+    /// Makes a handle on a ready route. Nobody holds it yet: whoever asked releases it.
+    pub(crate) fn make_handle(
+        &self,
+        rc: &RcUse<'_>,
+        route_id: &str,
+        contract_root: &[u8; 32],
+        schema_cbor: &[u8],
+        on_route_end: Option<RouteEndCallback>,
+    ) -> Result<Route, Failure> {
         if schema_cbor.is_empty() {
             return Err(Failure::new(ErrorCode::InvalidParams, "an empty schema"));
         }
         let c_route = CString::new(route_id)
             .map_err(|_| Failure::new(ErrorCode::InvalidParams, "route_id contains NUL"))?;
         let mut raw = LogosRouteHandle { vtable: std::ptr::null(), state: std::ptr::null_mut() };
-        // SAFETY: `self.rc()` passed `check_runtime_control`.
+        // SAFETY: `rc.raw` passed `check_runtime_control`.
         let r = unsafe {
-            let vt = &*(*self.rc()).vtable;
+            let vt = &*(*rc.raw).vtable;
             let mat = vt.materialize_route.expect("checked");
             mat(
-                self.rc(),
+                rc.raw,
                 c_route.as_ptr(),
-                &contract_root,
+                contract_root,
                 schema_cbor.as_ptr(),
                 schema_cbor.len(),
                 &mut raw,
@@ -1924,13 +2739,15 @@ impl RouteSet {
         // SAFETY: validating returned route handle.
         unsafe { check_route_handle(&raw)? };
 
-        let inner = Arc::new(RouteInner::new(
+        let mut inner = RouteInner::new(
             raw,
-            Arc::clone(&self.core.releases),
+            Arc::clone(&self.releases),
             Arc::clone(&self.handoff),
-            Arc::clone(&self.core.fail),
+            Arc::clone(&self.fail),
             on_route_end,
-        ));
+        );
+        inner.silence = self.silence();
+        let inner = Arc::new(inner);
         let (id, raw_ptr) = (inner.id, inner.raw);
         let cb_state_ptr =
             Box::into_raw(Box::new(RouteCbState { route_id: id, inner: Arc::downgrade(&inner) }));
@@ -1969,193 +2786,50 @@ impl RouteSet {
             return Err(failure);
         }
 
-        let sub_cbs = Arc::new(Mutex::new(Vec::new()));
-        let route = Route { inner, sub_cbs: Arc::clone(&sub_cbs) };
+        Ok(Route { inner, sub_cbs: Arc::default() })
+    }
+
+    fn lock_leases(&self) -> MutexGuard<'_, Vec<Arc<LeaseCore>>> {
+        self.leases.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    pub(crate) fn leases(&self) -> Vec<Arc<LeaseCore>> {
+        self.lock_leases().clone()
+    }
+
+    /// Holds a new lease. Refused once the set's close, or its binding's release, has begun.
+    pub(crate) fn add_lease(&self, lease: Arc<LeaseCore>) -> Result<(), Failure> {
         {
-            let mut g = self.core.routes.lock().unwrap_or_else(|p| p.into_inner());
-            // `close` marks the set before it takes this lock, so it takes every route added here.
-            if !self.core.is_closed() {
-                g.push(route.clone());
-                self.core.sub_cbs_all.lock().unwrap_or_else(|p| p.into_inner()).push(sub_cbs);
-                return Ok(route);
+            let mut g = self.lock_leases();
+            // Both mark themselves before they take this lock.
+            if !self.is_closed() && !self.is_released() {
+                g.push(lease);
+                return Ok(());
             }
         }
-        route.inner.release_once(true);
-        Err(closed_set())
+        Err(if self.is_released() { released_binding() } else { closed_set() })
     }
 
-    /// Establishes and materializes routes to `contract_root` via Runtime Control
-    /// `establish_route` + `materialize_route` (RUNTIME §9.3).
-    pub fn open_route(
-        &self,
-        contract_root: [u8; 32],
-        schema_cbor: &[u8],
-        cardinality: ProviderRequirementCardinality,
-        on_route_end: Option<RouteEndCallback>,
-    ) -> Result<OpenedRoutes, Failure> {
-        self.begin_use()?;
-        let req = EstablishRouteRequest {
-            access: RouteAccess { methods: None, publish_events: None, subscribe_events: None },
-            cardinality,
-            contract: SchemaCommitment { schema_root: contract_root },
-            provider: None,
-            request_key: fresh_request_key(),
-        };
-        let resp: EstablishRouteResponse = self.call_rc_typed("establish_route", &req)?;
-        if !resp.continuations.is_empty() {
-            return Err(Failure::module(
-                "establish_route returned continuations to a module's own binding (RUNTIME l.3020)",
-            ));
-        }
-        for rec in &resp.routes {
-            if rec.state != RouteState::Ready {
-                return Err(Failure::module(format!(
-                    "establish_route returned route {} in non-ready state",
-                    rec.route.0.as_str()
-                )));
-            }
-        }
-        let shared_end: Option<Arc<RouteEndCallback>> = on_route_end.map(Arc::new);
-        let mut opened = OpenedRoutes { partial: resp.partial, routes: Vec::new() };
-        for mut rec in resp.routes {
-            let cb: Option<RouteEndCallback> = shared_end.as_ref().map(|arc| {
-                let a = Arc::clone(arc);
-                Box::new(move |code| a(code)) as RouteEndCallback
-            });
-            let handle = self.materialize(rec.route.0.as_str(), contract_root, schema_cbor, cb);
-            rec.invocation = None;
-            opened.routes.push(OpenedRoute { record: rec, handle });
-        }
-        Ok(opened)
+    /// Destroy's: ends the leases while the binding may still be used.
+    pub(crate) fn end_leases(&self) {
+        self.leases().iter().for_each(|lease| lease.stop());
     }
 
-    /// Renews a route by its `route_id` via Runtime Control `renew_route`, returning the full
-    /// [`RenewRouteResponse`] (including optional `session` renewal outcome for remote routes).
-    pub fn renew_route_response(&self, route_id: &str) -> Result<RenewRouteResponse, Failure> {
-        self.begin_use()?;
-        let rid = RouteId(
-            BoundedText::<1, 128>::new(route_id)
-                .map_err(|_| Failure::new(ErrorCode::InvalidParams, "invalid route_id"))?,
-        );
-        let req = RenewRouteRequest { request_key: fresh_request_key(), route: rid };
-        self.call_rc_typed("renew_route", &req)
+    /// Destroy's last: whatever a lease has left is on no thread of the SDK's any more.
+    pub(crate) fn drop_leases(&self) {
+        let leases = std::mem::take(&mut *self.lock_leases());
+        drop(leases);
     }
 
-    /// Renews a route by its `route_id` via Runtime Control `renew_route`.
-    pub fn renew_route(&self, route_id: &str) -> Result<RouteRecord, Failure> {
-        self.renew_route_response(route_id).map(|resp| resp.route)
+    /// Lets go of a closed lease that has nothing left to do.
+    pub(crate) fn forget_lease(&self, lease: &LeaseCore) {
+        let mut g = self.lock_leases();
+        let i = g.iter().position(|l| std::ptr::eq(&raw const **l, lease));
+        let removed = i.map(|i| g.swap_remove(i));
+        drop(g);
+        drop(removed);
     }
 
-    /// [SPEC INTERFACE §2.5, §5.2] Acquires a remote Runtime Control binding through the 6-arg
-    /// `connect_remote` operation. `endpoint_cbor` must encode
-    /// `logos.capability_authority.remote_binding_input`.
-    pub fn connect_remote(
-        &self,
-        endpoint_cbor: &[u8],
-        expected_contract_root: [u8; 32],
-    ) -> Result<RemoteBinding, Failure> {
-        let _binding = self.begin_use()?;
-        if is_on_any_module_thread() {
-            return Err(Failure::new(
-                ErrorCode::NotReady,
-                "synchronous connect_remote refused on confined module thread",
-            ));
-        }
-        if endpoint_cbor.is_empty() {
-            return Err(Failure::new(
-                ErrorCode::InvalidParams,
-                "connect_remote: no endpoint bytes",
-            ));
-        }
-        let mut out_binding =
-            LogosRuntimeControlBinding { vtable: std::ptr::null(), state: std::ptr::null_mut() };
-        let mut out_admission_valid_until: u64 = 0;
-        // SAFETY: `self.rc()` passed `check_runtime_control`; all outputs are initialized per
-        // INTERFACE §2.5 and §5.2.
-        let r = unsafe {
-            let vt = &*(*self.rc()).vtable;
-            let conn = vt.connect_remote.expect("checked");
-            conn(
-                self.rc(),
-                endpoint_cbor.as_ptr(),
-                endpoint_cbor.len(),
-                &expected_contract_root,
-                &mut out_binding,
-                &mut out_admission_valid_until,
-            )
-        };
-        if r.code != ErrorCode::Ok.raw() {
-            if !out_binding.vtable.is_null()
-                || !out_binding.state.is_null()
-                || out_admission_valid_until != 0
-            {
-                return Err(Failure::module("connect_remote failed but modified outputs"));
-            }
-            // SAFETY: reading returned failure status.
-            return match unsafe { read_status(r) } {
-                Ok(()) => Err(Failure::module("connect_remote failed")),
-                Err(f) => Err(f),
-            };
-        }
-        // SAFETY: verifying `LOGOS_OK` carries no message or detail.
-        unsafe { read_status(r)? };
-        // SAFETY: validating the returned remote Runtime Control binding and matching
-        // `schema_root == expected_contract_root` without invoking `release` on rejection.
-        unsafe { check_runtime_control_with_root(&out_binding, Some(&expected_contract_root))? };
-        let core = Arc::new(RemoteBindingCore::new(out_binding, Arc::clone(&self.core.fail)));
-        // Register while `_binding` (`BindingUse`) is still held so `Bindings::end()` cannot
-        // finish draining before seeing `core` in `remotes`.
-        if !self.core.fail.bindings.add_remote(Arc::clone(&core)) {
-            core.release_on_end();
-            return Err(Failure::new(ErrorCode::NotReady, "module instance is being destroyed"));
-        }
-        Ok(RemoteBinding {
-            core,
-            admission_valid_until: (out_admission_valid_until > 0)
-                .then_some(out_admission_valid_until),
-        })
-    }
-
-    /// Closes a route by its `route_id` via Runtime Control `close_route`.
-    pub fn close_route(
-        &self,
-        route_id: &str,
-        reason: Option<&str>,
-    ) -> Result<CloseRouteResponse, Failure> {
-        self.begin_use()?;
-        let rid = RouteId(
-            BoundedText::<1, 128>::new(route_id)
-                .map_err(|_| Failure::new(ErrorCode::InvalidParams, "invalid route_id"))?,
-        );
-        let reason_opt = match reason {
-            Some(s) => Some(Reason(
-                BoundedText::<0, 512>::new(s)
-                    .map_err(|_| Failure::new(ErrorCode::InvalidParams, "invalid reason"))?,
-            )),
-            None => None,
-        };
-        let req = CloseRouteRequest { reason: reason_opt, route: rid };
-        self.call_rc_typed("close_route", &req)
-    }
-
-    /// Releases every prepared call, ends every subscription, releases every route handle, and joins
-    /// the service thread before returning (IF l.1956-1961, l.2005). Idempotent: a later close waits for
-    /// the first one's end. It does not where the first may wait for it, which is on the first one's own
-    /// thread, in an event, end or completion handler, and on the set's service thread.
-    ///
-    /// Inside an event handler or a subscription's end handler it does not wait for the handler it runs
-    /// in. A later close from outside does.
-    ///
-    /// **Inside a completion handler of one of the set's own calls the first close is refused**, with a
-    /// line on standard error, and changes nothing: that call cannot be released there (IF l.2043). Nor can a
-    /// route inside an operation on it, a call that re-entered the module for one (IF l.1935). Close the set
-    /// from outside. A drop there leaves the close to the instance's `destroy`.
-    pub fn close(&self) {
-        self.core.close();
-    }
-}
-
-impl SetCore {
     /// Whether a close has begun.
     fn is_closed(&self) -> bool {
         self.lock_closing().closer.is_some()
@@ -2194,8 +2868,11 @@ impl SetCore {
         if self.releases.completes_here() {
             return Some(["a completion handler of one of its own calls", "INTERFACE l.2043"]);
         }
-        let routes = self.routes.lock().unwrap_or_else(|p| p.into_inner());
-        let operates = routes.iter().any(|r| r.inner.in_operation());
+        let operates = {
+            let routes = self.routes.lock().unwrap_or_else(|p| p.into_inner());
+            routes.iter().any(|r| r.inner.in_operation())
+        };
+        let operates = operates || self.leases().iter().any(|l| l.operates_here());
         operates.then_some(["an operation on one of its own routes", "INTERFACE l.1935"])
     }
 
@@ -2236,17 +2913,29 @@ impl SetCore {
         };
         if first {
             self.close_first();
+        } else {
+            self.leases().iter().for_each(|lease| lease.end_with_set());
         }
-        if !self.may_be_waited_for() && self.releases.join_workers() {
+        // A lease with something left keeps the set known to the instance, whose destroy comes here again.
+        let ended = !self.may_be_waited_for() && self.releases.join_workers();
+        if ended && self.lock_leases().is_empty() {
             self.fail.bindings.remove_set(self);
+            if let RcSource::Remote(remote) = &self.rc {
+                remote.remove_set(self);
+            }
         }
     }
 
     fn close_first(&self) {
         let _first = FirstClose(self);
+        // [ROUTE-LEASE R4, R8] Its leases close with it. On a confined module's thread this waits for none of
+        // their threads.
+        let leases = self.leases();
+        leases.iter().for_each(|lease| lease.shut());
         // 1. Drain handed-off releases on service thread, then sweep remaining prepared calls.
         self.service.shutdown_and_join();
         self.releases.sweep();
+        leases.iter().for_each(|lease| lease.end_with_set());
         // 2. Release every materialized route handle (each unsubscribes its subscriptions first
         //    and waits for running handlers & end callbacks).
         let routes: Vec<Route> = {
@@ -2262,23 +2951,52 @@ impl SetCore {
             std::mem::take(&mut *g)
         };
         for list in cb_lists {
-            let addrs: Vec<usize> = {
-                let mut g = list.lock().unwrap_or_else(|p| p.into_inner());
-                std::mem::take(&mut *g)
-            };
-            for addr in addrs {
-                // SAFETY: allocated by `Box::into_raw(Box::new(SubEventCbState))` and unreachable
-                // now that `vtable.release` has returned for every route.
-                unsafe { drop(Box::from_raw(addr as *mut SubEventCbState)) };
-            }
+            free_sub_cbs(&list);
         }
     }
 }
 
+/// How long [`RouteSet::connect_remote`] waits for the end of a remote binding's release that has begun.
+const REMOTE_RELEASE_WAIT: Duration = Duration::from_secs(5);
+
+/// Whether a release or a close may wait on this thread: it is no confined module's, and nothing that such a wait
+/// may be for is below it on the stack.
+pub(crate) fn may_wait_here() -> bool {
+    !is_on_any_module_thread()
+        && !may_be_waited_for()
+        && !is_in_rc_end_callback()
+        && !crate::lease::in_callback()
+}
+
+/// How far a remote binding's release is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Release {
+    /// None has begun.
+    No,
+    /// One has begun, and no thread is at it yet: only destroy will be, if none could be started.
+    Begun,
+    /// A thread is at it.
+    Running,
+    /// The Runtime's release has returned.
+    Done,
+}
+
 struct RemoteBindingState {
     raw: *mut LogosRuntimeControlBinding,
-    released: bool,
+    release: Release,
     uses: Vec<ThreadId>,
+    /// The route sets over it.
+    sets: Vec<Arc<SetCore>>,
+    wakers: Vec<Waker>,
+}
+
+/// What a remote binding's release does with the module's handlers and callbacks.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Voice {
+    /// Its leases tell their end.
+    Tells,
+    /// None begins any more.
+    Silent,
 }
 
 /// Shared tracking core for an acquired remote Runtime Control binding so `Bindings::end()`
@@ -2288,6 +3006,9 @@ pub(crate) struct RemoteBindingCore {
     state: Mutex<RemoteBindingState>,
     done: Condvar,
     fail: Arc<FailState>,
+    poster: Option<Poster>,
+    silence: Arc<AtomicBool>,
+    admission: Option<u64>,
 }
 
 // SAFETY: Runtime Control bindings are thread-safe per INTERFACE §2.5 and §2.8; `raw` is
@@ -2302,7 +3023,7 @@ struct RemoteUseGuard<'a>(&'a RemoteBindingCore);
 impl Drop for RemoteUseGuard<'_> {
     fn drop(&mut self) {
         let me = std::thread::current().id();
-        let mut g = self.0.state.lock().unwrap_or_else(|p| p.into_inner());
+        let mut g = self.0.lock();
         if let Some(i) = g.uses.iter().position(|t| *t == me) {
             g.uses.swap_remove(i);
         }
@@ -2311,16 +3032,45 @@ impl Drop for RemoteUseGuard<'_> {
 }
 
 impl RemoteBindingCore {
-    fn new(binding: LogosRuntimeControlBinding, fail: Arc<FailState>) -> Self {
-        RemoteBindingCore {
+    /// Of a binding that `by` acquired.
+    fn new(raw: LogosRuntimeControlBinding, admission: Option<u64>, by: &SetCore) -> Arc<Self> {
+        Arc::new(RemoteBindingCore {
             state: Mutex::new(RemoteBindingState {
-                raw: Box::into_raw(Box::new(binding)),
-                released: false,
+                raw: Box::into_raw(Box::new(raw)),
+                release: Release::No,
                 uses: Vec::new(),
+                sets: Vec::new(),
+                wakers: Vec::new(),
             }),
             done: Condvar::new(),
-            fail,
+            fail: Arc::clone(&by.fail),
+            poster: by.poster.clone(),
+            silence: Arc::default(),
+            admission,
+        })
+    }
+
+    fn lock(&self) -> MutexGuard<'_, RemoteBindingState> {
+        self.state.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    fn is_open(&self) -> bool {
+        self.lock().release == Release::No
+    }
+
+    /// Begins a use of the binding. Refused once its release has begun, but for a lease's `own` `close_route`, which
+    /// that release waits for.
+    fn begin(
+        &self,
+        own: bool,
+    ) -> Result<(*const LogosRuntimeControlBinding, RemoteUseGuard<'_>), Failure> {
+        let mut g = self.lock();
+        let open = g.release == Release::No || (own && g.release != Release::Done);
+        if !open || g.raw.is_null() {
+            return Err(released_binding());
         }
+        g.uses.push(std::thread::current().id());
+        Ok((g.raw, RemoteUseGuard(self)))
     }
 
     fn with_raw<T>(
@@ -2328,84 +3078,139 @@ impl RemoteBindingCore {
         f: impl FnOnce(*const LogosRuntimeControlBinding) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
         let _binding_use = self.fail.bindings.begin_use()?;
-        let raw = {
-            let mut g = self.state.lock().unwrap_or_else(|p| p.into_inner());
-            if g.released || g.raw.is_null() {
-                return Err(Failure::new(
-                    ErrorCode::NotReady,
-                    "remote Runtime Control binding has been released",
-                ));
-            }
-            g.uses.push(std::thread::current().id());
-            g.raw as *const LogosRuntimeControlBinding
-        };
-        let _guard = RemoteUseGuard(self);
+        let (raw, _guard) = self.begin(false)?;
         f(raw)
     }
 
-    fn release_from_caller(&self) {
-        self.release_inner(false);
+    fn add_set(&self, set: &Arc<SetCore>) -> Result<(), Failure> {
+        let mut g = self.lock();
+        if g.release != Release::No {
+            return Err(released_binding());
+        }
+        g.sets.push(Arc::clone(set));
+        Ok(())
     }
 
-    pub(crate) fn release_on_end(&self) {
-        self.release_inner(true);
+    /// Takes out a set that is closed.
+    fn remove_set(&self, set: &SetCore) {
+        let mut g = self.lock();
+        let i = g.sets.iter().position(|s| std::ptr::eq(&raw const **s, set));
+        let removed = i.map(|i| g.sets.swap_remove(i));
+        drop(g);
+        drop(removed);
     }
 
-    fn release_inner(&self, from_end: bool) {
+    /// [ROUTE-LEASE R11; G1409] The binding's release. Where this thread may wait, all of it has happened when this
+    /// returns. Elsewhere it goes on in the background, [`Voice::Silent`].
+    fn release_here(self: &Arc<Self>, voice: Voice) {
+        let waits = may_wait_here();
+        {
+            let mut g = self.lock();
+            if g.release != Release::No {
+                while waits && g.release == Release::Running {
+                    g = self.done.wait(g).unwrap_or_else(|p| p.into_inner());
+                }
+                return;
+            }
+            g.release = if waits { Release::Running } else { Release::Begun };
+        }
+        if waits {
+            self.wind_down(voice, false);
+            return;
+        }
+        if voice == Voice::Tells {
+            panic::log_line(
+                "a remote Runtime Control binding was released where nothing may wait (a confined module's \
+                 thread, or inside a callback): its release ends in the background, and no handler or callback \
+                 begins any more for what was made over it. One that runs on another thread may still end. Use \
+                 `release_async` there",
+            );
+        }
+        self.be_silent();
+        // Without a thread destroy releases it.
+        let _ = self.release_on_helper(Voice::Silent);
+    }
+
+    fn release_on_helper(self: &Arc<Self>, voice: Voice) -> Result<(), Failure> {
+        let me = Arc::clone(self);
+        self.fail.bindings.start_helper("lcn-release", move || {
+            me.lock().release = Release::Running;
+            me.wind_down(voice, false);
+        })
+    }
+
+    fn be_silent(&self) {
+        self.silence.store(true, Ordering::SeqCst);
+        let sets = self.lock().sets.clone();
+        for lease in sets.iter().flat_map(|set| set.leases()) {
+            lease.be_silent();
+        }
+    }
+
+    /// Destroy's: whatever another thread left, on this one. It waits for one that is at it.
+    pub(crate) fn release_on_end(self: &Arc<Self>) {
+        {
+            let mut g = self.lock();
+            while g.release == Release::Running {
+                g = self.done.wait(g).unwrap_or_else(|p| p.into_inner());
+            }
+            if g.release == Release::Done {
+                return;
+            }
+            g.release = Release::Running;
+        }
+        self.wind_down(Voice::Silent, true);
+    }
+
+    /// The whole of it, in order, once, on a thread that may wait: the leases over the binding end, with their
+    /// routes closed by name; its route sets close; what still runs ends [SPEC INTERFACE l.3957]; then the
+    /// Runtime's release, never inside a callback of the binding [SPEC INTERFACE l.3958].
+    fn wind_down(self: &Arc<Self>, voice: Voice, at_stop: bool) {
+        if voice == Voice::Silent {
+            self.be_silent();
+        }
+        let sets = self.lock().sets.clone();
+        for lease in sets.iter().flat_map(|set| set.leases()) {
+            lease.wind_down(voice == Voice::Tells, at_stop);
+        }
+        sets.iter().for_each(|set| set.close());
         let me = std::thread::current().id();
-        let _binding_use = if from_end {
-            None
-        } else {
-            if is_in_rc_end_callback() || is_in_any_completion() {
-                let released = self.state.lock().unwrap_or_else(|p| p.into_inner()).released;
-                if !released {
-                    panic::log_line(
-                        "a remote Runtime Control binding cannot be released inside an RC or \
-                         completion callback (INTERFACE §5.2): it stays open until `destroy` \
-                         releases it",
-                    );
-                }
-                return;
-            }
-            match self.fail.bindings.begin_use() {
-                Ok(u) => Some(u),
-                // `Bindings::end()` has begun and owns sweeping every remaining `RemoteBindingCore`.
-                Err(_) => return,
-            }
-        };
         let raw = {
-            let mut g = self.state.lock().unwrap_or_else(|p| p.into_inner());
-            if !from_end && g.uses.contains(&me) {
-                if !g.released {
-                    panic::log_line(
-                        "a remote Runtime Control binding cannot be released inside `with_raw` on \
-                         the same thread (INTERFACE §5.2): it stays open until `destroy` releases \
-                         it",
-                    );
-                }
-                return;
-            }
-            if g.released {
-                return;
-            }
-            g.released = true;
+            let mut g = self.lock();
             while g.uses.iter().any(|t| *t != me) {
                 g = self.done.wait(g).unwrap_or_else(|p| p.into_inner());
             }
             g.raw
         };
-        if !from_end {
-            self.fail.bindings.remove_remote(self);
-        }
         if !raw.is_null() {
             let _inside = InOperation::enter();
-            // SAFETY: `raw` passed `check_runtime_control_with_root`, `released` transitioned
-            // `false -> true` exactly once, and all `with_raw` uses have finished.
+            // SAFETY: `raw` passed `check_runtime_control_with_root`; the release came to `Running` once, no use begins
+            // any more but a closed lease's, and all of them have finished.
             unsafe {
                 if let Some(rel) = (*(*raw).vtable).release {
                     let _ = panic::catch(|| rel(raw));
                 }
             }
+        }
+        let (sets, wakers) = {
+            let mut g = self.lock();
+            g.release = Release::Done;
+            (std::mem::take(&mut g.sets), std::mem::take(&mut g.wakers))
+        };
+        self.done.notify_all();
+        drop(sets);
+        self.fail.bindings.remove_remote(self);
+        wakers.into_iter().for_each(|w| self.fail.wake(w));
+    }
+
+    /// Whether a release is running, for as long as `until` waits for its end.
+    pub(crate) fn wait_release(&self, until: Instant) {
+        let mut g = self.lock();
+        while g.release == Release::Running {
+            let Some(left) = until.checked_duration_since(Instant::now()) else {
+                return;
+            };
+            g = self.done.wait_timeout(g, left).unwrap_or_else(|p| p.into_inner()).0;
         }
     }
 }
@@ -2422,21 +3227,24 @@ impl Drop for RemoteBindingCore {
 }
 
 /// An acquired remote Runtime Control binding returned by [`RouteSet::connect_remote`]
-/// [SPEC INTERFACE §2.5, §5.2].
+/// [SPEC INTERFACE §2.5, §5.2]. [`RouteSet::over`] makes a route set over it.
 ///
-/// Tracked by the owning module instance's bindings: dropping or releasing it invokes
-/// `vtable.release` at most once (deferred to `_MODULE_destroy()` if dropped inside an RC or
-/// completion callback), and any surviving binding is swept before `_MODULE_destroy()` or a failed
-/// `_MODULE_init()` returns.
+/// Its release does all of this, in order [ROUTE-LEASE R11; G1409]: nothing new begins over the binding; the route
+/// of each lease over it is closed by its name, and its handles are released; the leases' end callbacks run; the
+/// route sets over it close; what still runs ends; and the Runtime's release runs, at most once. Any binding that
+/// survives is released before `_MODULE_destroy()` or a failed `_MODULE_init()` returns.
+///
+/// Dropping it does the same and calls no handler and no callback any more: its owner may be half destroyed.
 pub struct RemoteBinding {
     core: Arc<RemoteBindingCore>,
-    admission_valid_until: Option<u64>,
+    /// Its release has begun by name, so the drop has nothing to do.
+    released: bool,
 }
 
 impl std::fmt::Debug for RemoteBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RemoteBinding")
-            .field("admission_valid_until", &self.admission_valid_until)
+            .field("admission_valid_until", &self.core.admission)
             .finish()
     }
 }
@@ -2455,18 +3263,80 @@ impl RemoteBinding {
     /// Verified admission deadline (Unix ms, `> 0`) for Open Admission bindings, or `None` for
     /// Mutual Runtime Enrollment bindings [SPEC INTERFACE §2.5, §5.2].
     pub fn admission_valid_until(&self) -> Option<u64> {
-        self.admission_valid_until
+        self.core.admission
     }
 
-    /// Releases this acquired binding explicitly, as dropping it does.
-    pub fn release(self) {
-        drop(self);
+    /// Releases the binding. All of it has happened when this returns.
+    ///
+    /// **On a confined module's thread use [`release_async`](Self::release_async).** There, and inside a handler, a
+    /// completion or another callback, this cannot wait: the release goes on in the background, no handler and no
+    /// callback of the module begins any more for what was made over the binding, and one line on standard error says
+    /// so. A handler that another thread has begun may still run then.
+    pub fn release(mut self) {
+        self.released = true;
+        self.core.release_here(Voice::Tells);
+    }
+
+    /// [`release`](Self::release) in the background, from any thread, with the leases' callbacks. It begins at once.
+    /// The future ends when the Runtime's release has returned. Dropping it changes nothing.
+    pub fn release_async(mut self) -> RemoteRelease {
+        self.released = true;
+        let core = Arc::clone(&self.core);
+        let first = {
+            let mut g = core.lock();
+            let first = g.release == Release::No;
+            if first {
+                g.release = Release::Begun;
+            }
+            first
+        };
+        let started = if first { core.release_on_helper(Voice::Tells) } else { Ok(()) };
+        if started.is_err() {
+            core.be_silent();
+        }
+        RemoteRelease { core, failed: started.err() }
     }
 }
 
 impl Drop for RemoteBinding {
     fn drop(&mut self) {
-        self.core.release_from_caller();
+        if !self.released {
+            self.core.release_here(Voice::Silent);
+        }
+    }
+}
+
+/// The end of a [`RemoteBinding::release_async`]. A failure says that no thread could be started: destroy releases
+/// the binding then, and no callback runs.
+pub struct RemoteRelease {
+    core: Arc<RemoteBindingCore>,
+    failed: Option<Failure>,
+}
+
+impl std::fmt::Debug for RemoteRelease {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RemoteRelease").finish()
+    }
+}
+
+impl Future for RemoteRelease {
+    type Output = Result<(), Failure>;
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        if let Some(f) = self.failed.take() {
+            return Poll::Ready(Err(f));
+        }
+        let waker = cx.waker().clone();
+        let mut g = self.core.lock();
+        if g.release == Release::Done {
+            drop(g);
+            return Poll::Ready(Ok(()));
+        }
+        // Another poll of the same task has left one that wakes the same.
+        if !g.wakers.iter().any(|w| w.will_wake(&waker)) {
+            g.wakers.push(waker);
+        }
+        Poll::Pending
     }
 }
 
@@ -2494,6 +3364,7 @@ mod tests {
         ConsumerReference, ModuleInstanceAddress, ModuleInstanceId, ModuleName,
         ModuleProviderAddress, ModuleProviderId, RuntimeInstanceId,
     };
+    use crate::runtime_control::logos::runtime_control::RouteAccess;
     use crate::runtime_control::logos::runtime_control::{
         InventoryChangedEvent, InventoryCollection, RenewalSessionContinued,
         RenewalSessionNotContinued, RenewalSessionOutcome, RenewalSessionUnconfirmed,
@@ -2595,7 +3466,7 @@ mod tests {
             }))
             .cast::<c_void>(),
         };
-        preparing.register(raw1, &mut Some(callback)).unwrap();
+        preparing.register(raw1, &mut Some(callback), None).unwrap();
         let pc1 = PreparedCall {
             inner: Arc::new(PreparedCallInner {
                 call_id: id1,
@@ -2624,7 +3495,7 @@ mod tests {
             }))
             .cast::<c_void>(),
         };
-        preparing.register(raw2, &mut Some(CallbackState::new(()))).unwrap();
+        preparing.register(raw2, &mut Some(CallbackState::new(())), None).unwrap();
         let pc2 = PreparedCall {
             inner: Arc::new(PreparedCallInner {
                 call_id: id2,
@@ -3714,7 +4585,13 @@ mod tests {
         let service = Arc::new(ServiceThread::new("mock"));
         let svc = Arc::clone(&service);
         let handoff: HandoffFn = Arc::new(move |t| svc.post(t).is_ok());
-        RouteSet::with(rc, service, handoff, Arc::default())
+        RouteSet::with(
+            RcSource::Own(&raw const *rc as usize),
+            None,
+            service,
+            handoff,
+            Arc::default(),
+        )
     }
 
     /// [SPEC INTERFACE §2.5] "It MUST NOT be invoked from an event or terminal callback for that
@@ -3948,7 +4825,7 @@ mod tests {
     /// The `prepare_call`s of the set's binding.
     fn rc_prepares(set: &RouteSet) -> &'static MockPrepares {
         // SAFETY: the set is of `owned_set`, whose binding and state are leaked.
-        unsafe { &(*(*set.rc()).state.cast::<MockControl>()).2 }
+        unsafe { &(*(*set.core.begin_use().unwrap().raw).state.cast::<MockControl>()).2 }
     }
 
     fn mock_prepare_on(
@@ -3971,11 +4848,11 @@ mod tests {
         });
         let state = (&raw const *c).cast_mut().cast::<c_void>();
         let call = LogosAsyncCall { vtable: &MOCK_CALL, state };
-        preparing.register(call, &mut Some(callback)).unwrap();
+        preparing.register(call, &mut Some(callback), None).unwrap();
         let inner = PreparedCallInner {
             call_id,
             releases: Arc::clone(&set.core.releases),
-            handoff: Arc::clone(&set.handoff),
+            handoff: Arc::clone(&set.core.handoff),
             released: AtomicBool::new(false),
         };
         (PreparedCall { inner: Arc::new(inner) }, c)
@@ -4089,7 +4966,7 @@ mod tests {
         let (set, _route, _) = leaked_set();
         let (call, c) = mock_prepare_on(set, |_| ());
         *c.in_release.lock().unwrap() = Some(Box::new(|| set.close()));
-        assert!((set.handoff)(Box::new(move || closes_again(set))));
+        assert!((set.core.handoff)(Box::new(move || closes_again(set))));
         let first = on_a_thread(|| set.close());
         assert_eq!(
             first.recv_timeout(HUNG),
@@ -5256,7 +6133,7 @@ mod tests {
         {
             let line = "logos-sdk: a route set was dropped inside an operation on one of its own routes \
                         (INTERFACE l.1935): it stays open until `destroy` closes it";
-            assert_eq!(lines, [line; 3]);
+            assert_eq!(lines, [line; 2]);
             return;
         }
         let cases = [
@@ -5308,7 +6185,11 @@ mod tests {
                 }
             });
             assert_eq!(operated.recv_timeout(HUNG), Ok(true), "{case}");
-            if case != "a call, closed elsewhere" {
+            if case == "a refused subscription's handler" {
+                // It is dropped after the operation.
+                assert!(core.is_closed());
+                assert_eq!(m.released.load(Ordering::SeqCst), 1);
+            } else if case != "a call, closed elsewhere" {
                 assert!(!core.is_closed());
                 let handed_off = case == "a release that a handler hands off";
                 assert_eq!(m.released.load(Ordering::SeqCst), usize::from(handed_off));
@@ -5512,6 +6393,7 @@ mod tests {
         struct MockConnect {
             mode: AtomicU8,
             remote_releases: AtomicUsize,
+            released_on: Mutex<Option<std::thread::ThreadId>>,
             saw_endpoint: Mutex<Vec<u8>>,
             saw_root: Mutex<[u8; 32]>,
         }
@@ -5578,6 +6460,7 @@ mod tests {
         unsafe extern "C" fn remote_release(binding: *mut LogosRuntimeControlBinding) {
             // SAFETY: `state` points to `MockConnect` for the test duration.
             let m = unsafe { &*(*binding).state.cast::<MockConnect>() };
+            *m.released_on.lock().unwrap() = Some(std::thread::current().id());
             m.remote_releases.fetch_add(1, Ordering::SeqCst);
         }
         unsafe extern "C" fn mock_connect(
@@ -5659,6 +6542,7 @@ mod tests {
         let st = MockConnect {
             mode: AtomicU8::new(0),
             remote_releases: AtomicUsize::new(0),
+            released_on: Mutex::default(),
             saw_endpoint: Mutex::default(),
             saw_root: Mutex::new([0; 32]),
         };
@@ -5730,35 +6614,28 @@ mod tests {
             "subsequent Drop/release must not double-release"
         );
 
-        // 6: Releasing a RemoteBinding inside an RC end callback or async completion callback
-        // (IFC-0506) must NOT invoke `vtable.release` re-entrantly; `Bindings::end()` sweeps it.
+        // 6: A RemoteBinding released inside an RC end callback or an async completion callback (IFC-0506) is
+        // released on another thread, once.
         let set_cb = mock_set(&rc);
         let cb_rc = set_cb.connect_remote(&[0xA0], REMOTE_ROOT).expect("cb rc");
         let cb_comp = set_cb.connect_remote(&[0xA0], REMOTE_ROOT).expect("cb comp");
+        let elsewhere = |n: usize| {
+            until("the release", || st.remote_releases.load(Ordering::SeqCst) == n);
+            let on = st.released_on.lock().unwrap().take();
+            assert_ne!(on, Some(std::thread::current().id()), "released inside a callback");
+        };
         {
             let _g = crate::service::RcEndCallbackGuard::enter();
             drop(cb_rc);
-            assert_eq!(
-                st.remote_releases.load(Ordering::SeqCst),
-                4,
-                "must not release inside RC end callback"
-            );
+            elsewhere(5);
         }
         {
             let _g = CompletionGuard::enter(99);
             cb_comp.release();
-            assert_eq!(
-                st.remote_releases.load(Ordering::SeqCst),
-                4,
-                "must not release inside completion callback"
-            );
+            elsewhere(6);
         }
         end_the_instance(&set_cb.core.fail);
-        assert_eq!(
-            st.remote_releases.load(Ordering::SeqCst),
-            6,
-            "Bindings::end() must sweep both deferred remote bindings exactly once"
-        );
+        assert_eq!(st.remote_releases.load(Ordering::SeqCst), 6, "released again");
     }
 
     /// [SPEC RUNTIME §9.3.13] `renew_route_response` decodes optional `? session`
