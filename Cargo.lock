@@ -113,6 +113,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "watch-confined-module"
+version = "0.2.0"
+dependencies = [
+ "logos-sdk",
+]
+
+[[package]]
 name = "watch-module"
 version = "0.2.0"
 dependencies = [

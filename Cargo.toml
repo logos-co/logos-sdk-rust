@@ -18,6 +18,7 @@ members = [
     "tests/modules/coverage-module",
     "tests/modules/conform-probe-module",
     "tests/modules/watch-module",
+    "tests/modules/watch-confined-module",
 ]
 
 [workspace.package]

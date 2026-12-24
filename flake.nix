@@ -202,7 +202,7 @@
                 cp target/release/sdk-checks $out/bin/
                 cp target/release/libabi_probe${dylib} $out/lib/
                 cp target/release/libgoldens${dylib} target/release/libgoldens.a $out/lib/
-                for m in meter_module sensor_module shapes_module tuner_module metrics_only_module idle_module coverage_module conform_probe_module watch_module; do
+                for m in meter_module sensor_module shapes_module tuner_module metrics_only_module idle_module coverage_module conform_probe_module watch_module watch_confined_module; do
                   cp target/release/lib''${m}${dylib} $out/lib/
                 done
                 sed -n 's/.*native-static-libs: //p' native.txt | tail -1 > $out/lib/goldens-native-libs.txt
@@ -292,10 +292,18 @@
               $g render --out sdk-rc --sdk-path crate $d/logos_runtime_control.lcnbd
               $g render --async-api --out async-probe $d/conform_probe_module.lcnbd
               $g render --async-api --out async-sensor $d/sensor_module.lcnbd
+              # The stand-in's consumer has no committed description.
+              ${lcnCommon}/bin/lcn-common describe --out:watch-desc \
+                ${common}/logos_sdk_common/testing/fixtures/watch_module.cddl
+              $g render --out $out/watch watch-desc/watch_module.lcnbd
+              $g render --async-api --out async-watch watch-desc/watch_module.lcnbd
               install -Dm644 sdk/logos_types.rs $out/sdk/logos_types.rs
               install -Dm644 sdk-rc/logos_runtime_control_types.rs $out/sdk/logos_runtime_control_types.rs
               install -Dm644 async-probe/conform_probe_module_module.rs $out/async/conform_probe_module_module.rs
               install -Dm644 async-sensor/sensor_module_module.rs $out/async/sensor_module_module.rs
+              for f in watch_module_module.rs watch_module.exports watch_module.map; do
+                install -Dm644 async-watch/$f $out/async-watch/$f
+              done
               install -Dm644 $out/goldens/lcn_NS_description/lcn_NS_description_types.rs \
                 $out/gen/lcn_NS_description_types.rs
             ''
@@ -320,6 +328,9 @@
                 "conform_probe_module --async-api exports"
               same $r/async/sensor_module_module.rs ${./tests/modules/sensor-module/src/generated/sensor_module_module.rs} \
                 "sensor_module --async-api exports"
+              same $r/watch ${./tests/modules/watch-module/src/generated} "watch_module"
+              same $r/async-watch ${./tests/modules/watch-confined-module/src/generated} \
+                "watch_module --async-api exports"
               same $r/gen/lcn_NS_description_types.rs \
                 ${./crates/logos-sdk-gen/src/generated/lcn_NS_description_types.rs} \
                 "the description reader renders itself (G602)"
@@ -562,6 +573,15 @@
                 $c consumer "$lib/libwatch_module${dylib}" --module:watch_module \
                   --provider:"$lib/libmeter_module${dylib}" --provider-module:meter_module \
                   --delivery-bound
+                # [G1400-G1413] logos-sdk-common's docs/ROUTE-LEASE.md, R10.
+                lease() {
+                  echo "== consumer $1 -> meter_module: --$2"
+                  $c consumer "$lib/lib$1${dylib}" --module:watch_module \
+                    --provider:"$lib/libmeter_module${dylib}" --provider-module:meter_module "--$2"
+                }
+                lease watch_module lease
+                lease watch_module lease-remote
+                lease watch_confined_module lease-confined
               } 2>&1 | tee report.txt
               mkdir -p $out
               cp report.txt $out/
@@ -738,6 +758,10 @@
                   --lang rust --placement direct ${floorFlag}
                 logos-module-check "$lib/libwatch_module${dylib}" \
                   --exports "${./tests/modules/watch-module/src/generated}/watch_module.${ext}" \
+                  --lang rust --placement direct ${floorFlag}
+                logos-module-check "$lib/libwatch_confined_module${dylib}" \
+                  --exports "${./tests/modules/watch-confined-module/src/generated}/watch_module.${ext}" \
+                  --async-api-symbol logos_watch_module_MODULE_async_api \
                   --lang rust --placement direct ${floorFlag}
               } 2>&1 | tee report.txt
               mkdir -p $out

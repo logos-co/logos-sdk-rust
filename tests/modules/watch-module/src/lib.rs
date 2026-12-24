@@ -2,7 +2,8 @@
 //!
 //! Consumes `meter_module` through `logos_sdk::consumer::RouteSet` and the generated
 //! `meter_module_client::Client`, proving all 5 `standin` end-report orders and G339's
-//! 1024-event delivery bound under `lcn-conform consumer --delivery-bound`.
+//! 1024-event delivery bound under `lcn-conform consumer --delivery-bound`. Its route lease
+//! (`leased.rs`) is for `--lease` and `--lease-remote`.
 
 #[rustfmt::skip]
 #[path = "generated/watch_module_types.rs"]
@@ -25,8 +26,12 @@ pub mod meter_module_client;
 pub type Hooks = logos_sdk::provider::SharedHooks<watch_module_provider::Runtime<imp::Watch>>;
 
 #[forbid(unsafe_code)]
+#[path = "leased.rs"]
+mod leased;
+
+#[forbid(unsafe_code)]
 mod imp {
-    use super::meter_module_client::Client as MeterClient;
+    pub(crate) use super::meter_module_client::Client as MeterClient;
     use super::meter_module_types::meter::{ChangedEvent, ReadRequest};
     use super::watch_module_provider::Provider;
     use super::watch_module_types::watch::{ProbeRequest, ProbeResponse};
@@ -42,7 +47,7 @@ mod imp {
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
-    const PENDING: u32 = 255;
+    pub(crate) const PENDING: u32 = 255;
 
     #[derive(Debug)]
     struct CallSlot {
@@ -53,14 +58,14 @@ mod imp {
     }
 
     #[derive(Debug)]
-    struct Counters {
+    pub(crate) struct Counters {
         held: AtomicBool,
         holding: AtomicUsize,
-        heard: AtomicUsize,
-        last: AtomicU64,
+        pub(crate) heard: AtomicUsize,
+        pub(crate) last: AtomicU64,
         done: [AtomicUsize; 16],
         ends: [AtomicUsize; 16],
-        sub_ends: [AtomicUsize; 16],
+        pub(crate) sub_ends: [AtomicUsize; 16],
     }
 
     impl Counters {
@@ -76,7 +81,7 @@ mod imp {
             })
         }
 
-        fn bump(arr: &[AtomicUsize; 16], code: u32) {
+        pub(crate) fn bump(arr: &[AtomicUsize; 16], code: u32) {
             let idx = (code as usize).min(15);
             arr[idx].fetch_add(1, Ordering::SeqCst);
         }
@@ -115,6 +120,7 @@ mod imp {
         routes: Mutex<Vec<(Option<Route>, String)>>,
         calls: Mutex<Vec<Arc<CallSlot>>>,
         subs: Mutex<Vec<Subscription>>,
+        leased: super::leased::Leased,
     }
 
     fn parse_hex(s: &str) -> Result<Vec<u8>, String> {
@@ -134,11 +140,11 @@ mod imp {
         Ok(out)
     }
 
-    fn code_of(f: &Failure) -> u32 {
+    pub(crate) fn code_of(f: &Failure) -> u32 {
         f.code().raw().0 as u32
     }
 
-    fn answer(code: u32, value: u64, note: impl Into<String>) -> ProbeResponse {
+    pub(crate) fn answer(code: u32, value: u64, note: impl Into<String>) -> ProbeResponse {
         let mut s = note.into();
         if s.len() > 512 {
             let mut end = 512;
@@ -283,14 +289,20 @@ mod imp {
             }
             let all = words[2..].contains(&"all");
             let noopen = words[2..].contains(&"noopen");
+            let endpoint = words[2..].iter().find_map(|w| w.strip_prefix("remote:")).unwrap_or("");
+            let endpoint = parse_hex(endpoint).map_err(|e| {
+                Failure::new(ErrorCode::InvalidParams, format!("the endpoint: {e}"))
+            })?;
             let set = RouteSet::new(init.services)?;
+            let counters = Counters::new();
             let watch = Watch {
                 set,
                 root,
                 schema,
                 all,
                 state_dir,
-                counters: Counters::new(),
+                leased: super::leased::Leased::new(Arc::clone(&counters), endpoint),
+                counters,
                 routes: Mutex::new(Vec::new()),
                 calls: Mutex::new(Vec::new()),
                 subs: Mutex::new(Vec::new()),
@@ -316,6 +328,7 @@ mod imp {
                     let _ = s.unsubscribe();
                 }
             }
+            self.leased.end();
             self.set.close();
             let summary = format!(
                 "{}\n{}\n",
@@ -494,6 +507,7 @@ mod imp {
                     Ok(answer(0, 0, ""))
                 }
                 16 => self.prepared(&request, true),
+                40..=54 => self.leased.probe(&self.set, self.root, &self.schema, &request),
                 other => Err(Failure::new(ErrorCode::InvalidParams, format!("no op {other}"))),
             }
         }
