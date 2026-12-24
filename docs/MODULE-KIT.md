@@ -178,6 +178,7 @@ Every ABI entry, trampoline, lane worker, executor task, publisher, and service 
 - Create a `RouteSet` from `init.services` (`RouteSet::new` / `RouteSet::new_confined`).
 - Open routes with `set.open_route(contract_root, schema_cbor, cardinality, on_route_end)` and
   wrap each `Route` in the generated `<stem>_client::Client::new(route)`.
+  A route ends some day; a **route lease** keeps one usable (below).
 - Operations on one `Route` are serialized (IF §2.8), clones of it included: one waits for another
   thread's, and a synchronous call holds the route until it returns. Use one `Route` per thread for
   calls that should run at once. `release()` waits for the operation in progress and refuses the others.
@@ -260,6 +261,91 @@ Every ABI entry, trampoline, lane worker, executor task, publisher, and service 
 - `PreparedCall` and `AsyncCall<T>` handle all four INTERFACE §2.9.1 release cases automatically
   (including dropping inside a completion callback via hand-off, wiping unconsumed marked results,
   and sweeping forgotten calls on `RouteSet::close()`).
+
+### Route leases
+
+A route ends: its authority expires, its session or its connection is lost. `logos_sdk::lease` keeps one route
+usable instead, under the rules that every SDK shares: logos-sdk-common's `docs/ROUTE-LEASE.md` (R1-R12).
+
+```rust
+use logos_sdk::lease::RouteRequest;
+
+let lease = set
+    .lease(RouteRequest::new(meter_root, meter_schema))
+    .on_replaced(|r| eprintln!("another handle, on a new route: {}", r.reopened))
+    .start()?;
+let meter = meter_module_client::Client::new(lease.clone());
+let reading = meter.read(&ReadRequest { channel: 1 })?; // may renew, or open a new route, first
+let changes = meter.subscribe_changed_event(|ev| changed(ev), None)?;
+```
+
+- **Making one.** A `RouteRequest` names the contract, and with its methods the provider, the access, the cardinality
+  and the request key, which is for the first open only. `start` asks the Runtime nothing: the route opens at the
+  first use. `clock` is for tests: a wall clock and one that is never set, of which the smaller rest counts (R3).
+  A `RouteLease` is `Clone`, `Send` and `Sync`. The set closes it with itself, and so does the drop of the last
+  clone and the last subscription made through it.
+- **Calls.** The generated client takes a lease where it takes a `Route`. When the handle refused the call with
+  `NOT_AUTHORISED` or `NOT_READY`, which means that the provider never saw it, the lease makes it once more on
+  another handle (R7). Any other failure is yours: the provider may have run the call. `prepare_<m>` prepares one
+  call on one handle, which is not made again.
+- **By hand.** `lease.route_for(needs)` gives a handle for one use that takes `needs`, or for any use when that is
+  zero: do not keep it. `lease.call(needs, |route| …)` runs the closure on it, and once more on another one after a
+  failure that `retry_is_safe` allows. The handle is taken before the closure runs, so that may begin a renewal.
+- **Renewal.** It is due when less than a tenth of the validity, or 5 s, is left, and runs at the next use: nothing
+  renews from a timer. It keeps the handle and its subscriptions wherever the Runtime applied it to them. After a
+  renewal that failed or gained nothing the lease waits a quarter of what is left before the next one, and the handle
+  serves meanwhile. Only when a renewal was refused and the handle is gone does it open a new route (R4). One renewal
+  runs at a time, and serves every use that waits for it.
+- **Subscriptions.** One made through the lease lasts as long as the lease: at a new handle the lease moves it there,
+  then calls `on_replaced`. Events that wait for your handler stay, in order. Its end handler hears only the
+  subscription's own end or the lease's, never a handle's. An event may come twice at a new handle, and nothing is
+  replayed: read the state again where that matters. What you subscribed on a handle yourself you move in
+  `on_replaced`.
+- **A module that only listens** makes no calls, so nothing renews for it. Call `lease.renew_if_due()` about once a
+  second from a thread of yours, and act on its failure: it is the only sign that the lease has nothing for you.
+  `renew_now()` renews although nothing is due, for a provider that ends an admission without traffic. `left()` is
+  what the handle still has, or `None` when there is no live one.
+- **Callbacks** run one at a time and never under the lease's lock: on the module thread in confined mode; else on
+  the thread of the use that found them due, or on a thread of the lease's where that one must not wait. In
+  `on_replaced` a use of the lease gets the new handle and renews nothing. Each may close the lease, and
+  `on_replaced` and `on_end` may close the set. Handlers of a carried subscription, its end handler included, run on
+  the subscription's own thread, in confined mode too. Give each of them a `Weak` of what holds the lease.
+- **A call inside a handler of the lease's own route** is refused for that handle, and made on another one: each
+  costs a renewal, a handle and a move. When the Runtime refuses the renewal, the call fails, and no second route is
+  opened. Make the call after the handler. `<m>_async` waits for that by itself: made in a handler, it begins when it
+  is polled.
+- **Closing.** `lease.close()` releases the handles and closes the route by its name. From a callback or a handler,
+  and on a module thread, it returns at once and the rest ends in the background; `close_async()` tells when. No
+  callback hears it.
+
+**In confined mode** nothing may block the module thread:
+
+- `meter.read_async(&request, Some(timeout_ms)).await` waits for a handle that has `timeout_ms` left, which is the
+  call's deadline too, and is made again as above. Give a deadline: a call that outlives its handle ends with
+  `TRANSPORT_ERROR`. One longer than the route's validity can never be met, and answers `NOT_READY`.
+- `lease.route_for(needs)` never waits there: it gives the current handle while that has the time, and else answers
+  `NOT_READY` while the renewal, or the first open, runs behind it. `route_async` waits for it. The blocking calls
+  and `renew_now` are refused with `NOT_READY` and start nothing; `renew_now_async` and `renew_if_due_async` have the
+  renewal's answer. `renew_if_due` only begins it.
+- `lease.close_async().await` ends when nothing of the lease runs any more.
+- Make the set with `RouteSet::new_confined(&services)`. The module's stop waits for a handle that is being made,
+  also when nobody closed the lease.
+
+**Over a remote binding** (`set.connect_remote(…)`, then `RouteSet::over(&binding)`), a lease ends with the binding
+(R11) and never gets a new admission by itself: connect again, make a new lease, and read your state again.
+
+- It ends with `NOT_AUTHORISED` when the admission's deadline is reached, or when a renewal and an open were both
+  refused and the handle has ended; with `NOT_READY` when the binding is released. Each subscription's end handler
+  runs first, then `on_end`, once. Every later use answers the same code.
+- `binding.release()` does it all before it returns: it ends the leases, closes their routes, runs those callbacks,
+  closes the sets over the binding, waits for what still runs, and gives the binding back.
+- **On a confined module's thread, release with `release_async()`.** There, and inside a handler or a callback,
+  `release()` cannot wait. It goes on in the background, calls no handler and no callback of yours any more, and
+  writes one line on standard error. A drop of the binding calls none anywhere.
+- `connect_remote` waits up to 5 s for a release that still runs in the background, or it would get the admission
+  that the release is about to give up.
+- Under Mutual Runtime Enrollment there is no deadline: once the connection is lost each use fails with
+  `TRANSPORT_ERROR`, and the lease goes on.
 
 ## 8. Packaging & Checks
 

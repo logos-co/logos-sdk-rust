@@ -129,11 +129,13 @@ Section numbers are those of the specifications at `513c8faa`.
 | `crates/logos-sdk/src/module.rs`, `bindings.rs` | The `Hooks` trait the exported symbols call; `Unimplemented`; the Runtime's bindings. |
 | `crates/logos-sdk/src/provider.rs` | Shared mode: `SharedHooks`, `ModuleInit`, `Services`. |
 | `crates/logos-sdk/src/async_provider.rs`, `executor.rs`, `lanes.rs`, `service.rs`, `threads.rs` | Confined mode: `ConfinedHooks`, `Invocation`, the single-thread executor and publisher, blocking lanes, the service thread. |
-| `crates/logos-sdk/src/consumer.rs` | `RouteSet`, `Route`, `Subscription`, `PreparedCall`, `AsyncCall<T>`, request keys. |
+| `crates/logos-sdk/src/consumer.rs` | `RouteSet`, `Route`, `Subscription`, `PreparedCall`, `AsyncCall<T>`, `RemoteBinding`, request keys. |
+| `crates/logos-sdk/src/lease_term.rs` | A route lease's decisions as plain values, without I/O: what is left on two clocks, when a renewal is due, the pause, what an answer means. |
+| `crates/logos-sdk/src/lease.rs` | `RouteLease`, its futures and its subscriptions. `lease_mock.rs` and `lease_tests.rs` are its tests, against a mock Runtime. |
 | `crates/logos-sdk/src/generated/` | The vendored common description and the rendered common and Runtime Control types. |
 | `crates/logos-sdk/tests/` | Both modes entered through their ABI hooks against a mock Runtime; the panic-hook tests and their abort probe (`examples/panic_abort.rs`). |
 | `crates/logos-sdk-gen/src/` | `main.rs` (CLI), `read.rs` and `reader.rs` (the description reader, itself rendered into `generated/`), `rules.rs` (the rule for each name), `model.rs`, `rust.rs`, `provider_gen.rs`, `client_gen.rs`, `names.rs`. |
-| `tests/modules/*` | Nine test modules, each a `cdylib`: shared mode `meter`, `shapes`, `tuner` (live configuration), `metrics-only`, `idle`, `coverage`, `watch` (a consumer); confined mode with `_MODULE_async_api` `sensor` and `conform-probe`. |
+| `tests/modules/*` | Ten test modules, each a `cdylib`: shared mode `meter`, `shapes`, `tuner` (live configuration), `metrics-only`, `idle`, `coverage`, `watch` (a consumer, with a route lease); confined mode with `_MODULE_async_api` `sensor`, `conform-probe` and `watch-confined` (a route lease on a module's thread). |
 | `tests/goldens`, `tests/goldens-2021`, `tests/sdk-path`, `tests/sdk-reexport` | The renderer's output for every packaged description, compiled in editions 2024 and 2021 and under `--sdk-path`. |
 | `tests/abi-probe`, `tests/c` | A test library with C entries over the runtime, and C hosts (`abi_host.c`, `exports_host.c`). |
 | `tests/hosted/test_hosted.py` | The end-to-end run under `logosd`, `logosctl` and `logos-module-host`. |
@@ -149,7 +151,7 @@ Section numbers are those of the specifications at `513c8faa`.
 
 ### Cargo Workspace
 
-The workspace (`Cargo.toml`, resolver 3) has 17 members: the two crates, `tools/sdk-checks`, the four golden crates, `tests/abi-probe`, and the nine test modules. Shared settings:
+The workspace (`Cargo.toml`, resolver 3) has 18 members: the two crates, `tools/sdk-checks`, the four golden crates, `tests/abi-probe`, and the ten test modules. Shared settings:
 
 - Edition 2024; `rust-version = "1.85"` (edition 2024's first release); licence `MIT OR Apache-2.0`; every crate is version `0.1.0` (release tags are separate, up to `v0.1.5`).
 - `panic = "unwind"` in both the release and dev profiles, so the SDK's catch can keep the failed state (§7.3).
@@ -319,8 +321,10 @@ sequenceDiagram
 A module that consumes another contract opens routes through Runtime Control (RUNTIME §7.5, §9.3.13):
 
 - `RouteSet::new(services)` (or `new_confined`) wraps the module's Runtime Control binding.
-- `open_route(contract_root, schema_cbor, cardinality, on_route_end)` calls `establish_route` with a fresh `request_key` and then `materialize_route` for each route, giving `Route` handles. The author supplies the contract root and schema bytes. `renew_route` and `close_route` are explicit; this SDK has no automatic route lease (§8).
-- A rendered `Client::new(route)` gives typed `<m>`, `<m>_async`, `prepare_<m>` and `subscribe_<event>`.
+- `open_route(contract_root, schema_cbor, cardinality, on_route_end)` calls `establish_route` with a fresh `request_key` and then `materialize_route` for each route, giving `Route` handles. The author supplies the contract root and schema bytes. `renew_route` and `close_route` are explicit.
+- `set.lease(RouteRequest)` gives a `RouteLease`, which keeps one route usable under `logos-sdk-common`'s ROUTE-LEASE.md (R1–R12): it renews, moves its subscriptions to a new handle, and opens the route again once it is gone.
+- A rendered `Client::new(on)` gives typed `<m>`, `<m>_async`, `prepare_<m>` and `subscribe_<event>` over a `Route` or a `RouteLease` (the sealed trait `Callee`).
+- `connect_remote(endpoint, root)` gives a `RemoteBinding`, and `RouteSet::over(&binding)` a set over it. The binding's release ends its leases and closes its sets first.
 
 Calls go through the materialized route's own functions, not through Runtime Control: Runtime Control establishes and renews the route, and the request and response travel over the route to the provider (a direct call, or the local or remote transport the Runtime selected). A request key is `rs-` followed by 128 random bits from the operating system (`arc4random_buf` on Apple, Android and the BSDs, `getentropy` on Linux), with a counter and clock fallback.
 
@@ -360,6 +364,7 @@ The exported functions are `extern "C"`, not `"C-unwind"`. Since Rust 1.81 a pan
 - **Posting.** `Poster` (`Send + Clone`) posts closures onto the module thread; posts are refused after destroy.
 - **Blocking lanes** run blocking work off the module thread: named pools `lcn-lane-<name>-<i>` with `workers` (default 2), `queue_bound` (default 64), `Wait` or `Refuse` when full, and `Join` or `Detach` at close.
 - **Consumers.** Each subscription gets its own delivery thread `lcn-sub-<id>`, with a queue of 1,024 events. `AsyncCall<T>` is a runtime-neutral future: it works on the confined executor, `tokio`, or any `Waker`-based executor. A synchronous route call from the confined module thread is refused with `NOT_READY`, so the module thread never blocks on another module.
+- **Route leases.** One renewal or open runs at a time. A use that may block runs it on its own thread. On a module thread it is a prepared Runtime Control call, and `materialize_route`, which has no asynchronous form, runs on a thread that the instance knows and its stop waits for. `on_replaced` and `on_end` run on the module thread in confined mode, and never under a lock of the SDK's.
 - The SDK has no async-runtime dependency; the confined executor is its own.
 
 ### 7.5 FFI & ABI Boundaries
@@ -391,7 +396,7 @@ Each phone library gets common's `mobile-audit` instead of `logos-module-check`:
 | Hook-level tests (`crates/logos-sdk/tests`) | Both modes entered through their ABI hooks against a mock Runtime; panic hooks in child processes, including an abort build. |
 | `oracle`, `differential`, `validators` | The CBOR decoder against common's 231 oracle vectors; decoder and validator against the Nim kit's, on seeded random inputs. |
 | `layout-*`, `golden-layout-*`, `abi-host-*`, `exports-*` | C layout against `logos_types.h`; C hosts driving the library across threads; exact exports through `dlopen`. |
-| `conform-*`, `module-check-*` | `lcn-conform check` on the test modules; the built-library check. |
+| `conform-*`, `module-check-*` | `lcn-conform check` on the test modules, and `consumer` on the two watch modules, with every lease row; the built-library check. |
 | `hosted` | Real `logosd`, `logosctl` and `logos-module-host`: direct and hosted lifecycle, sync and async calls, declared errors, the panic policy with restart disabled and with backoff, abort isolation, and routes Rust ↔ Rust, Rust ↔ Nim and Nim ↔ Rust. |
 | Planted-symbol and Android checks | Export control under a stray `#[no_mangle]`; the Android builds and their audits. |
 | Miri (CI) | `cargo miri test -p logos-sdk` on a pinned nightly; process-spawning tests are skipped under Miri. |
@@ -402,7 +407,7 @@ No sanitizer runs in the flake or CI.
 
 ## 8. Known Limits
 
-- **No route lease.** Renewal is explicit (`renew_route`); `logos-sdk-common`'s `docs/ROUTE-LEASE.md` lists the Rust SDK as "none yet".
+- **Route lease.** A module that only listens renews from a thread of its own: the SDK has no timer. On a module thread the first `route_for` always answers `NOT_READY`. A deadline longer than the route's validity is never met. A blocking call inside a handler of the lease's own route costs a renewal and a new handle each time. At a new handle the same event may come twice, and nothing is replayed.
 - **Description format version 1 only.** A description of another version or another spec revision is refused.
 - **Destroy order in confined mode.** The SDK's releases and threads end after the module's `Drop`, so a completion handler of a prepared call the module still holds may run during or after `Drop`; such a handler should own what it captures, or the module should drop the call in `destroy`.
 - **Lanes.** A route used by a lane's synchronous call is held for the whole call; give a lane its own route. `destroy` cannot cancel a long synchronous call running in a lane job.

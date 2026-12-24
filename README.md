@@ -28,7 +28,7 @@ they were then.
 
 | Path | What |
 |---|---|
-| `crates/logos-sdk` | the SDK's runtime: `abi` (the `logos_types.h` mirror), `cbor`, `failure`, `diag`, `alloc`, `arena`, `wipe`, `panic`; what rendered code stands on: `schema` (the validator), `typed` (the codec traits, bounded strings), `convert`, `module`, `common` and `runtime_control` (rendered types); the providers: `provider` (shared mode), `async_provider` (confined mode), `executor`, `lanes`, `service`, `report` (`report_failure`, prepared calls' releases); the consumer: `consumer`. No dependency beyond `std` |
+| `crates/logos-sdk` | the SDK's runtime: `abi` (the `logos_types.h` mirror), `cbor`, `failure`, `diag`, `alloc`, `arena`, `wipe`, `panic`; what rendered code stands on: `schema` (the validator), `typed` (the codec traits, bounded strings), `convert`, `module`, `common` and `runtime_control` (rendered types); the providers: `provider` (shared mode), `async_provider` (confined mode), `executor`, `lanes`, `service`, `report` (`report_failure`, prepared calls' releases); the consumer: `consumer`, and `lease`, which keeps a route usable. No dependency beyond `std` |
 | `crates/logos-sdk-gen` | the renderer, with its generated description reader |
 | `crates/logos-sdk/tests` | instances of both modes entered through their ABI hooks, against a mock Runtime |
 | `tests/modules` | the test modules, each a `cdylib` |
