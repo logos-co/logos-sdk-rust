@@ -1914,6 +1914,72 @@ fn what_an_end_callback_may_do() {
     }
 }
 
+/// (R12) A callback closes the set while another thread does, whose close waits for that callback. A first close in one
+/// ends what the lease had, the thread of its subscription too, and the instance's stop finds what is left.
+#[test]
+fn two_closes_of_a_set_with_one_in_a_callback() {
+    let mut hung = Vec::new();
+    for (confined, at_end) in [(false, false), (false, true), (true, false), (true, true)] {
+        for beside in [true, false] {
+            let (began_tx, began) = channel();
+            let closes = move |set: &RouteSet| {
+                began_tx.send(()).unwrap();
+                if beside {
+                    // It takes no lease any more.
+                    until("the other close", || set.lease(request()).start().is_err());
+                }
+                set.close();
+            };
+            let r = Remote::new(confined, T0 + ADMISSION);
+            let far = r.far;
+            let (set, in_callback) = (Arc::clone(&r.set), Arc::downgrade(&r.set));
+            let in_callback = move || closes(&in_callback.upgrade().unwrap());
+            let (l, sub) = if at_end {
+                *r.inside.lock().unwrap() = Some(Box::new(move |_| in_callback()));
+                (r.lease.clone(), None)
+            } else {
+                far.set_session(Session::NotContinued);
+                let of = set.lease(request()).clock(MockClock(far));
+                let l = of.on_replaced(move |_| in_callback()).start().unwrap();
+                let sub = l.subscribe(|_: Reading| {}, None).unwrap();
+                (l, Some(sub))
+            };
+            read(&l).unwrap();
+            let used = on_a_thread(move || {
+                if at_end {
+                    far.advance(ADMISSION);
+                    let _ = read(&l);
+                } else {
+                    let _ = l.renew_now();
+                }
+            });
+            got(&began);
+            let other = on_a_thread(move || {
+                if beside {
+                    set.close()
+                }
+            });
+            if other.recv_timeout(HUNG).is_err() || used.recv_timeout(HUNG).is_err() {
+                hung.push((confined, at_end));
+                std::mem::forget((r, sub)); // its close would wait too
+                continue;
+            }
+            until("the close", || far.closes.load(SeqCst) == 1);
+            // A confined module's callback may still be at that.
+            until("the subscription's end", || {
+                sub.as_ref().is_none_or(|sub| sub.carried.sub.worker().is_finished())
+            });
+            drop(sub);
+            r.done();
+            assert_eq!(far.closes.load(SeqCst), 1);
+        }
+    }
+    assert!(
+        hung.is_empty(),
+        "(confined, at the lease's end): the closes wait for each other: {hung:?}"
+    );
+}
+
 /// (R11) A release waits for an open on its way, and closes that route.
 #[test]
 fn a_release_waits_for_an_open() {

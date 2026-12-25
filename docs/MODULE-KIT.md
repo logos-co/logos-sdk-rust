@@ -281,7 +281,9 @@ let changes = meter.subscribe_changed_event(|ev| changed(ev), None)?;
 
 - **Making one.** A `RouteRequest` names the contract, and with its methods the provider, the access, the cardinality
   and the request key, which is for the first open only. `start` asks the Runtime nothing: the route opens at the
-  first use. `clock` is for tests: a wall clock and one that is never set, of which the smaller rest counts (R3).
+  first use. One lease is for one contract: an interface that the provider implements is a contract of its own, and
+  takes a lease of its own (R1). `clock` is for tests: a wall clock and one that is never set, of which the smaller
+  rest counts (R3).
   A `RouteLease` is `Clone`, `Send` and `Sync`. The set closes it with itself, and so does the drop of the last
   clone and the last subscription made through it.
 - **Calls.** The generated client takes a lease where it takes a `Route`. When the handle refused the call with

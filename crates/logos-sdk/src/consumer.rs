@@ -1592,7 +1592,7 @@ impl Route {
     fn check_usable(&self) -> Result<(), Failure> {
         if is_in_route_handler(self.inner.id) {
             return Err(refused(
-                "route operation refused inside its own handler (INTERFACE l.1934)",
+                "route operation refused inside its own handler (INTERFACE l.1935)",
             ));
         }
         if self.inner.released.load(Ordering::SeqCst) {
@@ -2844,14 +2844,20 @@ impl SetCore {
         self.closing.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    /// Whether the set's close may be waiting for this thread: for a handler of one of its routes, for a
-    /// completion of one of its calls, for an operation that re-entered the module, or for its service
-    /// thread. Which set the handler, completion or operation belongs to is not asked: the first close has
-    /// taken the routes by then, and `destroy` never runs inside one.
+    /// Whether the set's close may be waiting for this thread: for a callback of one of its leases, which may
+    /// close the set too [ROUTE-LEASE R12], or for what [`works_here`](Self::works_here) asks.
+    fn may_be_waited_for(&self) -> bool {
+        self.works_here() || crate::lease::in_callback()
+    }
+
+    /// Whether this thread runs a handler of one of the set's routes, a completion of one of its calls, an
+    /// operation that re-entered the module, or the set's service thread. Which set the handler, completion or
+    /// operation belongs to is not asked: the first close has taken the routes by then, and `destroy` never
+    /// runs inside one.
     ///
     /// It asks this instance's uses and this set's service thread, so it is narrower than the thread-wide rule of a
     /// call's release ([`may_be_waited_for`]): a completion can wait for a thread through any set or route.
-    fn may_be_waited_for(&self) -> bool {
+    fn works_here(&self) -> bool {
         ACTIVE_ROUTES.with(Marks::any)
             || is_in_any_completion()
             || self.fail.bindings.in_use()
@@ -2871,7 +2877,7 @@ impl SetCore {
     /// one goes on inside it.
     fn inside(&self) -> Option<[&'static str; 2]> {
         if self.releases.completes_here() {
-            return Some(["a completion handler of one of its own calls", "INTERFACE l.2043"]);
+            return Some(["a completion handler of one of its own calls", "INTERFACE l.2054"]);
         }
         let operates = {
             let routes = self.routes.lock().unwrap_or_else(|p| p.into_inner());
@@ -2921,8 +2927,9 @@ impl SetCore {
         } else {
             self.leases().iter().for_each(|lease| lease.end_with_set());
         }
-        // A lease with something left keeps the set known to the instance, whose destroy comes here again.
-        let ended = !self.may_be_waited_for() && self.releases.join_workers();
+        // A lease with something left keeps the set known to the instance, whose destroy comes here again: one whose
+        // callback this is, too. That one may wait for a handler, so the workers are joined in it.
+        let ended = !self.works_here() && self.releases.join_workers();
         if ended && self.lock_leases().is_empty() {
             self.fail.bindings.remove_set(self);
             if let RcSource::Remote(remote) = &self.rc {
@@ -5972,7 +5979,7 @@ mod tests {
         Some(err.lines().filter(|l| l.starts_with("logos-sdk")).map(str::to_owned).collect())
     }
 
-    /// [SPEC INTERFACE l.2041-2043] A close cannot release a call inside that call's own completion
+    /// [SPEC INTERFACE l.2052-2054] A close cannot release a call inside that call's own completion
     /// callback, and cannot wait there for somebody else's release of it. So it is refused, and a close from
     /// outside does it all. A close of another set goes on.
     #[test]
@@ -5980,7 +5987,7 @@ mod tests {
     fn a_close_in_an_own_completion_is_refused() {
         if let Some(lines) = lines_of_a_child("a_close_in_an_own_completion_is_refused") {
             let line = "logos-sdk: a route set's close inside a completion handler of one of its own calls \
-                        is refused, and the set stays open (INTERFACE l.2043): close it from outside";
+                        is refused, and the set stays open (INTERFACE l.2054): close it from outside";
             assert_eq!(lines, [line; 4], "one line for each refusal");
             return;
         }
@@ -6030,7 +6037,7 @@ mod tests {
         }
     }
 
-    /// [SPEC INTERFACE l.2043, l.2005] A drop cannot be refused: the set is left for destroy. It is not where
+    /// [SPEC INTERFACE l.2054, l.2016] A drop cannot be refused: the set is left for destroy. It is not where
     /// another thread closes it already.
     #[test]
     #[cfg_attr(miri, ignore = "Miri has no processes")]
@@ -6039,7 +6046,7 @@ mod tests {
             lines_of_a_child("a_set_dropped_in_an_own_completion_is_left_for_destroy")
         {
             let line = "logos-sdk: a route set was dropped inside a completion handler of one of its own \
-                        calls (INTERFACE l.2043): it stays open until `destroy` closes it";
+                        calls (INTERFACE l.2054): it stays open until `destroy` closes it";
             assert_eq!(lines, [line]);
             return;
         }

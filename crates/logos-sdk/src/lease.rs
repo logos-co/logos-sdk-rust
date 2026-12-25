@@ -1419,7 +1419,7 @@ impl RouteLease {
     /// [ROUTE-LEASE R7] Runs `f` on the handle, and once more on another one when `f` failed as [`retry_is_safe`]
     /// says. When there is no other handle the first failure stands.
     ///
-    /// A call inside a handler of the lease's own route is refused by the route [SPEC INTERFACE l.1934]. The lease then
+    /// A call inside a handler of the lease's own route is refused by the route [SPEC INTERFACE l.1935]. The lease then
     /// takes another handle for the same route: each such call costs a renewal, a handle and a move of the
     /// subscriptions. Better make the call after the handler, with the asynchronous form.
     ///
