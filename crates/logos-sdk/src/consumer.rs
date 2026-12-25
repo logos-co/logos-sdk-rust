@@ -2500,7 +2500,7 @@ mod tests {
     };
     use crate::tests::leak;
     use std::cell::RefCell;
-    use std::sync::atomic::{AtomicPtr, AtomicUsize};
+    use std::sync::atomic::{AtomicPtr, AtomicU8, AtomicUsize};
 
     #[test]
     fn release_cases_1_to_4_work_without_deadlock_or_leak() {
@@ -5510,7 +5510,7 @@ mod tests {
         const WRONG_ROOT: [u8; 32] = [0x99; 32];
 
         struct MockConnect {
-            mode: u8,
+            mode: AtomicU8,
             remote_releases: AtomicUsize,
             saw_endpoint: Mutex<Vec<u8>>,
             saw_root: Mutex<[u8; 32]>,
@@ -5595,7 +5595,7 @@ mod tests {
                 unsafe { std::slice::from_raw_parts(endpoint_cbor, endpoint_cbor_len) }.to_vec();
             // SAFETY: caller passes pointer to 32-byte root.
             *m.saw_root.lock().unwrap() = unsafe { *expected_contract_root };
-            match m.mode {
+            match m.mode.load(Ordering::SeqCst) {
                 0 => {
                     // Mutual Enrollment: out_admission_valid_until stays 0.
                     // SAFETY: valid out_binding pointer.
@@ -5656,14 +5656,16 @@ mod tests {
             LogosRuntimeControlVtable { schema_root: EXPECTED_RC_SCHEMA_ROOT, ..REMOTE_VT_GOOD };
 
         // 0: Mutual Enrollment -> admission_valid_until is None; dropping releases once.
-        let mut st = MockConnect {
-            mode: 0,
+        let st = MockConnect {
+            mode: AtomicU8::new(0),
             remote_releases: AtomicUsize::new(0),
             saw_endpoint: Mutex::default(),
             saw_root: Mutex::new([0; 32]),
         };
-        let rc =
-            LogosRuntimeControlBinding { vtable: &LOCAL_VT, state: (&raw mut st).cast::<c_void>() };
+        let rc = LogosRuntimeControlBinding {
+            vtable: &LOCAL_VT,
+            state: (&raw const st).cast_mut().cast::<c_void>(),
+        };
         let set = mock_set(&rc);
         let remote = set.connect_remote(&[0xA0], REMOTE_ROOT).expect("mutual enrollment");
         assert_eq!(remote.admission_valid_until(), None);
@@ -5673,32 +5675,32 @@ mod tests {
         assert_eq!(st.remote_releases.load(Ordering::SeqCst), 1);
 
         // 1: Open Admission -> admission_valid_until is Some(ts).
-        st.mode = 1;
+        st.mode.store(1, Ordering::SeqCst);
         let remote = set.connect_remote(&[0xA0], REMOTE_ROOT).expect("open admission");
         assert_eq!(remote.admission_valid_until(), Some(1_780_000_000_000));
         remote.release();
         assert_eq!(st.remote_releases.load(Ordering::SeqCst), 2);
 
         // 2: Mismatched schema_root -> VersionMismatch, release NOT called.
-        st.mode = 2;
+        st.mode.store(2, Ordering::SeqCst);
         let err = set.connect_remote(&[0xA0], REMOTE_ROOT).unwrap_err();
         assert_eq!(err.code(), ErrorCode::VersionMismatch);
         assert_eq!(st.remote_releases.load(Ordering::SeqCst), 2);
 
         // 3: Failure with modified out_admission_valid_until -> Module error.
-        st.mode = 3;
+        st.mode.store(3, Ordering::SeqCst);
         let err = set.connect_remote(&[0xA0], REMOTE_ROOT).unwrap_err();
         assert_eq!(err.code(), ErrorCode::Module);
 
         // 4: Clean failure preserves Runtime error code.
-        st.mode = 4;
+        st.mode.store(4, Ordering::SeqCst);
         let err = set.connect_remote(&[0xA0], REMOTE_ROOT).unwrap_err();
         assert_eq!(err.code(), ErrorCode::NotAuthorised);
 
         // 5: Surviving RemoteBindings are swept exactly once by `Bindings::end()` (IFC-0503/0504),
         // `with_raw` works while alive and fails with `NotReady` post-end (IFC-0507), and later
         // `Drop` does not double-release.
-        st.mode = 0;
+        st.mode.store(0, Ordering::SeqCst);
         let surviving_a = set.connect_remote(&[0xA0], REMOTE_ROOT).expect("surviving a");
         let surviving_b = set.connect_remote(&[0xA0], REMOTE_ROOT).expect("surviving b");
         let saw_vtable = surviving_a
