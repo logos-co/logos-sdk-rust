@@ -3215,10 +3215,10 @@ impl RemoteBindingCore {
         wakers.into_iter().for_each(|w| self.fail.wake(w));
     }
 
-    /// Whether a release is running, for as long as `until` waits for its end.
+    /// Waits until `until` for the end of a release that has begun, also before a thread is at it.
     pub(crate) fn wait_release(&self, until: Instant) {
         let mut g = self.lock();
-        while g.release == Release::Running {
+        while matches!(g.release, Release::Begun | Release::Running) {
             let Some(left) = until.checked_duration_since(Instant::now()) else {
                 return;
             };
@@ -6648,6 +6648,23 @@ mod tests {
         }
         end_the_instance(&set_cb.core.fail);
         assert_eq!(st.remote_releases.load(Ordering::SeqCst), 6, "released again");
+
+        // 7: [ROUTE-LEASE R11] A connect waits for a release whose thread has not come to it yet.
+        let set = mock_set(&rc);
+        let remote = set.connect_remote(&[0xA0], REMOTE_ROOT).expect("a binding");
+        let core = Arc::clone(&remote.core);
+        core.lock().release = Release::Begun;
+        let waits = std::thread::spawn({
+            let bindings = Arc::clone(&set.core.fail);
+            move || bindings.bindings.wait_for_releases(Duration::from_secs(20))
+        });
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!waits.is_finished(), "it did not wait");
+        core.lock().release = Release::No;
+        core.done.notify_all();
+        waits.join().unwrap();
+        drop(remote);
+        assert_eq!(st.remote_releases.load(Ordering::SeqCst), 7);
     }
 
     /// [SPEC RUNTIME §9.3.13] `renew_route_response` decodes optional `? session`
