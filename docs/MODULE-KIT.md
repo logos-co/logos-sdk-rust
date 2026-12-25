@@ -348,7 +348,8 @@ let changes = meter.subscribe_changed_event(|ev| changed(ev), None)?;
   `release()` cannot wait. It goes on in the background, calls no handler and no callback of yours any more, and
   writes one line on standard error. A drop of the binding calls none anywhere.
 - `connect_remote` waits up to 5 s for a release that still runs in the background, or it would get the admission
-  that the release is about to give up.
+  that the release is about to give up. Inside a handler or a callback it does not wait: connect there when the
+  future of `release_async()` has ended.
 - Under Mutual Runtime Enrollment there is no deadline: once the connection is lost each use fails with
   `TRANSPORT_ERROR`, and the lease goes on.
 

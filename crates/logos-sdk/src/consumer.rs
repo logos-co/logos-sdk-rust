@@ -2415,7 +2415,8 @@ impl RouteSet {
     /// `logos.capability_authority.remote_binding_input`.
     ///
     /// It waits up to five seconds for the release of another remote binding of this instance that has begun
-    /// [ROUTE-LEASE R11]: until its end the new binding could share the old one's admission.
+    /// [ROUTE-LEASE R11]: until its end the new binding could share the old one's admission. Inside a handler or a
+    /// callback it does not wait: connect there when the future of [`RemoteBinding::release_async`] has ended.
     pub fn connect_remote(
         &self,
         endpoint_cbor: &[u8],
@@ -3145,10 +3146,19 @@ impl RemoteBindingCore {
 
     fn release_on_helper(self: &Arc<Self>, voice: Voice) -> Result<(), Failure> {
         let me = Arc::clone(self);
-        self.fail.bindings.start_helper("lcn-release", move || {
-            me.lock().release = Release::Running;
-            me.wind_down(voice, false);
-        })
+        self.fail.bindings.start_helper("lcn-release", move || me.release_if_begun(voice))
+    }
+
+    /// What the release's thread runs: nothing, when destroy has taken the release over before.
+    fn release_if_begun(self: &Arc<Self>, voice: Voice) {
+        {
+            let mut g = self.lock();
+            if g.release != Release::Begun {
+                return;
+            }
+            g.release = Release::Running;
+        }
+        self.wind_down(voice, false);
     }
 
     fn be_silent(&self) {
@@ -3159,7 +3169,8 @@ impl RemoteBindingCore {
         }
     }
 
-    /// Destroy's: whatever another thread left, on this one. It waits for one that is at it.
+    /// Destroy's: whatever another thread left, on this one, and a release that no thread has come to yet. It waits
+    /// for one that is at it.
     pub(crate) fn release_on_end(self: &Arc<Self>) {
         {
             let mut g = self.lock();
@@ -3291,6 +3302,9 @@ impl RemoteBinding {
 
     /// [`release`](Self::release) in the background, from any thread, with the leases' callbacks. It begins at once.
     /// The future ends when the Runtime's release has returned. Dropping it changes nothing.
+    ///
+    /// When destroy begins before the release's thread does, destroy does it all and calls no callback. The future
+    /// ends then too.
     pub fn release_async(mut self) -> RemoteRelease {
         self.released = true;
         let core = Arc::clone(&self.core);
@@ -6665,6 +6679,30 @@ mod tests {
         waits.join().unwrap();
         drop(remote);
         assert_eq!(st.remote_releases.load(Ordering::SeqCst), 7);
+
+        // 8: Destroy takes such a release over, and its thread, which comes later, does nothing: the Runtime's release
+        // runs once [SPEC INTERFACE l.3955], and whoever waits for it hears the end once.
+        struct Wakes(AtomicUsize);
+        impl std::task::Wake for Wakes {
+            fn wake(self: Arc<Self>) {
+                self.0.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+        let remote = set.connect_remote(&[0xA0], REMOTE_ROOT).expect("a binding");
+        let core = Arc::clone(&remote.core);
+        core.lock().release = Release::Begun;
+        let mut end = RemoteRelease { core: Arc::clone(&core), failed: None };
+        let wakes = Arc::new(Wakes(AtomicUsize::new(0)));
+        let waker = Waker::from(Arc::clone(&wakes));
+        let mut cx = Context::from_waker(&waker);
+        assert!(Pin::new(&mut end).poll(&mut cx).is_pending());
+        core.release_on_end();
+        core.release_if_begun(Voice::Tells);
+        assert_eq!(st.remote_releases.load(Ordering::SeqCst), 8, "released twice");
+        assert!(matches!(Pin::new(&mut end).poll(&mut cx), Poll::Ready(Ok(()))));
+        assert_eq!(wakes.0.load(Ordering::SeqCst), 1);
+        drop(remote);
+        assert_eq!(st.remote_releases.load(Ordering::SeqCst), 8);
     }
 
     /// [SPEC RUNTIME §9.3.13] `renew_route_response` decodes optional `? session`
