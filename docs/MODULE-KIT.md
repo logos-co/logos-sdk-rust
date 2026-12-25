@@ -307,13 +307,14 @@ let changes = meter.subscribe_changed_event(|ev| changed(ev), None)?;
   second from a thread of yours, and act on its failure: it is the only sign that the lease has nothing for you.
   `renew_now()` renews although nothing is due, for a provider that ends an admission without traffic. `left()` is
   what the handle still has, or `None` when there is no live one.
-- **Callbacks** run one at a time and never under the lease's lock: on the module thread in confined mode; else on
-  the thread of the use that found them due, or on a thread of the lease's where that one must not wait. In
-  `on_replaced` a use of the lease gets the new handle and renews nothing. Each may close the lease, and
-  `on_replaced` and `on_end` may close the set. Handlers of a carried subscription, its end handler included, run on
-  the subscription's own thread, in confined mode too. The lease's `on_end` is queued only when each of those end
-  handlers has returned, so what one of them posts to the module thread is there before it. Give each of them a `Weak`
-  of what holds the lease.
+- **Callbacks** run one at a time and never under the lease's lock: on the module thread in confined mode; else on the
+  thread of the use that found them due, or on a thread of the lease's where that one must not wait. In `on_replaced` a
+  use of the lease gets the new handle and renews nothing. Each may close the lease, and `on_replaced` and `on_end` may
+  close the set. `RouteSet::close()` returns when none of them runs on another thread; from inside one it returns at
+  once. `lease.close()` waits for none. Handlers of a carried subscription, its end handler included, run on the
+  subscription's own thread, in confined mode too. The lease's `on_end` is queued only when each of those end handlers
+  has returned, so what one of them posts to the module thread is there before it. Give each of them a `Weak` of what
+  holds the lease.
 - **A call inside a handler of the lease's own route** is refused for that handle, and made on another one: each
   costs a renewal, a handle and a move. When the Runtime refuses the renewal, the call fails, and no second route is
   opened. Make the call after the handler. `<m>_async` waits for that by itself: made in a handler, it begins when it

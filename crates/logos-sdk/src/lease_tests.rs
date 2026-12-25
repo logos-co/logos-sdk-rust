@@ -1228,16 +1228,17 @@ fn many_threads() {
         .map(|i| {
             let (l, stops) = (l.clone(), Arc::clone(&stops));
             on_a_thread(move || {
-                let mut calls = 0;
-                while !stops.load(SeqCst) {
+                // One at least, on a machine however busy.
+                loop {
                     if i % 2 == 0 {
                         read(&l).unwrap();
                     } else {
                         block_on(read_async(&l, None)).unwrap();
                     }
-                    calls += 1;
+                    if stops.load(SeqCst) {
+                        return;
+                    }
                 }
-                calls
             })
         })
         .collect();
@@ -1255,7 +1256,7 @@ fn many_threads() {
     }
     until("the events", || events.lock().unwrap().last() == Some(&200));
     stops.store(true, SeqCst);
-    users.iter().for_each(|u| assert!(got(u) > 0));
+    users.iter().for_each(got);
     // Each came, and first in its order. One may come twice at a move.
     let mut first = Vec::new();
     for e in all(&events) {
@@ -1911,6 +1912,78 @@ fn what_an_end_callback_may_do() {
         assert_eq!(code(read(&r.lease)), ErrorCode::NotAuthorised);
         until("the release", || r.far.releases.load(SeqCst) == 1);
         r.done();
+    }
+}
+
+/// (R12) The set's close returns when no callback of its leases runs on another thread, so whoever closes it may free what
+/// that one uses. The same for a lease that was closed before, whose own close waits for none.
+#[test]
+fn a_set_close_waits_for_a_callback_elsewhere() {
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum In {
+        Hook,
+        SubscriptionEnd,
+        LeaseEnd,
+    }
+    for confined in [false, true] {
+        for at in [In::Hook, In::SubscriptionEnd, In::LeaseEnd] {
+            for lease_first in [false, true] {
+                let r = Remote::new(confined, T0 + ADMISSION);
+                let far = r.far;
+                let ((began_tx, began), (gate, wait)) = (channel(), channel::<()>());
+                let over = Arc::new(AtomicBool::new(false));
+                let (wait, left) = (Mutex::new(wait), Arc::clone(&over));
+                let held = move || {
+                    began_tx.send(()).unwrap();
+                    let _ = wait.lock().unwrap().recv_timeout(HUNG);
+                    left.store(true, SeqCst);
+                };
+                let (l, sub) = match at {
+                    In::Hook => {
+                        far.set_session(Session::NotContinued);
+                        let of = r.set.lease(request()).clock(MockClock(far));
+                        (of.on_replaced(move |_| held()).start().unwrap(), None)
+                    }
+                    In::SubscriptionEnd => {
+                        let l = r.lease.clone();
+                        let on_end: SubscriptionEndCallback = Box::new(move |_| held());
+                        let sub = l.subscribe(|_: Reading| {}, Some(on_end)).unwrap();
+                        (l, Some(sub))
+                    }
+                    In::LeaseEnd => {
+                        *r.inside.lock().unwrap() = Some(Box::new(move |_| held()));
+                        (r.lease.clone(), None)
+                    }
+                };
+                read(&l).unwrap();
+                let of = l.clone();
+                let used = on_a_thread(move || {
+                    if at == In::Hook {
+                        let _ = of.renew_now();
+                    } else {
+                        far.advance(ADMISSION);
+                        let _ = read(&of);
+                    }
+                });
+                got(&began);
+                if lease_first {
+                    l.close();
+                    assert!(!over.load(SeqCst));
+                }
+                let set = Arc::clone(&r.set);
+                let closes = on_a_thread(move || {
+                    set.close();
+                    over.load(SeqCst)
+                });
+                let early = closes.recv_timeout(Duration::from_millis(60));
+                assert!(early.is_err(), "it did not wait: {confined} {at:?} {lease_first}");
+                gate.send(()).unwrap();
+                assert!(got(&closes), "it did not wait: {confined} {at:?} {lease_first}");
+                got(&used);
+                drop(sub);
+                r.done();
+            }
+        }
     }
 }
 
