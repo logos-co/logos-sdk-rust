@@ -1994,17 +1994,18 @@ fn two_closes_of_a_set_with_one_in_a_callback() {
     let mut hung = Vec::new();
     for (confined, at_end) in [(false, false), (false, true), (true, false), (true, true)] {
         for beside in [true, false] {
+            let r = Remote::new(confined, T0 + ADMISSION);
+            let far = r.far;
             let (began_tx, began) = channel();
             let closes = move |set: &RouteSet| {
                 began_tx.send(()).unwrap();
                 if beside {
                     // It takes no lease any more.
-                    until("the other close", || set.lease(request()).start().is_err());
+                    let refused = || set.lease(request()).clock(MockClock(far)).start().is_err();
+                    until("the other close", refused);
                 }
                 set.close();
             };
-            let r = Remote::new(confined, T0 + ADMISSION);
-            let far = r.far;
             let (set, in_callback) = (Arc::clone(&r.set), Arc::downgrade(&r.set));
             let in_callback = move || closes(&in_callback.upgrade().unwrap());
             let (l, sub) = if at_end {
