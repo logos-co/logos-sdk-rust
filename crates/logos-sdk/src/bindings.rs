@@ -10,6 +10,7 @@ use crate::panic;
 use crate::report::ReleaseSet;
 use crate::service::{InOperation, ServiceThread};
 use crate::threads;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::thread::{JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
@@ -27,6 +28,8 @@ pub(crate) struct Bindings {
     /// The leases' Runtime Control calls, which outlive their set's close: an open that was asked for names a route
     /// that has to be closed [ROUTE-LEASE R8].
     lease_calls: OnceLock<Arc<ReleaseSet>>,
+    /// The module's own destroy has run.
+    module_gone: AtomicBool,
 }
 
 #[derive(Default)]
@@ -79,6 +82,7 @@ impl Bindings {
             }),
             over: Condvar::new(),
             lease_calls: OnceLock::new(),
+            module_gone: AtomicBool::new(false),
         }
     }
 
@@ -177,11 +181,27 @@ impl Bindings {
         drop(removed);
     }
 
+    /// [ROUTE-LEASE R11, R12] Destroy's, right after the author's part, on a confined module's thread if there is one,
+    /// where callbacks may be queued behind it. No callback of a lease begins any more, and a remote binding's release
+    /// that is unfinished calls none, also one that a thread is at.
+    pub(crate) fn after_destroy(&self) {
+        // First: a release marks itself before it reads this, so one of the two sees the other.
+        self.module_gone.store(true, Ordering::SeqCst);
+        let remotes = self.lock().remotes.clone();
+        remotes.iter().for_each(|remote| remote.be_silent_if_begun());
+    }
+
+    /// Whether the module's own destroy has run.
+    pub(crate) fn module_gone(&self) -> bool {
+        self.module_gone.load(Ordering::SeqCst)
+    }
+
     /// Destroy's last step, after the author's `destroy`: runs what is left for the service thread, ends the leases,
     /// with their routes closed, and releases the remote Runtime Control bindings while the uses may still begin.
     /// Then it ends the uses, waits for the leases' threads, closes every route set, and releases the instance's own
     /// prepared calls. It waits for the uses on other threads, never for this thread's own.
     pub(crate) fn end(&self, service: &ServiceThread, releases: &ReleaseSet) {
+        self.after_destroy();
         service.shutdown_and_join();
         let (sets, remotes) = {
             let g = self.lock();

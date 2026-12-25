@@ -1064,6 +1064,9 @@ impl LeaseCore {
 
     /// False when the rest of it needs a thread that may wait.
     fn tell_one(self: &Arc<Self>, tell: &Tell, may_wait: bool) -> bool {
+        if !self.may_call() {
+            return true;
+        }
         match tell {
             Tell::Moved(to) => return self.move_subs(to, may_wait),
             Tell::Replaced(what) => {
@@ -1077,6 +1080,9 @@ impl LeaseCore {
                 // Each subscription's end handler has returned first, also one that its own end has begun. A close in
                 // one of them stops the rest.
                 while let Some(s) = self.next_sub(|s| !s.sub.worker().is_finished()) {
+                    if !self.may_call() {
+                        return true;
+                    }
                     if !may_wait && s.sub.is_running() {
                         return false;
                     }
@@ -1115,12 +1121,18 @@ impl LeaseCore {
         poster.post_internal(move || f(&posted.0));
     }
 
+    /// [ROUTE-LEASE R11, R12] No callback begins once the module's own destroy has run, or once its remote binding's
+    /// release has silenced it.
+    fn may_call(&self) -> bool {
+        !self.set.is_silent() && !self.set.fail().bindings.module_gone()
+    }
+
     fn run_hook(&self, what: &Replacement) {
         let hook = {
             let g = self.lock();
             g.on_replaced.clone().filter(|_| !g.closed)
         };
-        if let Some(hook) = hook.filter(|_| !self.set.is_silent()) {
+        if let Some(hook) = hook.filter(|_| self.may_call()) {
             let _inside = InCallback::enter(self.id, true);
             self.set.fail().guard_callback("route replacement handler", || hook(what));
         }
@@ -1132,7 +1144,7 @@ impl LeaseCore {
             (g.on_replaced.take(), g.on_end.take())
         };
         panic::drop_quietly(hook);
-        if let Some(on_end) = on_end.filter(|_| !self.set.is_silent()) {
+        if let Some(on_end) = on_end.filter(|_| self.may_call()) {
             let _inside = InCallback::enter(self.id, false);
             self.set.fail().guard_callback("route lease end handler", move || on_end(code));
         }
@@ -1252,14 +1264,18 @@ impl LeaseCore {
         self.close();
     }
 
-    /// [ROUTE-LEASE R11] Its remote binding is released where nothing may wait: no callback begins any more.
+    /// [ROUTE-LEASE R11] Its remote binding is released where nothing may wait, or the module's own destroy has run: no
+    /// callback begins any more.
     pub(crate) fn be_silent(&self) {
         let taken = {
             let mut g = self.lock();
             if !g.closed {
                 g.over.get_or_insert(ErrorCode::NotReady);
             }
-            (g.on_replaced.take(), g.on_end.take(), std::mem::take(&mut g.tells))
+            let taken = (g.on_replaced.take(), g.on_end.take(), std::mem::take(&mut g.tells));
+            // For a release on another thread, which waits until nothing is left to tell.
+            self.notify(g);
+            taken
         };
         panic::drop_quietly(taken);
     }

@@ -1574,12 +1574,15 @@ impl<R: ConfinedRuntime> Hooks for ConfinedHooks<R> {
         // publication replies still run (G437).
         let mod_addr = inst.module_ptr.load(Ordering::SeqCst);
         let mod_name_d = mod_name.clone();
+        let fail_state = Arc::clone(&inst.shared.fail_state);
         let _ = inst.shared.executor.run_sync(move || {
             if mod_addr != 0 {
                 // SAFETY: `mod_addr` is `*const Rc<R>` owned by this module thread.
                 let rc = unsafe { &*(mod_addr as *const Rc<R>) };
                 panic::guard_destroy(&mod_name_d, || rc.destroy());
             }
+            // Here: what is queued behind this must see it.
+            fail_state.bindings.after_destroy();
         });
 
         // Step 3: Close lanes (queued -> NOT_READY, running joined/detached), then wait up to 2 s

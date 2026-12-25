@@ -10,7 +10,7 @@ use crate::report::ReleaseSet;
 use crate::service::ServiceThread;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering::SeqCst;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 
 const HUNG: Duration = Duration::from_secs(20);
 /// Past the margin of a renewal, before the route's end.
@@ -1708,7 +1708,10 @@ struct Remote {
 
 impl Remote {
     fn new(confined: bool, until: u64) -> Remote {
-        let r = if confined { Rig::confined() } else { Rig::plain() };
+        Remote::over(if confined { Rig::confined() } else { Rig::plain() }, until)
+    }
+
+    fn over(r: Rig, until: u64) -> Remote {
         let far = Mock::new();
         r.m.connects_to(far, until);
         let root = crate::provider::EXPECTED_RC_SCHEMA_ROOT;
@@ -1870,6 +1873,130 @@ fn a_release_where_nothing_may_wait() {
         assert_eq!(r.far.log(), ["close 1", "release 0", "binding"]);
         assert_eq!(code(read(&r.lease)), ErrorCode::NotReady);
         r.done();
+    }
+}
+
+/// Holds the operation `what` of `m`, and says that it has begun, until the sender is dropped.
+fn hold(m: &Mock, what: &'static str) -> (Receiver<()>, Sender<()>) {
+    let (gate_tx, gate) = channel::<()>();
+    let (gate, (began_tx, began)) = (Mutex::new(gate), channel());
+    m.on(move |operation| {
+        if operation == what {
+            let _ = began_tx.send(());
+            let _ = gate.lock().unwrap().recv_timeout(HUNG);
+        }
+    });
+    (began, gate_tx)
+}
+
+/// What a release does at the Runtime, with nobody told.
+const UNHEARD: [&str; 3] = ["close 1", "release 0", "binding"];
+
+/// (R11) A release that is unfinished when the module's own destroy has run calls no callback any more, and its future
+/// ends. It ran before, and goes on while the bindings end, or before they do; or it began after that destroy.
+#[test]
+fn a_stop_that_finds_a_release_unfinished() {
+    for confined in [false, true] {
+        for case in ["ends in the stop", "ends before it", "begins late"] {
+            let mut r = Remote::new(confined, 0).open();
+            let far = r.far;
+            let binding = r.binding.take().unwrap();
+            if case == "begins late" {
+                r.r.fail.bindings.after_destroy();
+                let released = r.r.on(move || binding.release_async());
+                assert!(block_on(released).is_ok());
+                r.r.stop();
+            } else {
+                let (began, gate) = hold(far, "close_route");
+                let released = r.r.on(move || binding.release_async());
+                got(&began);
+                if case == "ends before it" {
+                    r.r.fail.bindings.after_destroy();
+                    drop(gate);
+                    assert!(block_on(released).is_ok());
+                    r.r.stop();
+                } else {
+                    let mut rig = r.r;
+                    let stopped = on_a_thread(move || {
+                        rig.stop();
+                        rig
+                    });
+                    assert!(stopped.recv_timeout(Duration::from_millis(100)).is_err(), "it waits");
+                    drop(gate);
+                    r.r = got(&stopped);
+                    assert!(block_on(released).is_ok());
+                }
+                far.off();
+            }
+            assert_eq!(far.log(), UNHEARD, "confined: {confined}, {case}");
+            r.done();
+        }
+    }
+}
+
+/// (R11) The same while the stop is still at another binding, which comes first.
+#[test]
+fn a_stop_that_another_binding_holds_up() {
+    for confined in [false, true] {
+        let Remote { r, far, binding, set, lease, sub, .. } = Remote::new(confined, 0).open();
+        let mut second = Remote::over(r, 0).open();
+        let (at_first, first_gate) = hold(far, "close_route");
+        let (at_second, second_gate) = hold(second.far, "close_route");
+        let released = {
+            let binding = second.binding.take().unwrap();
+            second.r.on(move || binding.release_async())
+        };
+        got(&at_second);
+        let mut rig = second.r;
+        let stopped = on_a_thread(move || {
+            rig.stop();
+            rig
+        });
+        got(&at_first);
+        drop(second_gate);
+        assert!(block_on(released).is_ok());
+        assert_eq!(second.far.log(), UNHEARD, "confined: {confined}");
+        drop(first_gate);
+        second.r = got(&stopped);
+        assert_eq!(far.log(), UNHEARD);
+        far.off();
+        second.far.off();
+        drop((binding, set, lease, sub));
+        far.clean();
+        second.done();
+    }
+}
+
+/// (R11, R12) No callback of a lease begins between the module's own destroy and the end of its bindings: neither the
+/// replacement's, also over the module's own binding, nor those of an admission's end.
+#[test]
+fn a_lease_calls_nothing_once_the_module_is_gone() {
+    for confined in [false, true] {
+        let r = if confined { Rig::confined() } else { Rig::plain() };
+        let (hooks, hooked) = channel();
+        let l = r.builder().on_replaced(move |_| hooks.send(()).unwrap()).start().unwrap();
+        read(&l).unwrap();
+        let (began, gate) = hold(r.m, "materialize");
+        let replacing = {
+            let l = l.clone();
+            on_a_thread(move || replace(&l))
+        };
+        got(&began);
+        r.fail.bindings.after_destroy();
+        drop(gate);
+        got(&replacing);
+        r.on(|| {});
+        assert!(hooked.try_recv().is_err(), "confined: {confined}");
+        r.m.off();
+        r.done();
+
+        let r = Remote::new(confined, T0 + ADMISSION).open();
+        r.r.fail.bindings.after_destroy();
+        r.far.advance(ADMISSION);
+        assert_eq!(code(read(&r.lease)), ErrorCode::NotAuthorised);
+        let far = r.far;
+        r.done();
+        assert_eq!(far.log(), UNHEARD, "confined: {confined}");
     }
 }
 

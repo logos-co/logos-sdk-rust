@@ -347,6 +347,9 @@ let changes = meter.subscribe_changed_event(|ev| changed(ev), None)?;
 - **On a confined module's thread, release with `release_async()`.** There, and inside a handler or a callback,
   `release()` cannot wait. It goes on in the background, calls no handler and no callback of yours any more, and
   writes one line on standard error. A drop of the binding calls none anywhere.
+- When the module's stop finds a release unfinished, it does the rest itself. Once your `destroy` has run, none of your
+  callbacks begins any more; the future of `release_async()` still ends, with `Ok`. Whatever they free, your `destroy`
+  must free too.
 - `connect_remote` waits up to 5 s for a release that still runs in the background, or it would get the admission
   that the release is about to give up. Inside a handler or a callback it does not wait: connect there when the
   future of `release_async()` has ended.

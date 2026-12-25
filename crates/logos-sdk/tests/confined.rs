@@ -11,9 +11,10 @@ use logos_sdk::async_provider::{
 use logos_sdk::consumer::{PreparedCall, Route, RouteSet};
 use logos_sdk::failure::{ErrorCode, Failure};
 use logos_sdk::lanes::{DestroyPolicy, FullQueuePolicy, LaneConfig, LanePool};
+use logos_sdk::lease::{LeaseClock, RouteRequest};
 use logos_sdk::module::Binding;
 use logos_sdk::panic::FAILED_MESSAGE;
-use logos_sdk::provider::ConfigurationRoots;
+use logos_sdk::provider::{ConfigurationRoots, EXPECTED_RC_SCHEMA_ROOT};
 use runtime::{
     Instance, Runtime, call_on, destroy_ends_a_wait_for_an_outcome, destroy_waits_for_the_gate,
     dispatch_on, within,
@@ -364,7 +365,7 @@ impl ConfinedRuntime for Probe {
     }
 
     fn destroy(&self) {
-        let _ = &self.services;
+        self.runtime.operation("destroy");
     }
 
     fn dispatch_async(
@@ -777,6 +778,39 @@ fn destroy_closes_the_sets_that_are_open() {
     drop((call, lent));
     assert_eq!(log(runtime).len(), 2);
     assert_eq!(runtime.late_uses.load(Ordering::SeqCst), 0);
+}
+
+/// [ROUTE-LEASE R11] The module's own destroy begins a remote binding's release. The end of a lease over it comes to the
+/// module's thread right behind that destroy, and is not called. A round may miss a callback that is, so there are more.
+#[test]
+fn no_lease_is_told_behind_the_modules_destroy() {
+    struct Still;
+    impl LeaseClock for Still {
+        fn wall_ms(&self) -> u64 {
+            1
+        }
+    }
+    for _ in 0..8 {
+        let (inst, runtime, lent) = lending();
+        let binding = lent.set.connect_remote(&[0xA0], EXPECTED_RC_SCHEMA_ROOT).unwrap();
+        let set = RouteSet::over(&binding).unwrap();
+        let told = Arc::new(AtomicBool::new(false));
+        let tells = Arc::clone(&told);
+        let _lease = set
+            .lease(RouteRequest::new([0; 32], [0xA0]))
+            .clock(Still)
+            .on_end(move |_| tells.store(true, Ordering::SeqCst))
+            .start()
+            .unwrap();
+        let destroy = move || {
+            drop(binding.release_async());
+            // The release goes on on its own thread, as far as the lease's end.
+            std::thread::sleep(Duration::from_millis(30));
+        };
+        *runtime.during.lock().unwrap() = Some(("destroy", Box::new(destroy)));
+        drop(inst);
+        assert!(!told.load(Ordering::SeqCst));
+    }
 }
 
 /// [IMPL, INTERFACE l.1603-1604] A null `out_context` breaks the caller's precondition, to which the

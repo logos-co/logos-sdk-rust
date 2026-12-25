@@ -142,7 +142,7 @@ impl Runtime {
     }
 
     /// What each of the Runtime's operations begins with.
-    fn operation(&self, name: &'static str) {
+    pub fn operation(&self, name: &'static str) {
         if self.holds.lock().unwrap().take_if(|held| *held == name).is_some() {
             self.waiting.fetch_add(1, Ordering::SeqCst);
             self.wait_gate();
@@ -365,14 +365,17 @@ unsafe extern "C" fn rc_materialize(
     }
     LogosResult::OK
 }
+/// The other Runtime is this one again.
 unsafe extern "C" fn rc_connect(
-    _: *const LogosRuntimeControlBinding,
+    rc: *const LogosRuntimeControlBinding,
     _: *const u8,
     _: usize,
     _: *const [u8; 32],
-    _: *mut LogosRuntimeControlBinding,
+    out: *mut LogosRuntimeControlBinding,
     _: *mut u64,
 ) -> LogosResult {
+    // SAFETY: the test's binding, and the SDK's output.
+    unsafe { out.write(LogosRuntimeControlBinding { vtable: &RC_VTABLE, state: (*rc).state }) };
     LogosResult::OK
 }
 unsafe extern "C" fn rc_release(_: *mut LogosRuntimeControlBinding) {}

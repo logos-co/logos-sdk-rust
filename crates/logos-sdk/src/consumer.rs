@@ -3169,6 +3169,13 @@ impl RemoteBindingCore {
         }
     }
 
+    /// Once its release has begun: the module's own destroy has run.
+    pub(crate) fn be_silent_if_begun(&self) {
+        if !self.is_open() {
+            self.be_silent();
+        }
+    }
+
     /// Destroy's: whatever another thread left, on this one, and a release that no thread has come to yet. It waits
     /// for one that is at it.
     pub(crate) fn release_on_end(self: &Arc<Self>) {
@@ -3189,6 +3196,8 @@ impl RemoteBindingCore {
     /// routes closed by name; its route sets close; what still runs ends [SPEC INTERFACE l.3957]; then the
     /// Runtime's release, never inside a callback of the binding [SPEC INTERFACE l.3958].
     fn wind_down(self: &Arc<Self>, voice: Voice, at_stop: bool) {
+        // Also when the release began after the module's own destroy. It has marked itself before.
+        let voice = if self.fail.bindings.module_gone() { Voice::Silent } else { voice };
         if voice == Voice::Silent {
             self.be_silent();
         }
@@ -3303,8 +3312,8 @@ impl RemoteBinding {
     /// [`release`](Self::release) in the background, from any thread, with the leases' callbacks. It begins at once.
     /// The future ends when the Runtime's release has returned. Dropping it changes nothing.
     ///
-    /// When destroy begins before the release's thread does, destroy does it all and calls no callback. The future
-    /// ends then too.
+    /// When destroy finds it unfinished, all of it has still happened before destroy returns, but no callback begins
+    /// any more once the module's own `destroy` has run. The future ends then too.
     pub fn release_async(mut self) -> RemoteRelease {
         self.released = true;
         let core = Arc::clone(&self.core);
