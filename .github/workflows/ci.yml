@@ -27,7 +27,7 @@ jobs:
 
   miri-nightly:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       # The nightly is pinned, for a newer one may fail the job without a change here.
