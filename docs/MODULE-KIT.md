@@ -29,11 +29,13 @@ This guide explains how to author, build, test, and package Logos modules using 
    - `<stem>_types.rs`: typed structs/enums, deterministic CBOR codec, schema validators, `Event`
      impls, and `repr(C)` mirrors.
    - `<stem>_provider.rs`: both `Provider` (shared mode) and `ConfinedProvider` (confined mode).
-   - `<stem>_client.rs`: typed consumer `Client` (`call`, `<method>_async`, `prepare_<method>`,
-     `subscribe_<event>`).
+   - `<stem>_client.rs`: typed consumer `Client` (`<method>`, `<method>_async`, `prepare_<method>`,
+     `subscribe_<event>`) for the description's own contract, with `route_request()` and the constants
+     to ask for a route to it (§7).
    - `<stem>_module.rs`, `<stem>.exports`, `<stem>.map`: exported C ABI symbols and export lists.
 
-Commit generated files and check freshness in CI with `logos-sdk-gen render --check`.
+Commit generated files and check freshness in CI with `logos-sdk-gen render --check`. It names a
+`<stem>_client.rs` too that the renderer no longer writes; `render` itself says so and deletes nothing.
 
 The renderer refuses a description with a name that `describe` could not have written, naming the
 field (G1072), so the names in another module's description cannot become code in your crate or
@@ -179,6 +181,33 @@ Every ABI entry, trampoline, lane worker, executor task, publisher, and service 
 - Open routes with `set.open_route(contract_root, schema_cbor, cardinality, on_route_end)` and
   wrap each `Route` in the generated `<stem>_client::Client::new(route)`.
   A route ends some day; a **route lease** keeps one usable (below).
+- The client's module has what to ask for: `route_request()` gives a `RouteRequest` for `set.open(…)` or
+  `set.lease(…)`, from `CONTRACT_ROOT` and `SCHEMA_RESPONSE`, the schema response that a route to the contract
+  carries. `METHOD_ROOT_<METHOD>` and `EVENT_ROOT_<EVENT>` are the declaration roots for a route with less access;
+  `lease::access_list` puts them in the order that the Runtime requires (RUNTIME §9.3.12):
+  ```rust
+  use logos_sdk::lease::access_list;
+  use logos_sdk::runtime_control::logos::runtime_control::RouteAccess;
+  use meter_module_client::{EVENT_ROOT_CHANGED_EVENT, METHOD_ROOT_READ};
+
+  let request = meter_module_client::route_request().access(RouteAccess {
+      methods: Some(access_list([METHOD_ROOT_READ])),
+      publish_events: None,
+      subscribe_events: Some(access_list([EVENT_ROOT_CHANGED_EVENT])),
+  });
+  ```
+  A list left out (`None`) permits every declaration of its kind, and an empty one permits none.
+- A client is for one contract, the primary one of its description. It has no call and no event of an interface that
+  the module implements, since a route to the module's contract carries none (G1416, G1425); a comment at its top
+  names each interface it leaves out. **An interface's client** comes from the interface's own description,
+  whichever module implements it. Describe its CDDL file alone, with the supporting schemas it imports:
+  ```bash
+  lcn-common describe --out:generated --supporting:metrics_types.cddl metrics_source.cddl
+  logos-sdk-gen render --out src/generated generated/metrics_source.lcnbd
+  ```
+  A consumer of a module and of its interface has two clients and two routes or leases, and needs a permission for
+  each contract. A description without a contract for a client gets none, and `render` says what to describe instead:
+  a module with interfaces only, a supporting schema, the common schema.
 - Operations on one `Route` are serialized (IF §2.8), clones of it included: one waits for another
   thread's, and a synchronous call holds the route until it returns. Use one `Route` per thread for
   calls that should run at once. `release()` waits for the operation in progress and refuses the others.
@@ -268,10 +297,8 @@ A route ends: its authority expires, its session or its connection is lost. `log
 usable instead, under the rules that every SDK shares: logos-sdk-common's `docs/ROUTE-LEASE.md` (R1-R12).
 
 ```rust
-use logos_sdk::lease::RouteRequest;
-
 let lease = set
-    .lease(RouteRequest::new(meter_root, meter_schema))
+    .lease(meter_module_client::route_request())
     .on_replaced(|r| eprintln!("another handle, on a new route: {}", r.reopened))
     .start()?;
 let meter = meter_module_client::Client::new(lease.clone());
@@ -280,7 +307,8 @@ let changes = meter.subscribe_changed_event(|ev| changed(ev), None)?;
 ```
 
 - **Making one.** A `RouteRequest` names the contract, and with its methods the provider, the access, the cardinality
-  and the request key, which is for the first open only. `start` asks the Runtime nothing: the route opens at the
+  and the request key, which is for the first open only. The contract's client makes one with `route_request()`;
+  `RouteRequest::new(root, schema)` is for a contract without one. `start` asks the Runtime nothing: the route opens at the
   first use. One lease is for one contract: an interface that the provider implements is a contract of its own, and
   takes a lease of its own (R1). `clock` is for tests: a wall clock and one that is never set, of which the smaller
   rest counts (R3).

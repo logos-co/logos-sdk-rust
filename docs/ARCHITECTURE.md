@@ -153,7 +153,7 @@ Section numbers are those of the specifications at `513c8faa`.
 
 The workspace (`Cargo.toml`, resolver 3) has 18 members: the two crates, `tools/sdk-checks`, the four golden crates, `tests/abi-probe`, and the ten test modules. Shared settings:
 
-- Edition 2024; `rust-version = "1.85"` (edition 2024's first release); licence `MIT OR Apache-2.0`; every crate is version `0.1.0` (release tags are separate, up to `v0.1.5`).
+- Edition 2024; `rust-version = "1.85"` (edition 2024's first release); licence `MIT OR Apache-2.0`; every crate has the version of the last release tag.
 - `panic = "unwind"` in both the release and dev profiles, so the SDK's catch can keep the failed state (§7.3).
 - Lints: `unsafe_op_in_unsafe_fn = "deny"`, `missing_debug_implementations = "warn"`, `clippy::undocumented_unsafe_blocks = "warn"`; flake builds set `RUSTFLAGS="-D warnings"`.
 - One feature, `logos-sdk/test-hooks`, for failure injection in the SDK's own tests. No crate has a `build.rs`.
@@ -208,7 +208,7 @@ logos-sdk-gen render [--out DIR] [--sdk-path PATH] [--async-api] [--check] FILE.
 | `<stem>_types.rs` | Types (map → struct, choice → enum, arrays, bounded text and bytes, newtypes, boxed back-edges), each with `Encode`, `FromValid`, `Wipe` and `Typed`; `Event` for events; schema tables; `CONTEXT`; `EXPORTS`; `pub mod C`, the `repr(C)` mirror with each method's function type. |
 | `<stem>_probe.rs`, `<stem>_probe.c` | The two sides of the layout probe. |
 | `<stem>_provider.rs` | The `Provider` and `ConfinedProvider` traits, C ↔ value converters, `Runtime<M>` and `ConfinedRuntime<M>`. |
-| `<stem>_client.rs` | A typed `Client` per contract: `<m>`, `<m>_async`, `prepare_<m>`, `subscribe_<event>`. |
+| `<stem>_client.rs` | For the description's primary contract, a module's or an interface's (G1416): a typed `Client` with `<m>`, `<m>_async`, `prepare_<m>`, `subscribe_<event>`; beside it `CONTRACT_ROOT`, `SCHEMA_RESPONSE`, `METHOD_ROOT_<M>`, `EVENT_ROOT_<E>` and `route_request()`. |
 | `<stem>_module.rs` | The exported symbols (§6.2). |
 | `<stem>.exports`, `<stem>.map` | The macOS export list and the version script (`local: *`). |
 
@@ -216,11 +216,11 @@ Generated code is plain source, not macro output: it is what a derive macro woul
 
 ### What the Renderer Does Not Do
 
-It computes no hash. Schema roots, the call-surface descriptor (for example the `CALL_SURFACE` bytes in a rendered module file) and configuration roots are copied from the description. The roots therefore always equal what `lcn-common` computed from the mirrored spec text, and the Rust SDK cannot drift from it.
+It computes no hash. Schema roots, the call-surface descriptor (for example the `CALL_SURFACE` bytes in a rendered module file) and configuration roots are copied from the description. The client's `SCHEMA_RESPONSE` is encoded from the documents that the description carries; a test compares it and every root in a client with common's own. The roots therefore always equal what `lcn-common` computed from the mirrored spec text, and the Rust SDK cannot drift from it.
 
 ### Names
 
-Method identifiers that would clash with the SDK's own get a trailing `_`: `init`, `destroy`, and (only for a module with live configuration) `apply_configuration` in the provider traits and dispatch; `new` and `route` on the client (`names.rs`). The wire name stays the contract's.
+Method identifiers that would clash with the SDK's own get a trailing `_`: `init`, `destroy`, and (only for a module with live configuration) `apply_configuration` in the provider traits and dispatch; `new`, `route` and `lease` on the client (`names.rs`). `route_request()` and the constants stand in the client's module, not on the type, so they take no name from a contract. The wire name stays the contract's.
 
 ### Self-Hosting and Freshness
 
@@ -321,7 +321,7 @@ sequenceDiagram
 A module that consumes another contract opens routes through Runtime Control (RUNTIME §7.5, §9.3.13):
 
 - `RouteSet::new(services)` (or `new_confined`) wraps the module's Runtime Control binding.
-- `open_route(contract_root, schema_cbor, cardinality, on_route_end)` calls `establish_route` with a fresh `request_key` and then `materialize_route` for each route, giving `Route` handles. The author supplies the contract root and schema bytes. `renew_route` and `close_route` are explicit.
+- `open_route(contract_root, schema_cbor, cardinality, on_route_end)` calls `establish_route` with a fresh `request_key` and then `materialize_route` for each route, giving `Route` handles. The generated client's module has the contract root and the schema bytes; `open(RouteRequest)` takes both as its `route_request()`. `renew_route` and `close_route` are explicit.
 - `set.lease(RouteRequest)` gives a `RouteLease`, which keeps one route usable under `logos-sdk-common`'s ROUTE-LEASE.md (R1–R12): it renews, moves its subscriptions to a new handle, and opens the route again once it is gone.
 - A rendered `Client::new(on)` gives typed `<m>`, `<m>_async`, `prepare_<m>` and `subscribe_<event>` over a `Route` or a `RouteLease` (the sealed trait `Callee`).
 - `connect_remote(endpoint, root)` gives a `RemoteBinding`, and `RouteSet::over(&binding)` a set over it. The binding's release ends its leases and closes its sets first.
@@ -424,7 +424,6 @@ No sanitizer runs in the flake or CI.
 These disagree with the code and are left for a separate change:
 
 - [MODULE-KIT.md](MODULE-KIT.md) says `mkLogosRustModule` runs `logos-rust-lint` and `lcn-conform`; it runs the lint only when given `lintSrcDir`, and conformance only as `passthru.conformCheck` when given `descFile`. Its §8 does not mention `profile`, `cargoLock`, `tests` or the phone build's `panic.txt`.
-- Every crate is version `0.1.0`, while release tags go to `v0.1.5`.
 - [R2.md](R2.md), `crates/logos-sdk-gen/src/main.rs` and `crates/logos-sdk/src/lib.rs` say `lcn-gen describe`; the tool is `lcn-common describe`. `main.rs`'s doc comment omits `--async-api`, which its usage text has.
 - `nix/cbor_verdicts.nim`, `nix/desc_tools.nim` and a `flake.nix` comment say these are built in core's `lcn-gen` derivation at `ce16e2e`; they are built in `logos-sdk-common`'s `lcn-common` derivation and import `logos_sdk_common`. The `flake.nix` header still says it covers R1 and R2 only.
 - `tests/goldens/src/lib.rs` lists description paths from the core's old layout (unused).
