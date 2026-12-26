@@ -3,7 +3,8 @@
 //! Consumes `meter_module` through `logos_sdk::consumer::RouteSet` and the generated
 //! `meter_module_client::Client`, proving all 5 `standin` end-report orders and G339's
 //! 1024-event delivery bound under `lcn-conform consumer --delivery-bound`. Its route lease
-//! (`leased.rs`) is for `--lease` and `--lease-remote`.
+//! (`leased.rs`) is for `--lease` and `--lease-remote`. `interface.rs` is for the hosted check: a lease
+//! to an interface of a module, asked for with the interface's own generated client.
 
 #[rustfmt::skip]
 #[path = "generated/watch_module_types.rs"]
@@ -22,12 +23,29 @@ pub mod meter_module_types;
 #[path = "../../../goldens/rendered/meter_module/meter_module_client.rs"]
 pub mod meter_module_client;
 
+#[rustfmt::skip]
+#[path = "../../../goldens/rendered/metrics_provider/metrics_provider_types.rs"]
+pub mod metrics_provider_types;
+#[rustfmt::skip]
+#[path = "../../../goldens/rendered/metrics_provider/metrics_provider_client.rs"]
+pub mod metrics_provider_client;
+#[rustfmt::skip]
+#[path = "../../../goldens/rendered/sensor_module/sensor_module_types.rs"]
+pub mod sensor_module_types;
+#[rustfmt::skip]
+#[path = "../../../goldens/rendered/sensor_module/sensor_module_client.rs"]
+pub mod sensor_module_client;
+
 /// Bridges exported C symbols to the shared-mode Rust provider runtime.
 pub type Hooks = logos_sdk::provider::SharedHooks<watch_module_provider::Runtime<imp::Watch>>;
 
 #[forbid(unsafe_code)]
 #[path = "leased.rs"]
 mod leased;
+
+#[forbid(unsafe_code)]
+#[path = "interface.rs"]
+mod interface;
 
 #[forbid(unsafe_code)]
 mod imp {
@@ -508,6 +526,7 @@ mod imp {
                 }
                 16 => self.prepared(&request, true),
                 40..=54 => self.leased.probe(&self.set, self.root, &self.schema, &request),
+                60 => Ok(super::interface::snapshot(&self.set, &request)),
                 other => Err(Failure::new(ErrorCode::InvalidParams, format!("no op {other}"))),
             }
         }

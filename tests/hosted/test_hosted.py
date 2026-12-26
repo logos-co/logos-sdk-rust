@@ -17,6 +17,9 @@ libraries (Rust, Nim, and/or C++) to verify:
      - `watch_module` -> `meter_module` (route open, sync call, async prepared call, event
        subscription + delivery, route renew, route close) across Rust<->Rust, Rust<->Nim,
        Nim<->Rust, and (when provided for C7) C++<->Rust and C++<->Nim.
+  4. An interface's own generated client (DECISIONS G1416): a Rust consumer leases `metrics_provider`
+     of the sensor with the request the client makes, and calls it; over a lease to the sensor's own
+     contract the same call is METHOD_NOT_FOUND.
 """
 
 from __future__ import annotations
@@ -30,6 +33,10 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+
+# `LOGOS_ERR_METHOD_NOT_FOUND`.
+METHOD_NOT_FOUND = 1
 
 
 def run(cmd: list[str], *, check: bool = False, timeout: int = 120) -> subprocess.CompletedProcess[str]:
@@ -772,6 +779,76 @@ def main() -> int:
                 run_route_pair("C++ watch -> Nim meter", args.cpp_watch, args.nim_meter, hosted)
             if args.cpp_meter:
                 run_route_pair("C++ watch -> C++ meter", args.cpp_watch, args.cpp_meter, hosted)
+
+    # ------------------------------------------------------------------
+    # 4. An interface's own generated client, over a lease (watch_module -> sensor_module)
+    # ------------------------------------------------------------------
+    for hosted in (False, True):
+        mode = "hosted_dynamic" if hosted else "direct_dynamic"
+
+        def _interface_client(hosted: bool = hosted) -> None:
+            s = DaemonSession(args.logosd, args.logosctl, args.keep_on_fail)
+            failed = True
+            try:
+                actions = ["call", "discover", "establish-route", "renew-route", "subscribe-event"]
+                s.init(
+                    modules=[
+                        app_module(
+                            "sensor-1", "sensor_module", rust_sensor, h(rust_sensor), contracts["sensor"], hosted=hosted
+                        ),
+                        app_module(
+                            "watch-1",
+                            "watch_module",
+                            rust_watch,
+                            h(rust_watch),
+                            contracts["watch"],
+                            hosted=hosted,
+                            state_assignment="watch-1",
+                            requires=[sensor_metrics_root, sensor_primary],
+                        ),
+                    ],
+                    policy_rules=[
+                        # logosctl describes the provider first, which asks for both of its contracts.
+                        allow_cli_provider(sensor_primary),
+                        allow_cli_provider(sensor_metrics_root),
+                        allow_cli_provider(watch_root),
+                        allow_rc("watch-1", ["close_route", "establish_route", "renew_route"]),
+                        # A permission for each of the two contracts.
+                        allow_all_provider("watch-1", sensor_metrics_root, actions),
+                        allow_all_provider("watch-1", sensor_primary, actions),
+                    ],
+                    # The module's own route is not opened; the operation takes nothing from here.
+                    pre_files={"state/modules/watch-1/watch.cmd": f"{meter_root}\n{meter_surface}\nnoopen\n"},
+                )
+                s.start()
+                for module, instance in (("sensor_module", "sensor-1"), ("watch_module", "watch-1")):
+                    assert s.ctl("module", "start", module, "--instance", instance).returncode == 0
+                    assert s.ctl("module", "wait", module, "--instance", instance).returncode == 0
+
+                def snapshot(own_contract: bool) -> dict:
+                    fields = ["op=60", "route=0", "slot=0", f"channel={int(own_contract)}", "value=0"]
+                    c, j = s.ctl_json("call", "watch_module", "probe", *fields)
+                    assert c == 0 and j.get("status") == "ok", (c, j)
+                    return j["result"]
+
+                got = snapshot(own_contract=False)
+                assert got["code"] == 0 and got["value"] == 0, got
+                code, cfg = s.ctl_json(
+                    "call", "sensor_module", "configure", "--request", '{"settings":{"kind":"sensor","limit":42}}'
+                )
+                assert code == 0 and cfg["status"] == "ok", (code, cfg)
+                got = snapshot(own_contract=False)
+                assert got["code"] == 0 and got["value"] == 1, got
+
+                got = snapshot(own_contract=True)
+                assert got["code"] == METHOD_NOT_FOUND, got
+
+                s.stop(expect_ok=True)
+                failed = False
+            finally:
+                s.cleanup(failed)
+
+        run_case(f"Rust watch -> Rust sensor's interface, by its own client [{mode}]", _interface_client)
 
     print("HOSTED_ACCEPTANCE_ALL_OK")
     return 0
