@@ -806,28 +806,37 @@ impl SubShared {
     }
 
     /// [ROUTE-LEASE R6; G1412] Moves a carried subscription to the handle `to`: subscribes there, ends it on the
-    /// old handle, and puts what came on the new one meanwhile behind what the old one had received. A refusal
-    /// that a later handle may not repeat leaves it where it is; any other ends it, with that code.
-    pub(crate) fn carry(self: &Arc<Self>, event_id: &CStr, to: &Route) {
+    /// old handle, and puts what came on the new one meanwhile behind what the old one had received.
+    ///
+    /// A refusal that may not come again leaves it where it is: then this is true. Any other ends it, with that code.
+    /// [G1417] So does one that may not come again if `is_last` says so of it, and nothing comes from the old handle any
+    /// more: that one's end was reported, or it was released.
+    pub(crate) fn carry(
+        self: &Arc<Self>,
+        event_id: &CStr,
+        to: &Route,
+        is_last: impl FnOnce() -> bool,
+    ) -> bool {
         let (old, old_id) = {
             let mut g = self.lock_queue();
             if g.is_over()
                 || g.unsubscription != Unsubscription::Open
                 || g.part.route_id == to.inner.id
             {
-                return;
+                return false;
             }
             g.moving = Some(Move { route_id: to.inner.id, events: VecDeque::new(), end: None });
             (g.part.route.upgrade(), g.part.sub_id)
         };
         let next = to.attach(self, event_id);
-        let stays = matches!(&next, Err(f) if matches!(f.code(),
+        let again = matches!(&next, Err(f) if matches!(f.code(),
             ErrorCode::NotAuthorised | ErrorCode::NotReady | ErrorCode::Transport));
-        if stays {
+        let cut_off = || old.as_ref().is_none_or(|old| old.is_over());
+        if again && !(is_last() && cut_off()) {
             let mut g = self.lock_queue();
             g.moving = None;
             if !g.closed {
-                return;
+                return true;
             }
         }
         if let Some(old) = old.filter(|old| old.has_sub(old_id, self)) {
@@ -849,12 +858,13 @@ impl SubShared {
                 drop(g);
                 let _ = to.inner.raw_unsubscribe(sub_id);
                 to.inner.forget_sub(sub_id, self);
-                return;
+                return false;
             }
             Err(f) if !g.is_over() => g.runtime_end = Some(f.code()),
             Err(_) => {}
         }
         self.cv.notify_all();
+        false
     }
 
     /// Whether [`carry`](Self::carry) to `to` would wait for another thread's operation on one of the handles.
@@ -1357,6 +1367,11 @@ impl RouteInner {
 
     fn lock_subs(&self) -> MutexGuard<'_, RouteSubs> {
         self.subs.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Nothing comes from it any more: its end was reported [SPEC INTERFACE l.1435], or it was released.
+    fn is_over(&self) -> bool {
+        self.ended.get().is_some() || self.released.load(Ordering::SeqCst)
     }
 
     fn has_sub(&self, id: LogosSubscriptionId, sub: &SubShared) -> bool {

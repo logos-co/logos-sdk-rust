@@ -153,6 +153,10 @@ pub(super) struct MockHandle {
     pub(super) unsubscribe_code: AtomicI32,
     pub(super) calls: AtomicUsize,
     pub(super) released: AtomicUsize,
+    /// How often one was asked for, and how many it ended.
+    pub(super) subscribes: AtomicUsize,
+    /// The thread that asked last.
+    pub(super) subscribed_on: Mutex<Option<ThreadId>>,
     pub(super) unsubscribes: AtomicUsize,
     subs: Mutex<Vec<MockSub>>,
     last_sub: AtomicU64,
@@ -265,6 +269,18 @@ impl Mock {
 
     pub(super) fn handle(&self, i: usize) -> &'static MockHandle {
         self.handles.lock().unwrap()[i]
+    }
+
+    /// What every `subscribe` answers from now on.
+    pub(super) fn answer_subscribe(&self, code: Option<ErrorCode>) {
+        let code = code.map_or(0, |c| c.raw().0);
+        self.subscribe_code.store(code, SeqCst);
+        self.handles.lock().unwrap().iter().for_each(|h| h.subscribe_code.store(code, SeqCst));
+    }
+
+    /// How often one was asked for, on all handles.
+    pub(super) fn subscribes(&self) -> usize {
+        self.handles.lock().unwrap().iter().map(|h| h.subscribes.load(SeqCst)).sum()
     }
 
     pub(super) fn opened(&self, i: usize) -> EstablishRouteRequest {
@@ -611,6 +627,8 @@ unsafe extern "C" fn route_subscribe(
 ) -> LogosResult {
     // SAFETY: as in `route_call`.
     let h = unsafe { MockHandle::of(route) };
+    *h.subscribed_on.lock().unwrap() = Some(std::thread::current().id());
+    h.subscribes.fetch_add(1, SeqCst);
     let code = h.subscribe_code.load(SeqCst);
     if code == 0 {
         let id = h.last_sub.fetch_add(1, SeqCst) + 1;

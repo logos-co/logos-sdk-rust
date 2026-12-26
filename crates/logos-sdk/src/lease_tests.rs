@@ -880,7 +880,7 @@ fn a_subscriptions_own_end() {
     r.done();
 }
 
-/// (R6) A resubscription that is refused is tried again at the next replacement, unless it was refused for good.
+/// (R6) A resubscription that is refused is tried at once at the next replacement, unless it was refused for good.
 #[test]
 fn a_refused_resubscription() {
     for (refused, for_good) in [
@@ -919,6 +919,355 @@ fn a_refused_resubscription() {
         assert_eq!((all(&events), all(&ends).len()), (vec![1, 2], 0));
         r.done();
     }
+}
+
+/// A subscription whose handle's successor refuses it, and the ticks of its consumer after that.
+struct Refused {
+    r: Rig,
+    l: RouteLease,
+    _sub: LeaseSubscription,
+    events: Seen<u64>,
+    ends: Seen<ErrorCode>,
+    /// The ticks are futures.
+    asynchronous: bool,
+}
+
+/// The blocking form, a confined module's thread, and a future on a thread of a plain module.
+const FORMS: [(fn() -> Rig, bool); 3] =
+    [(Rig::plain, false), (Rig::confined, false), (Rig::plain, true)];
+
+impl Refused {
+    fn new(r: Rig, code: ErrorCode) -> Self {
+        let l = r.lease();
+        Self::of(r, l, code)
+    }
+
+    fn of(r: Rig, l: RouteLease, code: ErrorCode) -> Self {
+        l.renew_if_due().unwrap();
+        // On a confined module's thread: this SDK refuses no subscription there.
+        let on = l.clone();
+        let (_sub, events, ends) = r.on(move || listen(&on));
+        r.m.answer_subscribe(Some(code));
+        Refused { r, l, _sub, events, ends, asynchronous: false }
+    }
+
+    fn tries(&self) -> usize {
+        self.r.m.subscribes() - 1
+    }
+
+    /// One use, and what it has begun.
+    fn tick(&self) -> Result<(), Failure> {
+        let tries = self.tries();
+        let l = self.l.clone();
+        let answer = if self.asynchronous {
+            block_on(l.renew_if_due_async())
+        } else {
+            self.r.on(move || l.renew_if_due())
+        };
+        until("the lease", || {
+            let g = self.l.core().lock();
+            g.job.is_none() && g.tells.is_empty() && !g.telling
+        });
+        // A try may wait. So it is made in a use that may wait too, or on a thread of the lease's.
+        if self.tries() > tries && (self.asynchronous || self.r.exec.is_some()) {
+            let handles = self.r.m.handles.lock().unwrap();
+            let on = *handles.last().unwrap().subscribed_on.lock().unwrap();
+            let user = self.r.on(|| std::thread::current().id());
+            assert!(on.is_some_and(|on| on != user));
+        }
+        answer
+    }
+
+    /// How often a resubscription was tried once `ms` more have passed, with a use at least every second.
+    fn after(&self, ms: u64) -> usize {
+        let mut left = ms;
+        loop {
+            let step = left.min(1000);
+            self.r.m.advance(step);
+            self.tick().unwrap();
+            left -= step;
+            if left == 0 {
+                return self.tries();
+            }
+        }
+    }
+
+    fn hears(&self, event: u64) {
+        self.r.m.publish(event.try_into().unwrap());
+        until("the event", || self.events.lock().unwrap().last() == Some(&event));
+    }
+
+    /// Its end was told, once.
+    fn ended_with(&self, code: ErrorCode) {
+        until("the end", || !self.ends.lock().unwrap().is_empty());
+        assert_eq!(all(&self.ends), [code]);
+    }
+
+    /// Nothing was told, nor will be.
+    fn goes_on(&self) {
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(all(&self.ends).is_empty());
+    }
+}
+
+/// (R6, R8) [G1417] A handle ends, and the new one, which then lives, refuses the subscription for a while. No
+/// replacement comes, so the uses of the lease try again: after 1 s, then twice as long each time.
+#[test]
+fn a_refused_resubscription_on_a_handle_that_stays() {
+    for (rig, asynchronous) in FORMS {
+        let t = Refused { asynchronous, ..Refused::new(rig(), ErrorCode::NotReady) };
+        let m = t.r.m;
+        m.handle(0).end(ErrorCode::NotReady);
+        assert_eq!((t.after(0), t.after(999), t.after(1)), (1, 1, 2));
+        assert_eq!((t.after(1999), t.after(1), m.handle(0).released.load(SeqCst)), (2, 3, 1));
+        m.answer_subscribe(None);
+        assert_eq!((t.after(3999), t.after(1), m.handle(1).subscriptions()), (3, 4, 1));
+        t.hears(1);
+        assert_eq!((t.after(100_000), m.counts().2), (4, 2));
+        // The next time begins with the short pause again, and with the count.
+        m.answer_subscribe(Some(ErrorCode::Transport));
+        m.handle(1).end(ErrorCode::Transport);
+        assert_eq!((t.after(0), t.after(1000)), (5, 6));
+        m.answer_subscribe(None);
+        assert_eq!((t.after(2000), m.counts().2), (7, 3));
+        t.hears(2);
+        t.goes_on();
+        t.r.done();
+    }
+}
+
+/// (R6, R8) [G1417] A refusal that stays: the fifth in a row, 15 s after the first, ends the subscription with its own
+/// code, once.
+#[test]
+fn a_resubscription_that_is_refused_for_long() {
+    let codes = [ErrorCode::NotAuthorised, ErrorCode::NotReady, ErrorCode::Transport];
+    for (rig, asynchronous) in FORMS {
+        for (i, refused) in codes.into_iter().enumerate() {
+            let last = codes[(i + 1) % codes.len()];
+            let t = Refused { asynchronous, ..Refused::new(rig(), refused) };
+            t.r.m.handle(0).end(ErrorCode::NotReady);
+            assert_eq!([0, 1000, 2000, 4000, 7999].map(|ms| t.after(ms)), [1, 2, 3, 4, 4]);
+            t.goes_on();
+            t.r.m.answer_subscribe(Some(last));
+            assert_eq!(t.after(1), 5);
+            t.ended_with(last);
+            assert_eq!(t.after(100_000), 5);
+            t.r.m.answer_subscribe(None);
+            assert_eq!(t.after(100_000), 5);
+            t.ended_with(last);
+            t.r.done();
+        }
+    }
+}
+
+/// (R5, R6) [G1417] A handle that a call keeps is not released, though its end was reported. Nothing comes from it any
+/// more all the same.
+#[test]
+fn a_refused_resubscription_whose_old_handle_ended_and_is_kept() {
+    let t = Refused::new(Rig::plain(), ErrorCode::NotReady);
+    let call =
+        t.l.prepare_typed("meter.read", &ASKED, None, false, false, |_: Result<Reading, _>| {});
+    let call = call.unwrap();
+    t.r.m.handle(0).end(ErrorCode::NotReady);
+    assert_eq!([0, 1000, 2000, 4000].map(|ms| t.after(ms)), [1, 2, 3, 4]);
+    t.goes_on();
+    assert_eq!((t.after(8000), t.r.m.handle(0).released.load(SeqCst)), (5, 0));
+    t.ended_with(ErrorCode::NotReady);
+    drop(call);
+    t.r.done();
+}
+
+/// (R6) [G1417] How soon it is told depends on the uses: with one every 10 s the fifth refusal comes after 40 s.
+#[test]
+fn a_resubscription_that_is_refused_at_rare_uses() {
+    let t = Refused::new(Rig::plain(), ErrorCode::NotReady);
+    t.r.m.handle(0).end(ErrorCode::NotReady);
+    assert_eq!(t.after(0), 1);
+    for tries in 2..=5 {
+        t.goes_on();
+        t.r.m.advance(10_000);
+        t.tick().unwrap();
+        assert_eq!(t.tries(), tries);
+    }
+    t.ended_with(ErrorCode::NotReady);
+    t.r.done();
+}
+
+/// (R6) [G1417] Replacements that follow each other at once are tries too. They end nothing before the 15 s are over,
+/// though the old handle is gone; then the next refusal does.
+#[test]
+fn a_resubscription_that_is_refused_five_times_in_a_moment() {
+    for at_a_use in [true, false] {
+        let t = Refused::new(Rig::plain(), ErrorCode::NotReady);
+        let m = t.r.m;
+        m.handle(0).end(ErrorCode::NotReady);
+        assert_eq!(t.after(0), 1);
+        for tries in 2..=6 {
+            m.advance(100);
+            replace(&t.l);
+            assert_eq!(t.tries(), tries);
+        }
+        assert_eq!(m.handle(0).released.load(SeqCst), 1);
+        t.goes_on();
+        if at_a_use {
+            // Each of the six doubled the pause.
+            assert_eq!(t.after(29_999), 6);
+            t.goes_on();
+            assert_eq!(t.after(1), 7);
+        } else {
+            m.advance(14_499);
+            replace(&t.l);
+            assert_eq!(t.tries(), 7);
+            t.goes_on();
+            m.advance(1);
+            replace(&t.l);
+            assert_eq!(t.tries(), 8);
+        }
+        t.ended_with(ErrorCode::NotReady);
+        t.r.done();
+    }
+}
+
+/// (R6) [G1417] One try is for all that wait, and the pause is the lease's: nine refusals in one try double it once.
+#[test]
+fn nine_refused_resubscriptions() {
+    let r = Rig::plain();
+    let l = r.lease();
+    let more: Vec<_> = (0..8).map(|_| listen(&l)).collect();
+    let t = Refused::of(r, l, ErrorCode::NotReady);
+    let m = t.r.m;
+    m.handle(0).end(ErrorCode::NotReady);
+    let tries = [0, 999, 1, 1999, 1].map(|ms| t.after(ms) - 8);
+    assert_eq!(tries, [9, 9, 18, 18, 27]);
+    m.answer_subscribe(None);
+    assert_eq!([3999, 1].map(|ms| t.after(ms) - 8), [27, 36]);
+    assert_eq!(m.handle(1).subscriptions(), 9);
+    t.hears(1);
+    until("the events", || more.iter().all(|(_, events, _)| all(events) == [1]));
+    assert!(more.iter().all(|(_, _, ends)| all(ends).is_empty()));
+    t.goes_on();
+    t.r.done();
+}
+
+/// (R4, R6) [G1417] A refused open makes no handle, so no try: nothing is counted while there is none.
+#[test]
+fn a_refused_resubscription_and_no_handle() {
+    let t = Refused::new(Rig::plain(), ErrorCode::NotReady);
+    let m = t.r.m;
+    m.handle(0).end(ErrorCode::NotReady);
+    assert_eq!(t.after(0), 1);
+    let no = ErrorCode::NotReady.raw().0;
+    m.renew_code.store(no, SeqCst);
+    m.establish_code.store(no, SeqCst);
+    m.handle(1).end(ErrorCode::NotReady);
+    for _ in 0..100 {
+        m.advance(1000);
+        assert_eq!(code(t.tick()), ErrorCode::NotReady);
+    }
+    assert_eq!(t.tries(), 1);
+    t.goes_on();
+    m.renew_code.store(0, SeqCst);
+    m.establish_code.store(0, SeqCst);
+    assert_eq!((t.after(0), t.after(1999)), (2, 2));
+    m.answer_subscribe(None);
+    assert_eq!(t.after(1), 3);
+    t.hears(1);
+    t.goes_on();
+    t.r.done();
+}
+
+/// (R6) [G1417] A lease that is closed in the pause tries nothing more, and tells nothing.
+#[test]
+fn a_refused_resubscription_and_a_close() {
+    let t = Refused::new(Rig::plain(), ErrorCode::NotReady);
+    t.r.m.handle(0).end(ErrorCode::NotReady);
+    assert_eq!((t.after(0), t.after(1000)), (1, 2));
+    t.l.close();
+    for _ in 0..100 {
+        t.r.m.advance(1000);
+        assert_eq!(code(t.l.renew_if_due()), ErrorCode::NotReady);
+    }
+    assert_eq!(t.tries(), 2);
+    t.goes_on();
+    t.r.done();
+}
+
+/// (R6, R7) [G1417] A consumer that uses the lease in a handler only. This SDK refuses a subscription inside a handler of
+/// the same route, so the tries are made outside it, and count.
+#[test]
+fn a_refused_resubscription_and_uses_in_a_handler() {
+    for stays in [false, true] {
+        let t = Refused::new(Rig::plain(), ErrorCode::NotReady);
+        let (m, l) = (t.r.m, t.l.clone());
+        m.handle(0).end(ErrorCode::NotReady);
+        assert_eq!(t.after(0), 1);
+        m.answer_subscribe(None);
+        let (user, ticks) = (l.clone(), Arc::new(AtomicUsize::new(15)));
+        let left = Arc::clone(&ticks);
+        let on_event = move |_: Reading| {
+            while left.load(SeqCst) > 0 {
+                m.advance(1000);
+                user.renew_if_due().unwrap();
+                // A try that this use has begun runs meanwhile.
+                std::thread::sleep(Duration::from_millis(5));
+                left.fetch_sub(1, SeqCst);
+            }
+        };
+        let _user = l.subscribe(on_event, None).unwrap();
+        assert_eq!(t.tries(), 2);
+        if stays {
+            m.answer_subscribe(Some(ErrorCode::Transport));
+        }
+        m.handle(1).deliver(1);
+        until("the handler", || ticks.load(SeqCst) == 0);
+        if stays {
+            until("the tries", || t.tries() == 6);
+            t.ended_with(ErrorCode::Transport);
+        } else {
+            until("the try", || m.handle(1).subscriptions() == 2);
+            assert_eq!(t.tries(), 3);
+            m.handle(1).deliver(2);
+            until("the event", || all(&t.events) == [2]);
+            t.goes_on();
+        }
+        t.r.done();
+    }
+}
+
+/// (R6) [G1417] While the old handle lives, its subscription delivers: the lease tries every 30 s and tells nothing,
+/// until that one has ended.
+#[test]
+fn a_refused_resubscription_whose_old_one_delivers() {
+    let t = Refused::new(Rig::plain(), ErrorCode::NotReady);
+    let m = t.r.m;
+    replace(&t.l);
+    let mut tries = 1;
+    for pause in [1000, 2000, 4000, 8000, 16_000, 30_000, 30_000] {
+        assert_eq!((t.after(pause - 1), t.after(1)), (tries, tries + 1));
+        tries += 1;
+    }
+    assert_eq!((m.handle(0).subscriptions(), m.counts().2), (1, 2));
+    t.hears(1);
+    m.handle(0).end(ErrorCode::NotAuthorised);
+    assert_eq!(t.after(29_999), tries);
+    t.goes_on();
+    assert_eq!(t.after(1), tries + 1);
+    t.ended_with(ErrorCode::NotReady);
+    t.r.done();
+}
+
+/// (R6) [G1417] The consumer may release the replaced handle in its callback. Nothing comes from that one either.
+#[test]
+fn a_refused_resubscription_whose_old_handle_was_released() {
+    let r = Rig::plain();
+    let l = r.builder().on_replaced(|w: &Replacement| w.old.release()).start().unwrap();
+    let t = Refused::of(r, l, ErrorCode::NotReady);
+    replace(&t.l);
+    assert_eq!(t.r.m.handle(0).released.load(SeqCst), 1);
+    assert_eq!([0, 1000, 2000, 4000, 7999].map(|ms| t.after(ms)), [1, 2, 3, 4, 4]);
+    assert_eq!((t.after(1), t.after(100_000)), (5, 5));
+    t.ended_with(ErrorCode::NotReady);
+    t.r.done();
 }
 
 /// (R6) An unsubscription in its own handler is the last of it. One that the Runtime refuses changes nothing: the

@@ -40,7 +40,7 @@ use std::collections::VecDeque;
 use std::ffi::CStr;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::task::{Context, Poll, Waker, ready};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -49,6 +49,14 @@ pub use crate::lease_term::retry_is_safe;
 
 /// [ROUTE-LEASE R5; IMPL] How many replaced handles that have not ended a lease keeps.
 const RETIRED_KEPT: usize = 4;
+/// [ROUTE-LEASE R6; G1417, IMPL] The pause before refused resubscriptions are tried again, in milliseconds. It doubles
+/// for each try that left one refused, up to the second figure.
+const CARRY_PAUSE: u64 = 1_000;
+const CARRY_PAUSE_MAX: u64 = 30_000;
+/// [The same] A subscription to which nothing comes any more ends at so many refusals in a row, and so long after the
+/// first of them.
+const CARRY_REFUSALS: u32 = 5;
+const CARRY_END: u64 = 15_000;
 
 static NEXT_LEASE_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -392,6 +400,16 @@ struct Carried {
     sub: Arc<SubShared>,
     /// The last handle that it was, or could not be, moved to.
     tried: AtomicU64,
+    /// How often in a row it was refused, and when for the first time, on the monotonic clock.
+    refused: AtomicU32,
+    refused_at: AtomicU64,
+}
+
+/// When the lease tries again what is not on its handle, on the monotonic clock, and the pause after that.
+#[derive(Clone, Copy)]
+struct CarryAgain {
+    at: u64,
+    pause: u64,
 }
 
 /// What the last replacement came to.
@@ -446,6 +464,9 @@ struct State {
     posted: usize,
 
     subs: Vec<Arc<Carried>>,
+    carry_again: Option<CarryAgain>,
+    /// The try that is made now has left one refused.
+    carry_refused: bool,
     /// Of the futures that wait for the lease. Each change wakes all of them.
     wakers: Vec<Waker>,
     on_replaced: Option<Arc<ReplacedCallback>>,
@@ -883,6 +904,7 @@ impl LeaseCore {
             };
         }
         let r = self.take_blocking(need);
+        self.carry_if_due();
         self.tell();
         self.clean(At::Use);
         r
@@ -948,7 +970,9 @@ impl LeaseCore {
             }
             (r, g.started != began)
         };
-        self.tell();
+        // A try may wait, and this use may not.
+        let tries = self.carry_if_due();
+        self.tell_on(!tries && may_wait_here());
         self.clean(At::Use);
         if begins {
             self.submit();
@@ -1001,7 +1025,10 @@ impl LeaseCore {
 
     /// Has the consumer told, on this thread when it may wait or has nothing to wait for, else on one of the lease's.
     fn tell(self: &Arc<Self>) {
-        let here = may_wait_here();
+        self.tell_on(may_wait_here());
+    }
+
+    fn tell_on(self: &Arc<Self>, here: bool) {
         {
             let mut g = self.lock();
             if g.tells.is_empty() || g.telling {
@@ -1105,6 +1132,7 @@ impl LeaseCore {
         true
     }
 
+    /// False when the rest needs a thread that may wait.
     fn move_subs(&self, to: &Route, may_wait: bool) -> bool {
         let id = to.id();
         let untried = |s: &Carried| {
@@ -1115,8 +1143,49 @@ impl LeaseCore {
                 return false;
             }
             s.tried.store(id, Ordering::SeqCst);
-            s.sub.carry(s.event, to);
+            let stays = s.sub.carry(s.event, to, || {
+                let t = self.now().mono;
+                let before = s.refused.fetch_add(1, Ordering::SeqCst);
+                if before == 0 {
+                    s.refused_at.store(t, Ordering::SeqCst);
+                }
+                let first = s.refused_at.load(Ordering::SeqCst);
+                before + 1 >= CARRY_REFUSALS && t >= first.saturating_add(CARRY_END)
+            });
+            if stays {
+                self.lock().carry_refused = true;
+            } else {
+                s.refused.store(0, Ordering::SeqCst);
+            }
         }
+        let behind = self.next_sub(|s| !s.sub.has_ended() && s.sub.route_id() != id).is_some();
+        let t = if behind { self.now().mono } else { 0 };
+        let mut g = self.lock();
+        let pause = g.carry_again.map_or(CARRY_PAUSE, |c| c.pause);
+        let grows = std::mem::take(&mut g.carry_refused);
+        g.carry_again = behind.then(|| CarryAgain {
+            at: t.saturating_add(pause),
+            pause: if grows { CARRY_PAUSE_MAX.min(2 * pause) } else { pause },
+        });
+        true
+    }
+
+    /// [ROUTE-LEASE R6; G1417] A use tries again what is not on the current handle, once its pause is over: a renewal
+    /// that keeps the handle makes no replacement, so that alone would leave it silent. True: there is one to make.
+    fn carry_if_due(&self) -> bool {
+        let Some(due) = self.lock().carry_again else { return false };
+        if self.now().mono < due.at {
+            return false;
+        }
+        let mut g = self.lock();
+        let Some(to) = g.usable(None).filter(|_| !g.is_dead()).cloned() else { return false };
+        // Another use came first.
+        let Some(due) = g.carry_again.as_mut().filter(|c| c.at == due.at) else { return false };
+        due.at = u64::MAX;
+        for s in &g.subs {
+            s.tried.store(s.sub.route_id(), Ordering::SeqCst);
+        }
+        g.tells.push_back(Tell::Moved(to));
         true
     }
 
@@ -1539,8 +1608,10 @@ impl RouteLease {
     ///   longer receive the event), this SDK's (`MODULE_ERROR`), a resubscription that was refused with a contract error,
     ///   or the lease's end. A closed lease ends it without `on_end`. Close the lease in it if you like, and never the
     ///   route set.
-    /// - A resubscription refused with `NOT_AUTHORISED`, `NOT_READY` or `TRANSPORT_ERROR` is tried again at the next
-    ///   replacement. The old one goes on until its handle ends.
+    /// - A resubscription refused with `NOT_AUTHORISED`, `NOT_READY` or `TRANSPORT_ERROR` is tried again [G1417]: at the
+    ///   next replacement, and at a use of the lease after a pause of 1 s, doubled each time up to 30 s. The old one goes
+    ///   on until its handle ends. After that a refusal ends the subscription when it is at least the fifth in a row and
+    ///   comes 15 s or more after the first: `on_end` hears its code, with a use each second after about 15 s.
     /// - An event may come twice at a replacement. Nothing is replayed, and a gap is possible when the old session ended
     ///   before the new subscription was made: read the state again where that matters.
     ///
@@ -1556,7 +1627,8 @@ impl RouteLease {
         let deliver = deliver_typed(on_event);
         let sub = held.route.subscribe_carried(E::EVENT_ID, deliver, on_end)?;
         let tried = AtomicU64::new(held.route.id());
-        let carried = Arc::new(Carried { event: E::EVENT_ID, sub, tried });
+        let (refused, refused_at) = Default::default();
+        let carried = Arc::new(Carried { event: E::EVENT_ID, sub, tried, refused, refused_at });
         let mut ended = Vec::new();
         let refusal = {
             let mut g = core.lock();
