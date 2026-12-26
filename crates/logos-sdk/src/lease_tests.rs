@@ -922,6 +922,12 @@ fn a_refused_resubscription() {
     }
 }
 
+/// Nothing that a use of `l` has begun is still to be done.
+fn is_idle(l: &RouteLease) -> bool {
+    let g = l.core().lock();
+    g.job.is_none() && g.tells.is_empty() && !g.telling
+}
+
 /// A subscription whose handle's successor refuses it, and the ticks of its consumer after that.
 struct Refused {
     r: Rig,
@@ -956,11 +962,6 @@ impl Refused {
         self.r.m.subscribes() - 1
     }
 
-    fn is_idle(&self) -> bool {
-        let g = self.l.core().lock();
-        g.job.is_none() && g.tells.is_empty() && !g.telling
-    }
-
     /// One use, and what it has begun.
     fn tick(&self) -> Result<(), Failure> {
         let tries = self.tries();
@@ -970,7 +971,7 @@ impl Refused {
         } else {
             self.r.on(move || l.renew_if_due())
         };
-        until("the lease", || self.is_idle());
+        until("the lease", || is_idle(&self.l));
         // A try may wait. So it is made in a use that may wait too, or on a thread of the lease's.
         if self.tries() > tries && (self.asynchronous || self.r.exec.is_some()) {
             let handles = self.r.m.handles.lock().unwrap();
@@ -1207,7 +1208,7 @@ fn a_try_that_a_use_has_queued_is_left_to_a_thread_that_may_wait() {
     let on = || m.handle(1).subscribed_on.lock().unwrap().unwrap();
     let uses = |n: usize| (0..n).for_each(|_| block_on(t.l.renew_if_due_async()).unwrap());
     let elsewhere = |tries| {
-        until("the try", || t.tries() == tries && t.is_idle());
+        until("the try", || t.tries() == tries && is_idle(&t.l));
         assert_ne!(on(), here);
     };
     // The thread has started, and not come to it yet.
@@ -1261,8 +1262,7 @@ fn a_refused_resubscription_and_uses_in_a_handler() {
             while left.load(SeqCst) > 0 {
                 m.advance(1000);
                 user.renew_if_due().unwrap();
-                // A try that this use has begun runs meanwhile.
-                std::thread::sleep(Duration::from_millis(5));
+                until("the try that this use may have begun", || is_idle(&user));
                 left.fetch_sub(1, SeqCst);
             }
         };
