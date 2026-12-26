@@ -1,8 +1,8 @@
-// conform_probe_module_client.rs: typed consumer client for module conform_probe_module, rendered by logos-sdk-gen
-// from description format version 1. A sibling of conform_probe_module_types. Do not edit.
+// conform_probe_client.rs: typed consumer client for interface conform_probe, rendered by logos-sdk-gen
+// from description format version 1. A sibling of conform_probe_types. Do not edit.
 #![allow(dead_code, missing_docs, missing_debug_implementations, missing_copy_implementations, non_camel_case_types, non_snake_case, non_upper_case_globals, unreachable_pub, unused_braces, unused_imports, unused_mut, unused_parens, unused_unsafe, unused_qualifications, unused_results, unused_variables, trivial_casts, trivial_numeric_casts, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 
-use super::conform_probe_module_types as t__;
+use super::conform_probe_types as t__;
 use ::logos_sdk as sdk__;
 
 /// Typed consumer client over a materialized [`sdk__::consumer::Route`], or over a

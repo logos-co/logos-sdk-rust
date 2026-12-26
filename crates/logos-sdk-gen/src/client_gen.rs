@@ -1,21 +1,22 @@
 //! Typed consumer client renderer (`<stem>_client.rs`) for `logos-sdk-gen`
 //! (stepSDK-plan §3.5, §7.1 R5).
 //!
-//! For every provider module binding, `<stem>_client.rs` emits:
+//! For a description with a contract, a module's or an interface's, `<stem>_client.rs` emits, for that
+//! contract:
 //! - `pub struct Client<T>` over a `T` that is a `logos_sdk::consumer::Route`, the default, or a
 //!   `logos_sdk::lease::RouteLease` (`logos_sdk::consumer::Callee`);
-//! - for every exposed method:
+//! - for every method:
 //!   - `<bare>(&self, request) -> Result<Resp, Failure>` (blocking sync call),
 //!   - `<bare>_async(&self, request, timeout_ms) -> AsyncCall<Resp>` (runtime-neutral future),
 //!   - `prepare_<bare>(&self, request, timeout_ms, on_done) -> Result<PreparedCall, Failure>`
 //!     (callback form);
-//! - for every declared event:
+//! - for every event:
 //!   - `subscribe_<event>(&self, on_event, on_end) -> Result<T::Subscription, Failure>`.
 
+use crate::model::{Description, Document, Place};
 use crate::names::{camel, ident, lit, modules, split};
 use crate::provider_gen::ProviderContext;
 use crate::rust::ALLOWS;
-use std::collections::HashMap;
 use std::fmt::Write as _;
 
 type R<T> = Result<T, String>;
@@ -38,19 +39,76 @@ fn method_ident(bare: &str) -> String {
     crate::names::method_ident(bare, crate::names::CLIENT_OWN)
 }
 
-/// Renders `<stem>_client.rs` for a module binding; `None` if the description has no binding.
+/// [DECISIONS G1416] The contract that a client of the description is for, by its document's index: the
+/// primary one, when that is a module's or an interface's. A supporting schema and the common schema are
+/// no contracts, and a module binding may have interfaces only (INTERFACE l.572).
+pub fn contract(d: &Description) -> Option<usize> {
+    let primary = d.documents.iter().position(|x| x.place == Place::Primary)?;
+    matches!(d.documents[primary].role.as_str(), "module" | "interface").then_some(primary)
+}
+
+/// Why a description has no client, and which descriptions have one instead; `None` if it has one.
+pub fn no_client(d: &Description) -> Option<String> {
+    if contract(d).is_some() {
+        return None;
+    }
+    if let Some(x) = d.documents.iter().find(|x| x.place == Place::Primary) {
+        return Some(if x.role == "common" {
+            "the common schema is no contract, so it has no client".into()
+        } else {
+            format!("{} is a supporting schema and no contract, so it has no client", x.namespace)
+        });
+    }
+    let why = "the module has no contract of its own, so it has no client";
+    let interfaces: Vec<&str> = interfaces(d).map(|x| x.namespace.as_str()).collect();
+    if interfaces.is_empty() {
+        return Some(why.into());
+    }
+    let names = interfaces.join(", ");
+    Some(format!(
+        "{why}. Its interfaces have one each, rendered from the interface's own description: {names}"
+    ))
+}
+
+fn interfaces(d: &Description) -> impl Iterator<Item = &Document> {
+    d.documents.iter().filter(|x| x.place == Place::Interface)
+}
+
+/// An event's name on the client: the one segment below its contract's namespace (INTERFACE §1.5), so no
+/// two events of a contract have the same one.
+fn event_name(id: &str) -> &str {
+    id.rsplit('.').next().unwrap_or(id)
+}
+
+/// Renders `<stem>_client.rs`; `None` for a description without a contract ([`no_client`] says why).
+///
+/// [SPEC RUNTIME l.873-880] [DECISIONS G1416] A client is for one contract, the primary one of its
+/// description. A module's surface has its interfaces' methods and events too, and a route to the
+/// module's contract carries none of them (G1425).
 pub fn render_client(ctx: &ProviderContext<'_>) -> R<Option<String>> {
     let d = ctx.d;
-    let Some(binding) = &d.binding else { return Ok(None) };
+    let Some(primary) = contract(d) else { return Ok(None) };
+    let its = |doc: u32| doc as usize == primary;
     let stem = &d.c.stem;
 
+    let of = match &d.binding {
+        Some(b) => format!("module {}", b.module),
+        None => format!("interface {}", d.documents[primary].namespace),
+    };
     let mut o = String::new();
     let _ = writeln!(
         o,
-        "// {stem}_client.rs: typed consumer client for module {}, rendered by logos-sdk-gen\n\
-         // from description format version 1. A sibling of {stem}_types. Do not edit.\n{ALLOWS}\n",
-        binding.module
+        "// {stem}_client.rs: typed consumer client for {of}, rendered by logos-sdk-gen\n\
+         // from description format version 1. A sibling of {stem}_types. Do not edit."
     );
+    for x in interfaces(d) {
+        let _ = writeln!(
+            o,
+            "// Not here: the interface `{}`. Its client is rendered from its own description.",
+            x.namespace
+        );
+    }
+    let _ = writeln!(o, "{ALLOWS}\n");
     let _ = writeln!(o, "use super::{stem}_types as t__;");
     let _ = writeln!(o, "use {} as sdk__;\n", ctx.sdk);
 
@@ -76,7 +134,7 @@ pub fn render_client(ctx: &ProviderContext<'_>) -> R<Option<String>> {
          pub fn new(on: T) -> Self {{ Self {{ on }} }}\n"
     );
 
-    for m in &d.surface.methods {
+    for m in d.surface.methods.iter().filter(|m| its(m.doc)) {
         let bare_lit = lit(&m.bare);
         let fn_name = method_ident(&m.bare);
         let async_name = ident(&format!("{}_async", m.bare.replace('.', "_")));
@@ -149,20 +207,8 @@ pub fn render_client(ctx: &ProviderContext<'_>) -> R<Option<String>> {
         }
     }
 
-    // Event subscriptions: use short local name if unique, else full underscored id.
-    let mut local_counts: HashMap<&str, usize> = HashMap::new();
-    for e in &d.surface.events {
-        let local = e.id.rsplit('.').next().unwrap_or(&e.id);
-        *local_counts.entry(local).or_insert(0) += 1;
-    }
-    for e in &d.surface.events {
-        let local = e.id.rsplit('.').next().unwrap_or(&e.id);
-        let raw_suffix = if local_counts.get(local).copied().unwrap_or(0) == 1 {
-            local.to_owned()
-        } else {
-            e.id.replace('.', "_")
-        };
-        let fn_name = ident(&format!("subscribe_{raw_suffix}"));
+    for e in d.surface.events.iter().filter(|e| its(e.doc)) {
+        let fn_name = ident(&format!("subscribe_{}", event_name(&e.id)));
         let ev_ty = decl_rust_path(ctx, e.doc as usize, &e.id)?;
         let _ = writeln!(
             o,

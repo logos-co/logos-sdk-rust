@@ -376,8 +376,8 @@ pub mod tuner_module_provider;
 pub mod beacon_module_client;
 
 #[rustfmt::skip]
-#[path = "../rendered/conform_probe_module/conform_probe_module_client.rs"]
-pub mod conform_probe_module_client;
+#[path = "../rendered/conform_probe/conform_probe_client.rs"]
+pub mod conform_probe_client;
 
 #[rustfmt::skip]
 #[path = "../rendered/coverage_module/coverage_module_client.rs"]
@@ -388,12 +388,8 @@ pub mod coverage_module_client;
 pub mod fetch_fake_module_client;
 
 #[rustfmt::skip]
-#[path = "../rendered/gauge_module/gauge_module_client.rs"]
-pub mod gauge_module_client;
-
-#[rustfmt::skip]
-#[path = "../rendered/idle_module/idle_module_client.rs"]
-pub mod idle_module_client;
+#[path = "../rendered/lcn_NS_storage_fetch/lcn_NS_storage_fetch_client.rs"]
+pub mod lcn_NS_storage_fetch_client;
 
 #[rustfmt::skip]
 #[path = "../rendered/ledger_module/ledger_module_client.rs"]
@@ -408,8 +404,8 @@ pub mod logos_runtime_control_client;
 pub mod meter_module_client;
 
 #[rustfmt::skip]
-#[path = "../rendered/metrics_only_module/metrics_only_module_client.rs"]
-pub mod metrics_only_module_client;
+#[path = "../rendered/metrics_provider/metrics_provider_client.rs"]
+pub mod metrics_provider_client;
 
 #[rustfmt::skip]
 #[path = "../rendered/quiet_module/quiet_module_client.rs"]

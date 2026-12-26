@@ -1,5 +1,6 @@
 // tally_module_client.rs: typed consumer client for module tally_module, rendered by logos-sdk-gen
 // from description format version 1. A sibling of tally_module_types. Do not edit.
+// Not here: the interface `metrics_provider`. Its client is rendered from its own description.
 #![allow(dead_code, missing_docs, missing_debug_implementations, missing_copy_implementations, non_camel_case_types, non_snake_case, non_upper_case_globals, unreachable_pub, unused_braces, unused_imports, unused_mut, unused_parens, unused_unsafe, unused_qualifications, unused_results, unused_variables, trivial_casts, trivial_numeric_casts, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 
 use super::tally_module_types as t__;
@@ -26,20 +27,5 @@ impl Client<sdk__::lease::RouteLease> {
 impl<T: sdk__::consumer::Callee> Client<T> {
     /// Over a materialized route, or a lease.
     pub fn new(on: T) -> Self { Self { on } }
-
-    /// Blocking call to `snapshot` (`metrics_provider.snapshot`).
-    pub fn snapshot(&self, request: &t__::metrics_provider::SnapshotRequest) -> ::core::result::Result<t__::metrics_provider::SnapshotResponse, sdk__::failure::Failure> {
-        self.on.call_typed::<t__::metrics_provider::SnapshotRequest, t__::metrics_provider::SnapshotResponse>("snapshot", request, false, false)
-    }
-
-    /// Asynchronous future call to `snapshot` (`metrics_provider.snapshot`).
-    pub fn snapshot_async(&self, request: &t__::metrics_provider::SnapshotRequest, timeout_ms: ::core::option::Option<u64>) -> sdk__::consumer::AsyncCall<t__::metrics_provider::SnapshotResponse> {
-        self.on.call_async_typed::<t__::metrics_provider::SnapshotRequest, t__::metrics_provider::SnapshotResponse>("snapshot", request, timeout_ms, false, false)
-    }
-
-    /// Prepares an asynchronous callback call to `snapshot` (`metrics_provider.snapshot`).
-    pub fn prepare_snapshot(&self, request: &t__::metrics_provider::SnapshotRequest, timeout_ms: ::core::option::Option<u64>, on_done: impl ::core::ops::FnOnce(::core::result::Result<t__::metrics_provider::SnapshotResponse, sdk__::failure::Failure>) + Send + 'static) -> ::core::result::Result<sdk__::consumer::PreparedCall, sdk__::failure::Failure> {
-        self.on.prepare_typed::<t__::metrics_provider::SnapshotRequest, t__::metrics_provider::SnapshotResponse>("snapshot", request, timeout_ms, false, false, on_done)
-    }
 
 }

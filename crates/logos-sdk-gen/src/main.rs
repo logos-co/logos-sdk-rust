@@ -5,7 +5,10 @@
 //! - `<stem>_types.rs`: the types, their codec and their schema statics, and the C mirror;
 //! - `<stem>_probe.rs` and `<stem>_probe.c`: the two sides of the layout probe;
 //! - for a module binding, `<stem>_module.rs`, its exported symbols, and `<stem>.exports` and
-//!   `<stem>.map`, the export lists.
+//!   `<stem>.map`, the export lists;
+//! - for a module's or an interface's contract, `<stem>_client.rs`, its typed client. An interface has a
+//!   client from its own description, never from a module's (DECISIONS G1416): where the description has
+//!   no contract, the renderer says so and names the interfaces to describe.
 //!
 //! ```text
 //! logos-sdk-gen render [--out DIR] [--sdk-path PATH] [--check] FILE.lcnbd
@@ -13,7 +16,7 @@
 //!
 //! `--sdk-path` is the path the output names the SDK by (default `::logos_sdk`), for a crate
 //! that reaches it through a re-export. `--check` writes nothing: it renders and compares with
-//! the files in DIR, and fails naming each one that differs.
+//! the files in DIR, and fails naming each one that differs, and a client that is no longer written.
 
 #[rustfmt::skip]
 #[path = "generated/lcn_NS_description_types.rs"]
@@ -83,6 +86,24 @@ fn files(
     Ok(out)
 }
 
+/// The client that an earlier renderer wrote into `out`, when this one writes none: a file that is out
+/// of date, and that the renderer leaves where it is.
+fn old_client(out: &Path, d: &model::Description) -> Option<String> {
+    let name = format!("{}_client.rs", d.c.stem);
+    (client_gen::contract(d).is_none() && out.join(&name).exists()).then_some(name)
+}
+
+/// What to say of a client that is not written.
+fn client_notes(out: &Path, d: &model::Description) -> Vec<String> {
+    let mut notes: Vec<String> =
+        client_gen::no_client(d).map(|why| format!("no client: {why}")).into_iter().collect();
+    if let Some(name) = old_client(out, d) {
+        let at = out.join(name);
+        notes.push(format!("{} is out of date: nothing writes it any more", at.display()));
+    }
+    notes
+}
+
 fn run(args: &[String]) -> Result<(), String> {
     let mut it = args.iter();
     if it.next().map(String::as_str) != Some("render") {
@@ -108,13 +129,14 @@ fn run(args: &[String]) -> Result<(), String> {
     let rendered =
         refuse_panics(|| files(&d, &settings)).map_err(|e| format!("{}: {e}", input.display()))?;
     if check {
-        let stale: Vec<String> = rendered
+        let mut stale: Vec<String> = rendered
             .iter()
             .filter(|(name, text)| {
                 std::fs::read(out.join(name)).ok().as_deref() != Some(text.as_bytes())
             })
             .map(|(name, _)| name.clone())
             .collect();
+        stale.extend(old_client(&out, &d).map(|name| format!("{name} (no longer written)")));
         if !stale.is_empty() {
             return Err(format!("not current in {}: {}", out.display(), stale.join(", ")));
         }
@@ -123,6 +145,9 @@ fn run(args: &[String]) -> Result<(), String> {
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     for (name, text) in rendered {
         write(&out.join(name), &text)?;
+    }
+    for note in client_notes(&out, &d) {
+        eprintln!("logos-sdk-gen: {}: {note}", input.display());
     }
     Ok(())
 }
@@ -224,5 +249,126 @@ mod tests {
             cases += 1;
         }
         assert!(cases > 0, "no description with request members in {dir:?}");
+    }
+
+    /// The packaged descriptions, by their file's stem; none outside the flake's checks.
+    fn packaged() -> Vec<(String, model::Description)> {
+        let Some(dir) = std::env::var_os("LOGOS_SDK_DESCRIPTIONS") else {
+            return Vec::new();
+        };
+        let files = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path());
+        files
+            .filter(|p| p.extension().is_some_and(|x| x == "lcnbd"))
+            .map(|p| {
+                let name = p.file_stem().unwrap().to_str().unwrap().to_owned();
+                (name, read::read_unpinned(&std::fs::read(&p).unwrap()).unwrap())
+            })
+            .collect()
+    }
+
+    fn client_of(d: &model::Description) -> Option<String> {
+        let written = files(d, &rust::Settings::default()).unwrap();
+        written.into_iter().find(|(name, _)| name.ends_with("_client.rs")).map(|(_, text)| text)
+    }
+
+    /// [SPEC RUNTIME l.873-880] [DECISIONS G1416] A client is for the primary contract of its
+    /// description, a module's or an interface's. Of a module's declarations it has that contract's own
+    /// and none of its interfaces', which it names. What has no contract has no client: a module with
+    /// interfaces only, a supporting schema, the common schema.
+    #[test]
+    fn a_client_is_for_the_descriptions_own_contract() {
+        let all = packaged();
+        let (mut own, mut others) = (0, 0);
+        let (mut modules, mut interfaces, mut none) = (0, 0, 0);
+        for (file, d) in &all {
+            let primary = d.documents.iter().position(|x| x.place == model::Place::Primary);
+            let role = primary.map(|p| d.documents[p].role.as_str());
+            let Some(text) = client_of(d) else {
+                assert!(!matches!(role, Some("module" | "interface")), "{file}: no client");
+                assert!(client_gen::no_client(d).is_some(), "{file}: no reason");
+                none += 1;
+                continue;
+            };
+            match role {
+                Some("module") => modules += 1,
+                Some("interface") => interfaces += 1,
+                _ => panic!("{file}: a client of no contract"),
+            }
+            assert_eq!(client_gen::no_client(d), None, "{file}");
+            let methods =
+                d.surface.methods.iter().map(|m| (m.doc, format!("call to `{}`", m.bare)));
+            let events = d.surface.events.iter().map(|x| (x.doc, format!("to event `{}`", x.id)));
+            for (doc, says) in methods.chain(events) {
+                let its = doc as usize == primary.unwrap();
+                assert_eq!(text.contains(&says), its, "{file}: {says}");
+                *(if its { &mut own } else { &mut others }) += 1;
+            }
+            for x in &d.documents {
+                let line = format!("\n// Not here: the interface `{}`. ", x.namespace);
+                assert_eq!(
+                    text.contains(&line),
+                    x.place == model::Place::Interface,
+                    "{file}: {line}"
+                );
+            }
+        }
+        let counts = [own, others, modules, interfaces, none];
+        assert!(all.is_empty() || counts.iter().all(|n| *n > 0), "{counts:?}");
+    }
+
+    /// The edges: a contract that declares nothing has a client, and each description without one says
+    /// what it is and what to describe instead.
+    #[test]
+    fn what_has_no_client_says_why() {
+        let all = packaged();
+        if all.is_empty() {
+            return;
+        }
+        let of = |file: &str| &all.iter().find(|(name, _)| name == file).expect(file).1;
+        assert!(client_of(of("quiet_module")).is_some());
+        let own = "rendered from the interface's own description: ";
+        for (file, says) in [
+            ("metrics_only_module", format!("{own}metrics_provider")),
+            ("gauge_module", format!("{own}gauge")),
+            ("idle_module", "the module has no contract of its own, so it has no client".into()),
+            ("demo", "demo is a supporting schema and no contract, so it has no client".into()),
+            ("logos", "the common schema is no contract, so it has no client".into()),
+        ] {
+            let why = client_gen::no_client(of(file)).expect(file);
+            assert!(why.ends_with(&says), "{file}: {why}");
+            assert_eq!(client_of(of(file)), None, "{file}");
+        }
+    }
+
+    /// A client that an earlier renderer wrote and this one does not: `render` says so and leaves it,
+    /// and `--check` names it.
+    #[test]
+    fn an_old_client_is_named_and_kept() {
+        let Some(from) = std::env::var_os("LOGOS_SDK_DESCRIPTIONS") else {
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("logos-sdk-gen-old-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let input = Path::new(&from).join("gauge_module.lcnbd");
+        let args = |check: bool| {
+            let mut a = vec!["render".into(), "--out".into(), dir.to_str().unwrap().to_owned()];
+            a.extend(check.then(|| "--check".to_owned()));
+            a.push(input.to_str().unwrap().into());
+            a
+        };
+        let d = read::read(&std::fs::read(&input).unwrap()).unwrap();
+        run(&args(false)).unwrap();
+        run(&args(true)).unwrap();
+        assert_eq!(client_notes(&dir, &d).len(), 1);
+        let old = dir.join("gauge_module_client.rs");
+        std::fs::write(&old, "old").unwrap();
+        run(&args(false)).unwrap();
+        let notes = client_notes(&dir, &d);
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert!(notes[1].contains("gauge_module_client.rs is out of date"), "{notes:?}");
+        assert_eq!(std::fs::read_to_string(&old).unwrap(), "old");
+        let e = run(&args(true)).unwrap_err();
+        assert!(e.ends_with(": gauge_module_client.rs (no longer written)"), "{e}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
