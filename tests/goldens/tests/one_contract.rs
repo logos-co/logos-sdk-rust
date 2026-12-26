@@ -6,10 +6,11 @@
 //! implements `lcn.storage_fetch`, whose event is `fetch_readiness_changed_event`.
 
 use goldens::{
-    fetch_fake_module_client as fetch_fake, lcn_NS_storage_fetch_client as storage_fetch,
-    metrics_provider_client as metrics, sensor_module_client as sensor,
+    fetch_fake_module_client as fetch_fake, gauge_client as gauge,
+    lcn_NS_storage_fetch_client as storage_fetch, metrics_provider_client as metrics,
+    sensor_module_client as sensor,
 };
-use logos_sdk::consumer::{Subscription, SubscriptionEndCallback};
+use logos_sdk::consumer::{RouteSet, Subscription, SubscriptionEndCallback};
 use logos_sdk::failure::Failure;
 use logos_sdk::lease::{RouteLease, RouteRequest, access_list};
 use logos_sdk::runtime_control::logos::runtime_control::RouteAccess;
@@ -78,6 +79,18 @@ fn an_interfaces_client_has_the_interfaces_calls() {
     let _: Subscribe = <storage_fetch::Client>::subscribe_fetch_readiness_changed_event;
 }
 
+/// [SPEC INTERFACE l.2854] An interface may have events only: `gauge_module` implements this one.
+#[test]
+fn an_interface_with_events_only_has_a_client() {
+    use goldens::gauge_types::gauge as g;
+
+    type Subscribe<E> =
+        fn(&gauge::Client, fn(E), Option<SubscriptionEndCallback>) -> Result<Subscription, Failure>;
+    let _: Subscribe<g::LevelEvent> = <gauge::Client>::subscribe_level_event;
+    let _: Subscribe<g::AlarmEvent> = <gauge::Client>::subscribe_alarm_event;
+    assert_ne!(gauge::EVENT_ROOT_LEVEL_EVENT, gauge::EVENT_ROOT_ALARM_EVENT);
+}
+
 /// A name for the client over a lease, as an application writes it.
 type Leased = metrics::Client<RouteLease>;
 
@@ -85,15 +98,22 @@ type Leased = metrics::Client<RouteLease>;
 /// one over a lease, and need no type annotation.
 #[test]
 fn a_request_is_written_the_same_for_a_route_and_for_a_lease() {
-    fn lease(open: fn(RouteRequest) -> RouteLease) -> Leased {
-        let access = RouteAccess {
+    fn request() -> RouteRequest {
+        metrics::route_request().access(RouteAccess {
             methods: Some(access_list([metrics::METHOD_ROOT_SNAPSHOT])),
             publish_events: None,
             subscribe_events: Some(access_list([])),
-        };
-        Leased::new(open(metrics::route_request().access(access)))
+        })
     }
-    let _: fn(_) -> Leased = lease;
+    fn lease(routes: &RouteSet) -> Result<Leased, Failure> {
+        Ok(Leased::new(routes.lease(request()).start()?))
+    }
+    fn route(routes: &RouteSet) -> Result<Vec<metrics::Client>, Failure> {
+        let opened = routes.open(&request(), None)?;
+        opened.routes.into_iter().map(|r| r.handle.map(metrics::Client::new)).collect()
+    }
+    let _: fn(&RouteSet) -> Result<Leased, Failure> = lease;
+    let _: fn(&RouteSet) -> Result<Vec<metrics::Client>, Failure> = route;
     assert_ne!(metrics::CONTRACT_ROOT, sensor::CONTRACT_ROOT);
     assert_ne!(metrics::SCHEMA_RESPONSE, sensor::SCHEMA_RESPONSE);
 }

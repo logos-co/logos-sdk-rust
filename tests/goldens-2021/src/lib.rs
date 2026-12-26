@@ -48,6 +48,13 @@ pub mod fetch_fake_module_types;
 pub mod fetch_fake_module_probe;
 
 #[rustfmt::skip]
+#[path = "../../goldens/rendered/gauge/gauge_types.rs"]
+pub mod gauge_types;
+#[rustfmt::skip]
+#[path = "../../goldens/rendered/gauge/gauge_probe.rs"]
+pub mod gauge_probe;
+
+#[rustfmt::skip]
 #[path = "../../goldens/rendered/gauge_module/gauge_module_types.rs"]
 pub mod gauge_module_types;
 #[rustfmt::skip]
@@ -283,6 +290,10 @@ pub mod coverage_module_client;
 #[rustfmt::skip]
 #[path = "../../goldens/rendered/fetch_fake_module/fetch_fake_module_client.rs"]
 pub mod fetch_fake_module_client;
+
+#[rustfmt::skip]
+#[path = "../../goldens/rendered/gauge/gauge_client.rs"]
+pub mod gauge_client;
 
 #[rustfmt::skip]
 #[path = "../../goldens/rendered/lcn_NS_storage_fetch/lcn_NS_storage_fetch_client.rs"]

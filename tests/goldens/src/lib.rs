@@ -39,6 +39,7 @@ pub const DESCRIPTIONS: &[(&str, &str)] = &[
     ("coverage_module", "logos_sdk_common/testing/generated/coverage_module.lcnbd"),
     ("demo", "sdk/tests/generated/demo.lcnbd"),
     ("fetch_fake_module", "sdk/src/logos_sdk/testing/generated/fetch_fake_module.lcnbd"),
+    ("gauge", "tests/kit/gauge_interface.cddl"),
     ("gauge_module", "sdk/tests/generated/gauge_module.lcnbd"),
     ("idle_module", "sdk/tests/generated/idle_module.lcnbd"),
     ("lcn_NS_description", "sdk/src/logos_sdk/codegen/lcn_NS_description.lcnbd"),
@@ -73,6 +74,7 @@ pub fn golden(stem: &str) -> Option<Golden> {
         "fetch_fake_module" => {
             (fetch_fake_module_probe::layout, fetch_fake_module_probe::DECLARATIONS)
         }
+        "gauge" => (gauge_probe::layout, gauge_probe::DECLARATIONS),
         "gauge_module" => (gauge_module_probe::layout, gauge_module_probe::DECLARATIONS),
         "idle_module" => (idle_module_probe::layout, idle_module_probe::DECLARATIONS),
         "lcn_NS_description" => {
@@ -149,6 +151,13 @@ pub mod fetch_fake_module_types;
 #[rustfmt::skip]
 #[path = "../rendered/fetch_fake_module/fetch_fake_module_probe.rs"]
 pub mod fetch_fake_module_probe;
+
+#[rustfmt::skip]
+#[path = "../rendered/gauge/gauge_types.rs"]
+pub mod gauge_types;
+#[rustfmt::skip]
+#[path = "../rendered/gauge/gauge_probe.rs"]
+pub mod gauge_probe;
 
 #[rustfmt::skip]
 #[path = "../rendered/gauge_module/gauge_module_types.rs"]
@@ -386,6 +395,10 @@ pub mod coverage_module_client;
 #[rustfmt::skip]
 #[path = "../rendered/fetch_fake_module/fetch_fake_module_client.rs"]
 pub mod fetch_fake_module_client;
+
+#[rustfmt::skip]
+#[path = "../rendered/gauge/gauge_client.rs"]
+pub mod gauge_client;
 
 #[rustfmt::skip]
 #[path = "../rendered/lcn_NS_storage_fetch/lcn_NS_storage_fetch_client.rs"]

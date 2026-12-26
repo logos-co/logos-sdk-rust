@@ -34,6 +34,7 @@ clients! {
     "conform_probe" conform_probe_client,
     "coverage_module" coverage_module_client,
     "fetch_fake_module" fetch_fake_module_client,
+    "gauge" gauge_client,
     "lcn_NS_storage_fetch" lcn_NS_storage_fetch_client,
     "ledger_module" ledger_module_client,
     "logos_runtime_control" logos_runtime_control_client,

@@ -4,6 +4,7 @@ conform_probe_module logos_sdk_common/testing/generated/conform_probe_module.lcn
 coverage_module logos_sdk_common/testing/generated/coverage_module.lcnbd
 demo tests/generated/demo.lcnbd
 fetch_fake_module logos_sdk_common/testing/generated/fetch_fake_module.lcnbd
+gauge tests/kit/gauge_interface.cddl
 gauge_module tests/generated/gauge_module.lcnbd
 idle_module tests/generated/idle_module.lcnbd
 lcn_NS_description logos_sdk_common/codegen/lcn_NS_description.lcnbd

@@ -91,7 +91,8 @@
           lcnConform = common.packages.${system}.lcn-conform;
 
           # [stepSDK-plan §7.1 R2] Every packaged description, as tests/goldens/stems.txt lists
-          # them: the golden's header stem and the description's path in logos-sdk-common.
+          # them: the golden's header stem and the description's path in logos-sdk-common, or that of
+          # the CDDL of one that it does not package.
           stems = map (
             line:
             let
@@ -124,7 +125,13 @@
           # format's own (G602) among them.
           descriptions = pkgs.runCommand "logos-sdk-rust-descriptions" { } (
             "mkdir -p $out\n"
-            + lib.concatMapStrings (s: "cp ${common}/${s.path} $out/${s.stem}.lcnbd\n") stems
+            + lib.concatMapStrings (
+              s:
+              if lib.hasSuffix ".cddl" s.path then
+                "${lcnCommon}/bin/lcn-common describe --out:. ${common}/${s.path}; cp ${s.stem}.lcnbd $out/\n"
+              else
+                "cp ${common}/${s.path} $out/${s.stem}.lcnbd\n"
+            ) stems
           );
 
           # R2's Nim side: the contract headers and the reference validator verdicts
