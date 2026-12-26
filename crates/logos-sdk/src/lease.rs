@@ -1172,6 +1172,7 @@ impl LeaseCore {
 
     /// [ROUTE-LEASE R6; G1417] A use tries again what is not on the current handle, once its pause is over: a renewal
     /// that keeps the handle makes no replacement, so that alone would leave it silent.
+    /// Not in a lease that is over, which holds its handle still while a release waits for a renewal (R11).
     fn carry_if_due(&self) {
         let Some(due) = self.lock().carry_again else { return };
         if self.now().mono < due.at {

@@ -2612,6 +2612,33 @@ fn a_release_waits_for_an_open() {
     r.done();
 }
 
+/// (R6, R11) [G1417] The release has ended the lease, which holds its handle still, for a renewal that runs. A use then
+/// tries no refused resubscription, although the pause is over.
+#[test]
+fn a_lease_that_is_over_tries_no_resubscription() {
+    let mut r = Remote::new(false, 0).open();
+    let far = r.far;
+    far.answer_subscribe(Some(ErrorCode::NotReady));
+    far.handle(0).end(ErrorCode::NotReady);
+    r.lease.renew_if_due().unwrap();
+    let asked = far.subscribes();
+    let (began, gate) = hold(far, "renew_route");
+    let user = r.lease.clone();
+    let renewed = on_a_thread(move || user.renew_now().is_ok());
+    got(&began);
+    let binding = r.binding.take().unwrap();
+    let released = on_a_thread(move || binding.release());
+    until("the release", || r.lease.core().lock().is_dead());
+    far.advance(1000);
+    assert_eq!(code(r.lease.renew_if_due()), ErrorCode::NotReady);
+    assert_eq!((far.subscribes(), far.handle(1).released.load(SeqCst)), (asked, 0));
+    drop(gate);
+    got(&released);
+    got(&renewed);
+    far.off();
+    r.done();
+}
+
 /// (R11) A `connect_remote` waits for a release that still runs in the background: the other side knows this module by
 /// one session at a time.
 #[test]
