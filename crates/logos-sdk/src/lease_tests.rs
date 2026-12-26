@@ -795,21 +795,19 @@ fn a_refused_call_joins_a_handlers_renewal() {
     m.revoke(1);
     m.handle(0).code.store(ErrorCode::NotAuthorised.raw().0, SeqCst);
     let ((call_tx, call), (renew_tx, renew)) = (channel::<()>(), channel::<()>());
-    let gates = Mutex::new((call, renew));
+    let (call, renew) = (Mutex::new(call), Mutex::new(renew));
     let (began_tx, began) = channel();
     m.on(move |what| {
         if m.opens.load(SeqCst) > 1 {
             return;
         }
-        let gates = &gates;
-        if what == "route" {
-            let _ = began_tx.send(what.to_owned());
-            // Not both at once: the other's call began first.
-            let _ = gates.lock().unwrap().0.recv_timeout(HUNG);
-        } else if what == "renew_route" {
-            let _ = began_tx.send(what.to_owned());
-            let _ = gates.lock().unwrap().1.recv_timeout(HUNG);
-        }
+        let gate = match what {
+            "route" => &call,
+            "renew_route" => &renew,
+            _ => return,
+        };
+        let _ = began_tx.send(what.to_owned());
+        let _ = gate.lock().unwrap().recv_timeout(HUNG);
     });
     let (told, tell) = seen();
     let in_handler = l.clone();
@@ -820,10 +818,12 @@ fn a_refused_call_joins_a_handlers_renewal() {
     let other = on_a_thread(move || read(&other).map_err(|f| f.code()));
     assert_eq!(got(&began), "route");
     m.publish(1);
-    std::thread::sleep(Duration::from_millis(30));
+    let renews =
+        |in_handler| l.core().lock().job.as_ref().is_some_and(|job| job.in_handler == in_handler);
+    until("the handler's renewal", || renews(true));
     drop(call_tx);
     assert_eq!(got(&began), "renew_route");
-    std::thread::sleep(Duration::from_millis(30));
+    until("the call that joins it", || renews(false));
     drop(renew_tx);
     assert_eq!(got(&other), Ok(1));
     until("the handler", || !told.lock().unwrap().is_empty());
