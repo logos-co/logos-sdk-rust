@@ -8,6 +8,7 @@ use crate::failure::RefusedHere;
 use crate::panic::FailState;
 use crate::report::ReleaseSet;
 use crate::service::ServiceThread;
+use crate::threads;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -955,6 +956,11 @@ impl Refused {
         self.r.m.subscribes() - 1
     }
 
+    fn is_idle(&self) -> bool {
+        let g = self.l.core().lock();
+        g.job.is_none() && g.tells.is_empty() && !g.telling
+    }
+
     /// One use, and what it has begun.
     fn tick(&self) -> Result<(), Failure> {
         let tries = self.tries();
@@ -964,10 +970,7 @@ impl Refused {
         } else {
             self.r.on(move || l.renew_if_due())
         };
-        until("the lease", || {
-            let g = self.l.core().lock();
-            g.job.is_none() && g.tells.is_empty() && !g.telling
-        });
+        until("the lease", || self.is_idle());
         // A try may wait. So it is made in a use that may wait too, or on a thread of the lease's.
         if self.tries() > tries && (self.asynchronous || self.r.exec.is_some()) {
             let handles = self.r.m.handles.lock().unwrap();
@@ -1188,6 +1191,56 @@ fn a_refused_resubscription_and_a_close() {
         assert_eq!(code(t.l.renew_if_due()), ErrorCode::NotReady);
     }
     assert_eq!(t.tries(), 2);
+    t.goes_on();
+    t.r.done();
+}
+
+/// (R6, R8) [G1417] A try that one use has queued is not made by the next one, when both are futures: neither before the
+/// lease's thread has come to it, nor when that thread did not start. A use that may wait makes it.
+#[test]
+fn a_try_that_a_use_has_queued_is_left_to_a_thread_that_may_wait() {
+    let t = Refused::new(Rig::plain(), ErrorCode::NotReady);
+    let m = t.r.m;
+    m.handle(0).end(ErrorCode::NotReady);
+    assert_eq!(t.after(0), 1);
+    let here = std::thread::current().id();
+    let on = || m.handle(1).subscribed_on.lock().unwrap().unwrap();
+    let uses = |n: usize| (0..n).for_each(|_| block_on(t.l.renew_if_due_async()).unwrap());
+    let elsewhere = |tries| {
+        until("the try", || t.tries() == tries && t.is_idle());
+        assert_ne!(on(), here);
+    };
+    // The thread has started, and not come to it yet.
+    m.advance(1000);
+    let held = threads::hold_start();
+    uses(3);
+    assert_eq!(t.tries(), 1);
+    drop(held);
+    elsewhere(2);
+    // It did not start, and then it does.
+    m.advance(2000);
+    for _ in 0..3 {
+        threads::fail_start(1);
+        uses(1);
+    }
+    assert_eq!(t.tries(), 2);
+    uses(1);
+    elsewhere(3);
+    // Nor for a use whose renewal ends on its own thread, since it cannot be asked for.
+    m.advance(4000);
+    m.prepare_code.store(ErrorCode::NotReady.raw().0, SeqCst);
+    threads::fail_start(1);
+    assert!(block_on(t.l.renew_now_async()).is_err());
+    m.prepare_code.store(0, SeqCst);
+    elsewhere(4);
+    // It did not start, and a use that may wait comes.
+    m.advance(8000);
+    threads::fail_start(1);
+    uses(1);
+    assert_eq!(t.tries(), 4);
+    m.answer_subscribe(None);
+    t.l.renew_if_due().unwrap();
+    assert_eq!((t.tries(), on()), (5, here));
     t.goes_on();
     t.r.done();
 }

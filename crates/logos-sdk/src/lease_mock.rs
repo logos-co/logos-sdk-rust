@@ -83,6 +83,8 @@ pub(super) struct Mock {
     pub(super) session: Mutex<Session>,
     pub(super) establish_code: AtomicI32,
     pub(super) renew_code: AtomicI32,
+    /// What preparing a call answers.
+    pub(super) prepare_code: AtomicI32,
     pub(super) materialize_code: AtomicI32,
     /// What the calls and the `subscribe` of a new handle answer.
     pub(super) handle_code: AtomicI32,
@@ -833,6 +835,10 @@ unsafe extern "C" fn rc_prepare(
     // SAFETY: as in `rc_call`.
     unsafe {
         let m = Mock::of(binding);
+        let code = m.prepare_code.load(SeqCst);
+        if code != 0 {
+            return answer(code);
+        }
         out.write(m.prepare(None, text(method), bytes(params, params_len), &*callbacks));
     }
     LogosResult::OK

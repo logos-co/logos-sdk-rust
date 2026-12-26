@@ -15,6 +15,20 @@ pub(crate) fn fail_start(n: usize) {
     FAIL_COUNTDOWN.with(|c| c.set(n));
 }
 
+#[cfg(test)]
+thread_local! {
+    static HOLD: std::cell::RefCell<Option<std::sync::mpsc::Receiver<()>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Test hook: the next thread that this thread starts runs nothing before the sender is dropped.
+#[cfg(test)]
+pub(crate) fn hold_start() -> std::sync::mpsc::Sender<()> {
+    let (gate, held) = std::sync::mpsc::channel();
+    HOLD.with(|h| *h.borrow_mut() = Some(held));
+    gate
+}
+
 /// A subscription's worker thread, for those who wait for its end.
 #[derive(Default)]
 pub(crate) struct Worker {
@@ -67,6 +81,14 @@ pub(crate) fn start(
     if FAIL_COUNTDOWN.with(|c| c.replace(c.get().saturating_sub(1))) == 1 {
         return Err(Failure::module(format!("the thread {name} did not start (test hook)")));
     }
+    #[cfg(test)]
+    let body = {
+        let held = HOLD.with(|h| h.borrow_mut().take());
+        move || {
+            let _ = held.map(|h| h.recv());
+            body();
+        }
+    };
     std::thread::Builder::new()
         .name(name.clone())
         .spawn(body)

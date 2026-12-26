@@ -769,7 +769,7 @@ impl LeaseCore {
                 continue;
             }
             let made = if plan.what == Do::Make { self.make(&plan.route) } else { Ok(()) };
-            return self.settle(plan, made);
+            return self.settle(plan, made, true);
         }
     }
 
@@ -777,7 +777,7 @@ impl LeaseCore {
     fn submit(self: &Arc<Self>) {
         let (reopen, params) = match self.next_call() {
             Ok(call) => call,
-            Err(f) => return self.settle(Plan::default(), Err(f)),
+            Err(f) => return self.settle(Plan::default(), Err(f), false),
         };
         let me = Arc::clone(self);
         let on_done = OnDone::Own(Box::new(move |raw| me.answered(reopen, raw)));
@@ -785,7 +785,7 @@ impl LeaseCore {
         let calls = self.set.fail().bindings.lease_calls();
         let call = match self.set.prepare_rc(method, &params, None, calls, on_done) {
             Ok(call) => call,
-            Err(f) => return self.settle(Plan::failed(f), Ok(())),
+            Err(f) => return self.settle(Plan::failed(f), Ok(()), false),
         };
         let id = call.id();
         if let Some(job) = &mut self.lock().job {
@@ -803,7 +803,7 @@ impl LeaseCore {
         drop(call);
         match plan.what {
             Do::Open => self.submit(),
-            Do::Keep => self.settle(plan, Ok(())),
+            Do::Keep => self.settle(plan, Ok(()), false),
             Do::Make => {
                 if let Some(job) = &mut self.lock().job {
                     job.plan = Some(plan);
@@ -812,7 +812,7 @@ impl LeaseCore {
                 if !self.start_helper(Self::make_planned) {
                     let failure = not_ready("no thread for the route lease's new handle");
                     let plan = self.take_plan();
-                    self.settle(plan, Err(failure));
+                    self.settle(plan, Err(failure), false);
                 }
             }
         }
@@ -825,11 +825,12 @@ impl LeaseCore {
     fn make_planned(self: &Arc<Self>) {
         let plan = self.take_plan();
         let made = self.make(&plan.route);
-        self.settle(plan, made);
+        self.settle(plan, made, true);
     }
 
     /// The end of a replacement, in either form: what it changed, then what there is to tell, then the uses that wait.
-    fn settle(self: &Arc<Self>, mut plan: Plan, made: Result<(), Failure>) {
+    /// `may_try`: as in [`tell`](Self::tell).
+    fn settle(self: &Arc<Self>, mut plan: Plan, made: Result<(), Failure>, may_try: bool) {
         let t = self.now();
         if let Err(f) = made {
             plan.failure = Some(f);
@@ -858,7 +859,7 @@ impl LeaseCore {
             self.changed.notify_all();
         }
         // [ROUTE-LEASE R12] First, so that a callback's task is queued before the uses that wait go on.
-        self.tell();
+        self.tell(may_try);
         self.notify(self.lock());
         self.clean(At::Settled);
     }
@@ -905,7 +906,7 @@ impl LeaseCore {
         }
         let r = self.take_blocking(need);
         self.carry_if_due();
-        self.tell();
+        self.tell(true);
         self.clean(At::Use);
         r
     }
@@ -970,9 +971,8 @@ impl LeaseCore {
             }
             (r, g.started != began)
         };
-        // A try may wait, and this use may not.
-        let tries = self.carry_if_due();
-        self.tell_on(!tries && may_wait_here());
+        self.carry_if_due();
+        self.tell(false);
         self.clean(At::Use);
         if begins {
             self.submit();
@@ -1024,11 +1024,11 @@ impl LeaseCore {
     // What the consumer is told (R6, R11, R12) -------------------------------------------------
 
     /// Has the consumer told, on this thread when it may wait or has nothing to wait for, else on one of the lease's.
-    fn tell(self: &Arc<Self>) {
-        self.tell_on(may_wait_here());
-    }
-
-    fn tell_on(self: &Arc<Self>, here: bool) {
+    ///
+    /// [ROUTE-LEASE R6, R8; G1417] A refused resubscription is not tried again here without `may_try`, whoever has queued
+    /// that: it may take its time at the binding, and a use in the form that does not block has none to give.
+    fn tell(self: &Arc<Self>, may_try: bool) {
+        let here = may_wait_here();
         {
             let mut g = self.lock();
             if g.tells.is_empty() || g.telling {
@@ -1044,14 +1044,14 @@ impl LeaseCore {
                 return self.tell_on_helper();
             }
         }
-        self.run_tells(false);
+        self.run_tells(false, may_try);
     }
 
     /// With `teller` set. Without a thread the next use tells it.
     fn tell_on_helper(self: &Arc<Self>) {
         let started = self.start_helper(|me| {
             me.lock().teller = false;
-            me.run_tells(true);
+            me.run_tells(true, true);
             me.clean(At::End);
         });
         if !started {
@@ -1060,8 +1060,8 @@ impl LeaseCore {
     }
 
     /// One at a time and in their order. A thread that finds another one at it leaves its own to that one. A close
-    /// stops the rest. `may_wait`: for another thread's handler or call.
-    fn run_tells(self: &Arc<Self>, may_wait: bool) {
+    /// stops the rest. `may_wait`: for another thread's handler or call. `may_try`: as in [`tell`](Self::tell).
+    fn run_tells(self: &Arc<Self>, may_wait: bool, may_try: bool) {
         {
             let mut g = self.lock();
             if g.telling || g.tells.is_empty() {
@@ -1076,7 +1076,7 @@ impl LeaseCore {
                 return self.notify(g);
             };
             drop(g);
-            if self.tell_one(&tell, may_wait) {
+            if self.tell_one(&tell, may_wait, may_try) {
                 continue;
             }
             let mut g = self.lock();
@@ -1100,12 +1100,12 @@ impl LeaseCore {
     }
 
     /// False when the rest of it needs a thread that may wait.
-    fn tell_one(self: &Arc<Self>, tell: &Tell, may_wait: bool) -> bool {
+    fn tell_one(self: &Arc<Self>, tell: &Tell, may_wait: bool, may_try: bool) -> bool {
         if !self.may_call() {
             return true;
         }
         match tell {
-            Tell::Moved(to) => return self.move_subs(to, may_wait),
+            Tell::Moved(to) => return may_try && self.move_subs(to, may_wait),
             Tell::Replaced(what) => {
                 if !self.move_subs(&what.new, may_wait) {
                     return false;
@@ -1171,22 +1171,21 @@ impl LeaseCore {
     }
 
     /// [ROUTE-LEASE R6; G1417] A use tries again what is not on the current handle, once its pause is over: a renewal
-    /// that keeps the handle makes no replacement, so that alone would leave it silent. True: there is one to make.
-    fn carry_if_due(&self) -> bool {
-        let Some(due) = self.lock().carry_again else { return false };
+    /// that keeps the handle makes no replacement, so that alone would leave it silent.
+    fn carry_if_due(&self) {
+        let Some(due) = self.lock().carry_again else { return };
         if self.now().mono < due.at {
-            return false;
+            return;
         }
         let mut g = self.lock();
-        let Some(to) = g.usable(None).filter(|_| !g.is_dead()).cloned() else { return false };
+        let Some(to) = g.usable(None).filter(|_| !g.is_dead()).cloned() else { return };
         // Another use came first.
-        let Some(due) = g.carry_again.as_mut().filter(|c| c.at == due.at) else { return false };
+        let Some(due) = g.carry_again.as_mut().filter(|c| c.at == due.at) else { return };
         due.at = u64::MAX;
         for s in &g.subs {
             s.tried.store(s.sub.route_id(), Ordering::SeqCst);
         }
         g.tells.push_back(Tell::Moved(to));
-        true
     }
 
     /// Runs one of the lease's callbacks: as a task of a confined module's thread, else here.
@@ -1390,7 +1389,7 @@ impl LeaseCore {
             }
             self.notify(g);
         }
-        self.run_tells(true);
+        self.run_tells(true, true);
         drop(self.wait_while(|g| g.telling || !g.tells.is_empty() || g.posted > 0));
         self.close();
         drop(self.wait_while(|g| g.cleaning > 0));
@@ -1650,7 +1649,7 @@ impl RouteLease {
             core.set.releases().keep_worker(carried.sub.worker());
             return Err(f);
         }
-        core.tell();
+        core.tell(true);
         Ok(LeaseSubscription { lease: self.clone(), carried })
     }
 
@@ -1774,7 +1773,7 @@ impl LeaseSubscription {
             self.carried.tried.store(on, Ordering::SeqCst);
             g.catch_up(on);
             drop(g);
-            core.tell();
+            core.tell(true);
         }
         answer
     }
