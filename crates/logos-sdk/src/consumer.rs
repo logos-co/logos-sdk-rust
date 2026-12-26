@@ -6319,7 +6319,8 @@ mod tests {
         let (entered_tx, entered) = std::sync::mpsc::channel();
         *prepares.during.lock().unwrap() = Some(Box::new(move || {
             entered_tx.send(()).unwrap();
-            until("the first close did not begin", || set.core.is_closed());
+            // Not only that it has begun: a call that is registered before its sweep is accepted.
+            until("the first close did not sweep", || set.core.releases.prepare().is_err());
             set.close();
         }));
         let prepared = on_a_thread(move || {
