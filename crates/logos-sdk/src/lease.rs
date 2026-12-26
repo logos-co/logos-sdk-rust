@@ -155,6 +155,16 @@ impl RouteRequest {
     }
 }
 
+/// [SPEC RUNTIME l.3142-3143] One list of a [`RouteAccess`], from the roots that a generated client has as
+/// `METHOD_ROOT_<METHOD>` and `EVENT_ROOT_<EVENT>`: in ascending order and without duplicates, as the
+/// Runtime takes it. An empty list permits nothing; a list left out (`None`) permits all of its kind.
+pub fn access_list(roots: impl IntoIterator<Item = [u8; 32]>) -> Vec<[u8; 32]> {
+    let mut list: Vec<[u8; 32]> = roots.into_iter().collect();
+    list.sort_unstable();
+    list.dedup();
+    list
+}
+
 fn invalid(message: &str) -> Failure {
     Failure::new(ErrorCode::InvalidParams, message)
 }

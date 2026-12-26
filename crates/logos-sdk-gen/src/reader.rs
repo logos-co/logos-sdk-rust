@@ -118,6 +118,7 @@ fn document(d: f::Document) -> R<Document> {
         role: literal_text(&d.role)?,
         namespace: d.namespace,
         root: d.root,
+        source: d.source,
         declarations,
     })
 }

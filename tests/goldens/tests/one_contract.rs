@@ -11,6 +11,8 @@ use goldens::{
 };
 use logos_sdk::consumer::{Subscription, SubscriptionEndCallback};
 use logos_sdk::failure::Failure;
+use logos_sdk::lease::{RouteLease, RouteRequest, access_list};
+use logos_sdk::runtime_control::logos::runtime_control::RouteAccess;
 
 /// What a name gives that the client does not have itself.
 struct Absent;
@@ -74,4 +76,34 @@ fn an_interfaces_client_has_the_interfaces_calls() {
         Option<SubscriptionEndCallback>,
     ) -> Result<Subscription, Failure>;
     let _: Subscribe = <storage_fetch::Client>::subscribe_fetch_readiness_changed_event;
+}
+
+/// A name for the client over a lease, as an application writes it.
+type Leased = metrics::Client<RouteLease>;
+
+/// The names stand in the client's module, so they are the same beside a client over a route and beside
+/// one over a lease, and need no type annotation.
+#[test]
+fn a_request_is_written_the_same_for_a_route_and_for_a_lease() {
+    fn lease(open: fn(RouteRequest) -> RouteLease) -> Leased {
+        let access = RouteAccess {
+            methods: Some(access_list([metrics::METHOD_ROOT_SNAPSHOT])),
+            publish_events: None,
+            subscribe_events: Some(access_list([])),
+        };
+        Leased::new(open(metrics::route_request().access(access)))
+    }
+    let _: fn(_) -> Leased = lease;
+    assert_ne!(metrics::CONTRACT_ROOT, sensor::CONTRACT_ROOT);
+    assert_ne!(metrics::SCHEMA_RESPONSE, sensor::SCHEMA_RESPONSE);
+}
+
+/// [SPEC RUNTIME l.3142-3143] The Runtime refuses a list out of order or with a duplicate.
+#[test]
+fn an_access_list_is_in_order_and_without_duplicates() {
+    let (a, b) = (storage_fetch::METHOD_ROOT_STAT_OBJECT, storage_fetch::METHOD_ROOT_READ_OBJECT);
+    let list = access_list([a, b, a]);
+    assert_eq!(list, access_list([b, a]));
+    assert_eq!(list.len(), 2);
+    assert!(list.is_sorted());
 }

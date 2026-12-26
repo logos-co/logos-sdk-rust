@@ -5,6 +5,33 @@
 use super::beacon_module_types as t__;
 use ::logos_sdk as sdk__;
 
+/// The contract's schema root: a route or a lease is asked for by it.
+#[rustfmt::skip]
+pub const CONTRACT_ROOT: [u8; 32] = [0x86, 0xc7, 0xad, 0x33, 0x6f, 0xb2, 0x74, 0x91, 0xc3, 0x2f, 0xca, 0x36, 0x7b, 0xe3, 0x69, 0xf0, 0xc6, 0xff, 0x42, 0xbe, 0x83, 0xe3, 0x53, 0x10, 0x12, 0x29, 0xa0, 0x5e, 0x86, 0x9f, 0x68, 0x36];
+
+/// [SPEC INTERFACE §5.1] The `logos.schema_response` that a route to the contract carries.
+#[rustfmt::skip]
+pub const SCHEMA_RESPONSE: &[u8] = b"\xa3fschemax\xe6; -- metadata --\n\
+    _module = \"beacon_module\"\n\
+    \n\
+    ; Input for logos_sdk/testing/generated/beacon_module_*: a provider whose\n\
+    ; contract set declares one event and no method (INTERFACE \xc2\xa72.6).\n\
+    \n\
+    beacon.flashed_event = {\n\
+    \x20 count: uint64,\n\
+    }\n\
+    qinterface_schemas\x80rsupporting_schemas\x80";
+
+/// [SPEC RUNTIME §9.3.12] The declaration root of event `flashed_event`, for a list of
+/// [`sdk__::runtime_control::logos::runtime_control::RouteAccess`].
+#[rustfmt::skip]
+pub const EVENT_ROOT_FLASHED_EVENT: [u8; 32] = [0xba, 0x1a, 0xb0, 0xd6, 0x29, 0x64, 0x9c, 0x02, 0x31, 0x25, 0xe0, 0x6a, 0x10, 0xc8, 0xe9, 0x57, 0x27, 0x02, 0x03, 0x44, 0x82, 0x31, 0xb7, 0x98, 0x04, 0x4e, 0xde, 0x3b, 0x76, 0xba, 0x8b, 0xe2];
+
+/// A request for a route or a lease to the contract, with access to all of it.
+pub fn route_request() -> sdk__::lease::RouteRequest {
+    sdk__::lease::RouteRequest::new(CONTRACT_ROOT, SCHEMA_RESPONSE)
+}
+
 /// Typed consumer client over a materialized [`sdk__::consumer::Route`], or over a
 /// [`sdk__::lease::RouteLease`], which keeps the route open and makes a refused call once more.
 #[derive(Clone, Debug)]

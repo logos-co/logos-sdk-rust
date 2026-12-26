@@ -5,24 +5,29 @@
 ##   what `lcn-gen types` writes (`renderTypesHeader`): the C side of the layout probe.
 ## - `binding DESC` prints the binding's module name, its symbol prefix, its call-surface
 ##   descriptor in hex and the name of its `_MODULE_async_api`, `-` for one it lacks.
+## - `contract DESC` prints what a client of the description carries, as logos-sdk-common has it: the
+##   primary contract's schema root (`root HEX`), the `schemaResponse` of a route to it (`schema HEX`)
+##   and the declaration root of each method and event (`method NAME HEX`, `event NAME HEX`); `-` for a
+##   description without a contract, a module's or an interface's (DECISIONS G1416).
 ## - `verdicts INPUTS` validates each input against a declaration with the kit's own validator:
 ##   `validatePath` over `planned(schemaSetFor(model, ctx))` per document, as
 ##   `iface/payload.nim` builds its sets, in the marked scope when asked (G278).
 ##
 ## Usage: desc_tools headers DESC OUTDIR
 ##        desc_tools binding DESC
+##        desc_tools contract DESC
 ##        desc_tools verdicts INPUTS > VERDICTS
 ## An INPUTS line is `<description file> <declaration> <m|u> <hex>`; a verdict line is `ok`,
 ## `err <hex of the path, a CBOR array>`, or `malformed`.
 
-import std/[os, strutils, tables]
+import std/[os, sequtils, strutils, tables]
 import results
 import logos_sdk_common/base/wipe
 import logos_sdk_common/cbor/[decode, encode, value]
 import logos_sdk_common/codegen/[describe, describeh]
 import logos_sdk_common/commitment/[choice, construct, schema]
 import logos_sdk_common/crypto/blake3
-import logos_sdk_common/iface/[accept, surface]
+import logos_sdk_common/iface/[accept, names, surface]
 
 proc bytesOf(s: string): seq[byte] =
   result = newSeq[byte](s.len)
@@ -75,6 +80,47 @@ proc verdict(l: Loaded, name: string, marked: bool, data: seq[byte]): string =
       return "err " & hexOf(encodeCbor(cborArray(r.error)))
   quit("no declaration " & name, 1)
 
+proc contract(path: string): seq[string] =
+  ## The primary contract, accepted again from its source with the documents it needs.
+  let (d, _) = readDescription(bytesOf(readFile(path))).valueOr:
+    quit(path & ": " & error, 1)
+  if d.primary.isNone or d.primary.get.model.role notin {srModule, srInterface}:
+    return @["-"]
+  let opts = AcceptOptions(system: d.system)
+  let primary = d.primary.get.source
+  let ifaces = d.interfaces.mapIt(it.source)
+  let supp = d.supporting.mapIt(it.source)
+  let root = d.primary.get.root
+  var c: Contract
+  var resp: Result[CborValue, string]
+  if d.module.isSome:
+    let b = acceptBinding(
+      d.module.get, Opt.some(primary), ifaces, supp, opts, d.extends.mapIt(it.source)
+    ).valueOr:
+      quit(path & ": " & error, 1)
+    c = b.documents[0]
+    resp = schemaResponse(b, root)
+  else:
+    let s = acceptContractSet(primary, ifaces, supp, opts).valueOr:
+      quit(path & ": " & error, 1)
+    c = s.documents[0]
+    resp = schemaResponse(s, root)
+  if c.root != root:
+    quit(path & ": the primary document accepted again has another root", 1)
+  if resp.isErr:
+    quit(path & ": " & resp.error, 1)
+  result = @["root " & hexOf(root), "schema " & hexOf(encodeCbor(resp.get))]
+  for m in c.model.methods:
+    result.add(
+      "method " & bareMethodName(m.name, c.model.namespace) & " " &
+        hexOf(declarationRoot(c.model, m))
+    )
+  for e in c.model.events:
+    result.add(
+      "event " & e.name[c.model.namespace.len + 1 .. ^1] & " " &
+        hexOf(declarationRoot(c.model, e))
+    )
+
 proc main() =
   if paramCount() == 3 and paramStr(1) == "headers":
     let desc = paramStr(2)
@@ -119,6 +165,9 @@ proc main() =
     let resp = schemaResponse(b, root).valueOr:
       quit(paramStr(2) & ": " & error, 1)
     echo hexOf(encodeCbor(resp))
+  elif paramCount() == 2 and paramStr(1) == "contract":
+    for line in contract(paramStr(2)):
+      echo line
   elif paramCount() == 2 and paramStr(1) == "blake3":
     var h: Blake3Hasher
     h.init()

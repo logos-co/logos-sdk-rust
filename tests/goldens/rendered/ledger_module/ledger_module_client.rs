@@ -5,6 +5,98 @@
 use super::ledger_module_types as t__;
 use ::logos_sdk as sdk__;
 
+/// The contract's schema root: a route or a lease is asked for by it.
+#[rustfmt::skip]
+pub const CONTRACT_ROOT: [u8; 32] = [0xb9, 0xda, 0x5e, 0x4e, 0xc1, 0x8b, 0x6e, 0x50, 0x69, 0x1c, 0x9e, 0x14, 0xb9, 0x21, 0x6f, 0xff, 0xc5, 0x40, 0x5b, 0x72, 0x82, 0x34, 0x1f, 0x94, 0x33, 0x79, 0x4e, 0xa5, 0x5c, 0xa7, 0x11, 0x12];
+
+/// [SPEC INTERFACE §5.1] The `logos.schema_response` that a route to the contract carries.
+#[rustfmt::skip]
+pub const SCHEMA_RESPONSE: &[u8] = b"\xa3fschemay\x04\x1b; -- metadata --\n\
+    _module = \"ledger_module\"\n\
+    _sensitive = [\"ledger.seal_request\", \"ledger.seal_response\"]\n\
+    \n\
+    ; Input for logos_sdk/testing/generated/ledger_module_*: a thread-confined\n\
+    ; module (DECISIONS G335-G337; ledger_impl.nim). `post` and `probe` have plain\n\
+    ; handlers, `wait` an async one, `seal` marks both its payloads (INTERFACE\n\
+    ; \xc2\xa71.2.1). Every response names the thread its handler ran on.\n\
+    \n\
+    ledger.post_request = {\n\
+    \x20 key: tstr .size (1..64),\n\
+    \x20 amount: uint64,\n\
+    }\n\
+    \n\
+    ledger.post_response = {\n\
+    \x20 total: uint64,\n\
+    \x20 thread: uint64,\n\
+    }\n\
+    \n\
+    ledger.probe_request = {\n\
+    \x20 channel: uint32,\n\
+    \x20 value: uint64,\n\
+    }\n\
+    \n\
+    ledger.probe_response = {\n\
+    \x20 value: uint64,\n\
+    \x20 thread: uint64,\n\
+    \x20 note: tstr .size (0..256),\n\
+    }\n\
+    \n\
+    ledger.wait_request = {\n\
+    \x20 channel: uint32,\n\
+    \x20 millis: uint32,\n\
+    \x20 value: uint64,\n\
+    }\n\
+    \n\
+    ledger.wait_response = {\n\
+    \x20 value: uint64,\n\
+    \x20 thread: uint64,\n\
+    \x20 note: tstr .size (0..256),\n\
+    }\n\
+    \n\
+    ledger.seal_request = {\n\
+    \x20 secret: bstr .size (1..256),\n\
+    }\n\
+    \n\
+    ledger.seal_response = {\n\
+    \x20 sealed: bstr .size (1..256),\n\
+    }\n\
+    \n\
+    ledger.posted_event = {\n\
+    \x20 key: tstr .size (1..64),\n\
+    \x20 total: uint64,\n\
+    }\n\
+    qinterface_schemas\x80rsupporting_schemas\x80";
+
+/// [SPEC RUNTIME §9.3.12] The declaration root of method `post`, for a list of
+/// [`sdk__::runtime_control::logos::runtime_control::RouteAccess`].
+#[rustfmt::skip]
+pub const METHOD_ROOT_POST: [u8; 32] = [0xe0, 0x1a, 0x53, 0x3c, 0x5a, 0x40, 0xb2, 0x85, 0xab, 0xba, 0x43, 0x41, 0x42, 0x39, 0xb7, 0x36, 0xb9, 0x93, 0xad, 0x4a, 0x2b, 0xac, 0x5f, 0x68, 0xc5, 0x19, 0xfd, 0x81, 0x02, 0xb1, 0xf0, 0x70];
+
+/// [SPEC RUNTIME §9.3.12] The declaration root of method `probe`, for a list of
+/// [`sdk__::runtime_control::logos::runtime_control::RouteAccess`].
+#[rustfmt::skip]
+pub const METHOD_ROOT_PROBE: [u8; 32] = [0x48, 0x1c, 0x2b, 0x0b, 0x9e, 0x95, 0x8a, 0x41, 0xdd, 0x33, 0xd6, 0x61, 0x0b, 0xbe, 0x1e, 0x1b, 0xa8, 0x12, 0x1a, 0xb1, 0x4b, 0x79, 0xea, 0xfd, 0xfa, 0x19, 0xd4, 0xc5, 0x4c, 0xf5, 0xa2, 0xd2];
+
+/// [SPEC RUNTIME §9.3.12] The declaration root of method `seal`, for a list of
+/// [`sdk__::runtime_control::logos::runtime_control::RouteAccess`].
+#[rustfmt::skip]
+pub const METHOD_ROOT_SEAL: [u8; 32] = [0xcb, 0x24, 0xa0, 0xa8, 0x9b, 0x11, 0x9f, 0x20, 0x06, 0x5a, 0xa8, 0xc6, 0x58, 0x31, 0x79, 0x1e, 0x81, 0xc7, 0xd8, 0x4a, 0xd3, 0x97, 0xbc, 0xfa, 0x39, 0x84, 0xa8, 0x74, 0xf6, 0x73, 0x9b, 0xf1];
+
+/// [SPEC RUNTIME §9.3.12] The declaration root of method `wait`, for a list of
+/// [`sdk__::runtime_control::logos::runtime_control::RouteAccess`].
+#[rustfmt::skip]
+pub const METHOD_ROOT_WAIT: [u8; 32] = [0x97, 0x60, 0xba, 0x24, 0xe1, 0xe0, 0x49, 0x84, 0xaf, 0x7c, 0xec, 0x84, 0x90, 0xe8, 0xa0, 0x82, 0x9d, 0x03, 0x15, 0xf3, 0x65, 0x6d, 0x98, 0xff, 0x2c, 0x16, 0x60, 0x24, 0xd8, 0x82, 0x15, 0xf6];
+
+/// [SPEC RUNTIME §9.3.12] The declaration root of event `posted_event`, for a list of
+/// [`sdk__::runtime_control::logos::runtime_control::RouteAccess`].
+#[rustfmt::skip]
+pub const EVENT_ROOT_POSTED_EVENT: [u8; 32] = [0x04, 0x41, 0xe4, 0x03, 0xdf, 0xcc, 0xbe, 0xc3, 0x9f, 0x11, 0x85, 0x28, 0xf7, 0x9b, 0xb0, 0x31, 0x6d, 0xa7, 0x6b, 0xcc, 0x68, 0x40, 0x6b, 0x7f, 0xbe, 0x47, 0xdf, 0x12, 0xa3, 0xeb, 0xd2, 0x0c];
+
+/// A request for a route or a lease to the contract, with access to all of it.
+pub fn route_request() -> sdk__::lease::RouteRequest {
+    sdk__::lease::RouteRequest::new(CONTRACT_ROOT, SCHEMA_RESPONSE)
+}
+
 /// Typed consumer client over a materialized [`sdk__::consumer::Route`], or over a
 /// [`sdk__::lease::RouteLease`], which keeps the route open and makes a refused call once more.
 #[derive(Clone, Debug)]

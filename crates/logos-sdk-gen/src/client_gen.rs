@@ -3,6 +3,8 @@
 //!
 //! For a description with a contract, a module's or an interface's, `<stem>_client.rs` emits, for that
 //! contract:
+//! - `CONTRACT_ROOT`, `SCHEMA_RESPONSE`, `METHOD_ROOT_<METHOD>` and `EVENT_ROOT_<EVENT>`, and
+//!   `route_request()`, which asks for a route or a lease with them;
 //! - `pub struct Client<T>` over a `T` that is a `logos_sdk::consumer::Route`, the default, or a
 //!   `logos_sdk::lease::RouteLease` (`logos_sdk::consumer::Callee`);
 //! - for every method:
@@ -17,6 +19,11 @@ use crate::model::{Description, Document, Place};
 use crate::names::{camel, ident, lit, modules, split};
 use crate::provider_gen::ProviderContext;
 use crate::rust::ALLOWS;
+use logos_sdk::common::logos::{
+    SchemaCommitment, SchemaResponse, SchemaResponse_InterfaceSchemas_Item,
+    SchemaResponse_SupportingSchemas_Item,
+};
+use logos_sdk::typed::{BoundedText, to_cbor};
 use std::fmt::Write as _;
 
 type R<T> = Result<T, String>;
@@ -38,6 +45,9 @@ fn decl_rust_path(ctx: &ProviderContext<'_>, doc: usize, qname: &str) -> R<Strin
 fn method_ident(bare: &str) -> String {
     crate::names::method_ident(bare, crate::names::CLIENT_OWN)
 }
+
+/// [SPEC INTERFACE §5.1] A schema response larger than this cannot be exposed through a route.
+const MAX_SCHEMA_RESPONSE: usize = 8 * 1024 * 1024;
 
 /// [DECISIONS G1416] The contract that a client of the description is for, by its document's index: the
 /// primary one, when that is a module's or an interface's. A supporting schema and the common schema are
@@ -72,6 +82,123 @@ pub fn no_client(d: &Description) -> Option<String> {
 
 fn interfaces(d: &Description) -> impl Iterator<Item = &Document> {
     d.documents.iter().filter(|x| x.place == Place::Interface)
+}
+
+/// [SPEC INTERFACE §5.1] The `logos.schema_response` of a route to the contract: its document, the
+/// interfaces in (namespace, root) order and the supporting schemas in the description's, encoded as
+/// common's `schemaResponse` (iface/surface.nim) is.
+fn schema_response(d: &Description, primary: usize) -> R<Vec<u8>> {
+    let text = |x: &Document| {
+        let long = |_| format!("the document of {} is not 1 to 1048576 bytes", x.namespace);
+        BoundedText::new(x.source.clone()).map_err(long)
+    };
+    let name = |x: &Document| {
+        let long = |_| format!("the namespace {} is not 1 to 128 bytes", x.namespace);
+        BoundedText::new(x.namespace.clone()).map_err(long)
+    };
+    let mut implemented: Vec<&Document> = interfaces(d).collect();
+    implemented.sort_by(|a, b| (&a.namespace, a.root).cmp(&(&b.namespace, b.root)));
+    let response = SchemaResponse {
+        schema: text(&d.documents[primary])?,
+        interface_schemas: implemented
+            .into_iter()
+            .map(|x| -> R<_> {
+                Ok(SchemaResponse_InterfaceSchemas_Item {
+                    commitment: SchemaCommitment { schema_root: x.root },
+                    document: text(x)?,
+                    namespace: name(x)?,
+                })
+            })
+            .collect::<R<_>>()?,
+        supporting_schemas: d
+            .documents
+            .iter()
+            .filter(|x| x.place == Place::Supporting)
+            .map(|x| -> R<_> {
+                Ok(SchemaResponse_SupportingSchemas_Item {
+                    commitment: SchemaCommitment { schema_root: x.root },
+                    document: text(x)?,
+                    namespace: name(x)?,
+                })
+            })
+            .collect::<R<_>>()?,
+    };
+    let bytes = to_cbor(&response);
+    if bytes.len() > MAX_SCHEMA_RESPONSE {
+        return Err("the schema response is larger than 8 MiB".into());
+    }
+    Ok(bytes)
+}
+
+/// A byte string with a new source line after each of its line feeds. The escape that joins two source
+/// lines drops the spaces before the second one's text, so a space there is written as a number.
+fn byte_string(bytes: &[u8]) -> String {
+    let mut o = String::from("b\"");
+    let mut first = false;
+    for (i, b) in bytes.iter().enumerate() {
+        match b {
+            b' ' if first => o.push_str("\\x20"),
+            _ => o.extend(b.escape_ascii().map(char::from)),
+        }
+        first = *b == b'\n' && i + 1 < bytes.len();
+        if first {
+            o.push_str("\\\n    ");
+        }
+    }
+    o.push('"');
+    o
+}
+
+fn root_bytes(root: &[u8; 32]) -> String {
+    let bytes: Vec<String> = root.iter().map(|b| format!("0x{b:02x}")).collect();
+    format!("[{}]", bytes.join(", "))
+}
+
+/// What a route or a lease to the contract is asked for with. At the level of the client's module, so
+/// that both `Client` and `Client<RouteLease>` are used beside the same names, and none of them takes a
+/// name from the contract's methods.
+fn asks(o: &mut String, d: &Description, primary: usize) -> R<()> {
+    let doc = &d.documents[primary];
+    let subtree = |name: &str| {
+        let found = doc.declarations.iter().find(|x| x.name == name);
+        found.map(|x| root_bytes(&x.subtree)).ok_or_else(|| format!("{name} is not declared"))
+    };
+    let _ = writeln!(
+        o,
+        "/// The contract's schema root: a route or a lease is asked for by it.\n#[rustfmt::skip]\n\
+         pub const CONTRACT_ROOT: [u8; 32] = {};\n\n\
+         /// [SPEC INTERFACE §5.1] The `logos.schema_response` that a route to the contract carries.\n\
+         #[rustfmt::skip]\n\
+         pub const SCHEMA_RESPONSE: &[u8] = {};\n",
+        root_bytes(&doc.root),
+        byte_string(&schema_response(d, primary)?)
+    );
+    let its = |doc: u32| doc as usize == primary;
+    let methods = d.surface.methods.iter().filter(|m| its(m.doc));
+    let events = d.surface.events.iter().filter(|e| its(e.doc));
+    let roots: Vec<(&str, &str, &str)> = methods
+        .map(|m| ("method", m.name.as_str(), m.bare.as_str()))
+        .chain(events.map(|e| ("event", e.id.as_str(), event_name(&e.id))))
+        .collect();
+    for (kind, name, bare) in roots {
+        let _ = writeln!(
+            o,
+            "/// [SPEC RUNTIME §9.3.12] The declaration root of {kind} `{bare}`, for a list of\n\
+             /// [`sdk__::runtime_control::logos::runtime_control::RouteAccess`].\n#[rustfmt::skip]\n\
+             pub const {}_ROOT_{}: [u8; 32] = {};\n",
+            kind.to_uppercase(),
+            bare.replace('.', "_").to_uppercase(),
+            subtree(name)?
+        );
+    }
+    let _ = writeln!(
+        o,
+        "/// A request for a route or a lease to the contract, with access to all of it.\n\
+         pub fn route_request() -> sdk__::lease::RouteRequest {{\n    \
+         sdk__::lease::RouteRequest::new(CONTRACT_ROOT, SCHEMA_RESPONSE)\n\
+         }}\n"
+    );
+    Ok(())
 }
 
 /// An event's name on the client: the one segment below its contract's namespace (INTERFACE §1.5), so no
@@ -111,6 +238,7 @@ pub fn render_client(ctx: &ProviderContext<'_>) -> R<Option<String>> {
     let _ = writeln!(o, "{ALLOWS}\n");
     let _ = writeln!(o, "use super::{stem}_types as t__;");
     let _ = writeln!(o, "use {} as sdk__;\n", ctx.sdk);
+    asks(&mut o, d, primary)?;
 
     let _ = writeln!(
         o,

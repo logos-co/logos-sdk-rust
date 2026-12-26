@@ -5,6 +5,27 @@
 use super::quiet_module_types as t__;
 use ::logos_sdk as sdk__;
 
+/// The contract's schema root: a route or a lease is asked for by it.
+#[rustfmt::skip]
+pub const CONTRACT_ROOT: [u8; 32] = [0xbe, 0xb5, 0x78, 0xdb, 0x0d, 0x17, 0x38, 0xc5, 0xc7, 0x4f, 0xd4, 0x03, 0x72, 0xb2, 0xc5, 0xe0, 0x3c, 0x45, 0x7b, 0xb0, 0x98, 0x3a, 0x03, 0x4f, 0x10, 0x48, 0xe0, 0xdb, 0xbd, 0x22, 0x08, 0xdc];
+
+/// [SPEC INTERFACE §5.1] The `logos.schema_response` that a route to the contract carries.
+#[rustfmt::skip]
+pub const SCHEMA_RESPONSE: &[u8] = b"\xa3fschemay\x01\x05; -- metadata --\n\
+    _module = \"quiet_module\"\n\
+    \n\
+    ; Input for tests/generated/quiet_module_*: a module that exposes no method,\n\
+    ; configured with the SDK\'s logos_sdk/testing/fixtures/tuner_config.cddl at\n\
+    ; startup only (CONFIG \xc2\xa76; DECISIONS I87).\n\
+    \n\
+    hush.level = uint32\n\
+    qinterface_schemas\x80rsupporting_schemas\x80";
+
+/// A request for a route or a lease to the contract, with access to all of it.
+pub fn route_request() -> sdk__::lease::RouteRequest {
+    sdk__::lease::RouteRequest::new(CONTRACT_ROOT, SCHEMA_RESPONSE)
+}
+
 /// Typed consumer client over a materialized [`sdk__::consumer::Route`], or over a
 /// [`sdk__::lease::RouteLease`], which keeps the route open and makes a refused call once more.
 #[derive(Clone, Debug)]

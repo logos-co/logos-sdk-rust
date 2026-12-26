@@ -139,6 +139,8 @@ pub struct Document {
     pub namespace: String,
     /// Its schema root (COMMITMENT §9.1).
     pub root: [u8; 32],
+    /// Its source, which the renderer writes only escaped.
+    pub source: String,
     /// Its declarations, by qualified name.
     pub declarations: Vec<Declaration>,
 }
