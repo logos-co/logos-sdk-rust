@@ -2639,6 +2639,38 @@ fn a_lease_that_is_over_tries_no_resubscription() {
     r.done();
 }
 
+/// (R6, R11) [G1417] Nor does one that the release has not come to yet. It refuses every use from its beginning, and
+/// waits here for a renewal in the lease made first, which it ends first.
+#[test]
+fn a_lease_whose_release_has_begun_tries_no_resubscription() {
+    let mut r = Remote::new(false, 0).open();
+    let far = r.far;
+    let second = r.set.lease(request()).clock(MockClock(far)).start().unwrap();
+    let sub = second.subscribe(|_: Reading| {}, None).unwrap();
+    far.answer_subscribe(Some(ErrorCode::NotReady));
+    far.handle(1).end(ErrorCode::NotReady);
+    second.renew_if_due().unwrap();
+    let asked = far.subscribes();
+    let (began, gate) = hold(far, "renew_route");
+    let user = r.lease.clone();
+    let renewed = on_a_thread(move || user.renew_now().is_ok());
+    got(&began);
+    let binding = r.binding.take().unwrap();
+    let released = on_a_thread(move || binding.release());
+    until("the release", || second.renew_if_due().is_err());
+    far.advance(1000);
+    assert_eq!(code(second.renew_if_due()), ErrorCode::NotReady);
+    assert_eq!(far.subscribes(), asked);
+    assert!(!second.core().lock().is_dead());
+    drop(gate);
+    got(&released);
+    got(&renewed);
+    assert_eq!(far.subscribes(), asked);
+    far.off();
+    drop((sub, second));
+    r.done();
+}
+
 /// (R11) A `connect_remote` waits for a release that still runs in the background: the other side knows this module by
 /// one session at a time.
 #[test]

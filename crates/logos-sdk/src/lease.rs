@@ -1172,14 +1172,16 @@ impl LeaseCore {
 
     /// [ROUTE-LEASE R6; G1417] A use tries again what is not on the current handle, once its pause is over: a renewal
     /// that keeps the handle makes no replacement, so that alone would leave it silent.
-    /// Not in a lease that is over, which holds its handle still while a release waits for a renewal (R11).
+    /// Not in a lease that is over, or whose binding's release has begun and will come to it: it holds its handle still
+    /// while that waits for a renewal, and refuses the use (R11).
     fn carry_if_due(&self) {
         let Some(due) = self.lock().carry_again else { return };
         if self.now().mono < due.at {
             return;
         }
         let mut g = self.lock();
-        let Some(to) = g.usable(None).filter(|_| !g.is_dead()).cloned() else { return };
+        let over = g.is_dead() || self.set.is_released();
+        let Some(to) = g.usable(None).filter(|_| !over).cloned() else { return };
         // Another use came first.
         let Some(due) = g.carry_again.as_mut().filter(|c| c.at == due.at) else { return };
         due.at = u64::MAX;
