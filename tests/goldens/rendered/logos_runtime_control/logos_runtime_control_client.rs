@@ -7,11 +7,11 @@ use ::logos_sdk as sdk__;
 
 /// The contract's schema root: a route or a lease is asked for by it.
 #[rustfmt::skip]
-pub const CONTRACT_ROOT: [u8; 32] = [0x7c, 0xef, 0x50, 0x97, 0xfe, 0x2d, 0xf5, 0x34, 0x02, 0xf4, 0xcc, 0x77, 0xd0, 0x16, 0x40, 0x22, 0xa6, 0x24, 0x84, 0xb4, 0xed, 0xcf, 0x41, 0x0e, 0x25, 0xf6, 0x7e, 0x93, 0x6c, 0x4d, 0xf8, 0x30];
+pub const CONTRACT_ROOT: [u8; 32] = [0x75, 0xf8, 0x63, 0xb6, 0x4a, 0x7a, 0x1f, 0xf9, 0x21, 0x8a, 0xad, 0x50, 0xd0, 0x5e, 0x13, 0xab, 0xcd, 0x3c, 0x34, 0x5f, 0x00, 0x33, 0x48, 0x0f, 0xaa, 0x56, 0x0c, 0x21, 0xe6, 0xc3, 0x80, 0x58];
 
 /// [SPEC INTERFACE §5.1] The `logos.schema_response` that a route to the contract carries.
 #[rustfmt::skip]
-pub const SCHEMA_RESPONSE: &[u8] = b"\xa3fschemayD\xb0; -- metadata --\n\
+pub const SCHEMA_RESPONSE: &[u8] = b"\xa3fschemayD\x97; -- metadata --\n\
     _module = \"logos_runtime_control\"\n\
     \n\
     logos.runtime_control.cursor = tstr .size (1..512)\n\
@@ -61,7 +61,6 @@ pub const SCHEMA_RESPONSE: &[u8] = b"\xa3fschemayD\xb0; -- metadata --\n\
     logos.runtime_control.open_admission_result = {\n\
     \x20   admission: logos.runtime.admission_reference,\n\
     \x20   export: logos.runtime.export_reference,\n\
-    \x20   valid_until: uint64,\n\
     \x20   share_control_connection: bool,\n\
     }\n\
     \n\

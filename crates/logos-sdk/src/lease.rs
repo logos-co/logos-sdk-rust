@@ -23,7 +23,7 @@ use crate::consumer::{
 use crate::executor::is_on_any_module_thread;
 use crate::failure::{ErrorCode, Failure};
 use crate::lease_term::{
-    Do, Limit, NO_END, Plan, RenewalContext, Step, Term, Time, read_open, read_renewal,
+    Do, NO_END, Plan, RenewalContext, Step, Term, Time, read_open, read_renewal,
 };
 use crate::panic;
 use crate::provider::Event;
@@ -140,7 +140,7 @@ impl RouteRequest {
         self
     }
 
-    /// The request's key, 1 to 128 bytes, instead of a fresh one [SPEC RUNTIME l.3308-3320]. A lease uses it for its
+    /// The request's key, 1 to 128 bytes, instead of a fresh one [SPEC RUNTIME l.3318-3330]. A lease uses it for its
     /// first open only.
     pub fn request_key(mut self, key: impl Into<String>) -> Self {
         self.request_key = Some(key.into());
@@ -163,7 +163,7 @@ impl RouteRequest {
     }
 }
 
-/// [SPEC RUNTIME l.3142-3143] One list of a [`RouteAccess`], from the roots that a generated client has as
+/// [SPEC RUNTIME l.3152-3153] One list of a [`RouteAccess`], from the roots that a generated client has as
 /// `METHOD_ROOT_<METHOD>` and `EVENT_ROOT_<EVENT>`: in ascending order and without duplicates, as the
 /// Runtime takes it. An empty list permits nothing; a list left out (`None`) permits all of its kind.
 pub fn access_list(roots: impl IntoIterator<Item = [u8; 32]>) -> Vec<[u8; 32]> {
@@ -302,10 +302,9 @@ impl LeaseBuilder<'_> {
             state: Mutex::default(),
             changed: Condvar::new(),
         };
-        let cap = set.admission().map(|end| Limit::at_wall(end, core.now()));
         *core.lock() = State {
             first_key,
-            term: Term::capped(cap),
+            admitted: set.is_admitted(),
             on_replaced: self.on_replaced,
             on_end: self.on_end,
             ..State::default()
@@ -438,6 +437,8 @@ struct State {
     after_descriptor: bool,
     /// Of the last `continued`.
     revision: Option<u64>,
+    /// Its routes are under Open Admission.
+    admitted: bool,
     term: Term,
 
     job: Option<Job>,
@@ -674,7 +675,7 @@ impl LeaseCore {
     // One replacement --------------------------------------------------------------------------
 
     /// The job's next Runtime Control call: whether it is an open, and its request. [ROUTE-LEASE R4; G339] The first
-    /// open has the caller's key, if it gave one. Everything else has a fresh one [SPEC RUNTIME l.3310-3320].
+    /// open has the caller's key, if it gave one. Everything else has a fresh one [SPEC RUNTIME l.3320-3330].
     fn next_call(&self) -> Result<(bool, Vec<u8>), Failure> {
         let (reopen, key, route) = {
             let mut g = self.lock();
@@ -731,7 +732,7 @@ impl LeaseCore {
             }
             Err(failure) => failure,
         };
-        // [ROUTE-LEASE R4; G1408; SPEC RUNTIME l.2840] A refusal alone does not say that the route ended.
+        // [ROUTE-LEASE R4; G1408; SPEC RUNTIME l.2850] A refusal alone does not say that the route ended.
         // [ROUTE-LEASE R7; G1413] Nor does a call that this SDK refused in a handler of the route: that handle lives.
         let (code, asked) = (failure.code(), failure.why_refused_here().is_none());
         let refused = asked && matches!(code, ErrorCode::NotAuthorised | ErrorCode::NotReady);
@@ -866,12 +867,8 @@ impl LeaseCore {
 
     // The uses ---------------------------------------------------------------------------------
 
-    /// What every use answers once the lease is over or closed. It finds the end that an admission's deadline makes
-    /// [ROUTE-LEASE R11].
-    fn refusal(&self, g: &mut State, t: Time) -> Option<Failure> {
-        if !g.is_dead() && g.term.is_over(t) {
-            g.end(ErrorCode::NotAuthorised);
-        }
+    /// What every use answers once the lease is over or closed.
+    fn refusal(&self, g: &State) -> Option<Failure> {
         if g.is_dead() {
             return Some(g.dead_failure());
         }
@@ -919,7 +916,7 @@ impl LeaseCore {
         loop {
             let t = self.now();
             let mut g = self.lock();
-            if let Some(f) = self.refusal(&mut g, t) {
+            if let Some(f) = self.refusal(&g) {
                 return Err(f);
             }
             if waited != 0 && (ran || !g.left_the_refuser(need)) {
@@ -987,7 +984,7 @@ impl LeaseCore {
         waited: &mut u64,
         t: Time,
     ) -> Poll<Result<Held, Failure>> {
-        if let Some(f) = self.refusal(g, t) {
+        if let Some(f) = self.refusal(g) {
             return Poll::Ready(Err(f));
         }
         if *waited != 0 {
@@ -1274,7 +1271,7 @@ impl LeaseCore {
         self.clean(At::End);
     }
 
-    /// [ROUTE-LEASE R11] Until its route is closed by name, that keeps an admission alive [SPEC RUNTIME l.2988].
+    /// [ROUTE-LEASE R11] Until its route is closed by name, that keeps an admission alive [SPEC RUNTIME l.2997].
     fn close_route(&self, route: &str) {
         let request = route_id(route).map(|route| CloseRouteRequest { reason: None, route });
         if let Ok(params) = request.and_then(|r| encode_checked_request(&r, false)) {
@@ -1443,12 +1440,12 @@ impl State {
         } else if !job.on_demand {
             self.term.pause(t, failed.is_some());
         }
-        // [ROUTE-LEASE R11; SPEC RUNTIME l.2840, l.2999] An admission that ends closes its sessions. So the renewal and
+        // [ROUTE-LEASE R11; SPEC RUNTIME l.2850, l.3009] An admission that ends closes its sessions. So the renewal and
         // the open were both refused, and the handle has reported its end. The two refusals alone prove nothing.
         let no = Some(ErrorCode::NotAuthorised);
         let both = job.reopen && !plan.renewed && failed == no && self.refusal == no;
         let ended = self.current.as_ref().is_some_and(|h| h.ended().is_some());
-        if self.term.is_over(t) || (self.term.has_cap() && both && ended) {
+        if self.admitted && both && ended {
             self.end(ErrorCode::NotAuthorised);
         }
     }
@@ -1593,7 +1590,7 @@ impl RouteLease {
     }
 
     /// The end that the lease counts to, in Unix milliseconds: the route's `expires_at`, or the earlier end of a remote
-    /// session or of an admission. `None` when it knows none.
+    /// session. `None` when it knows none.
     pub fn expires_at(&self) -> Option<u64> {
         self.core().lock().term.limit().map(|end| end.wall)
     }

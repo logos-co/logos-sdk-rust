@@ -372,7 +372,6 @@ unsafe extern "C" fn rc_connect(
     _: usize,
     _: *const [u8; 32],
     out: *mut LogosRuntimeControlBinding,
-    _: *mut u64,
 ) -> LogosResult {
     // SAFETY: the test's binding, and the SDK's output.
     unsafe { out.write(LogosRuntimeControlBinding { vtable: &RC_VTABLE, state: (*rc).state }) };

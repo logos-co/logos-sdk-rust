@@ -4,11 +4,11 @@
 
 /// The pins the description was described under.
 #[rustfmt::skip]
-pub static CONTEXT: crate::schema::Context = crate::schema::Context { spec_revision: "513c8faaeac02b35eb091ba41b5ee12f9cb6262e", commitment_model: "logos.commitment-model.2026-10", hash_profile: "logos.hash-profile.2026-08.choice-index", hash_suite: "logos.hash-suite.blake3-256", common_root: [0x10, 0x58, 0xe9, 0xbc, 0x16, 0x4d, 0xcc, 0xb4, 0xad, 0xa7, 0x98, 0xbe, 0xd8, 0x93, 0xd9, 0xf7, 0xf0, 0xdb, 0x70, 0xed, 0x4c, 0x76, 0xfb, 0xa6, 0x09, 0xb9, 0x55, 0x89, 0xa7, 0x2f, 0x0d, 0x8f], c_mapping_revision: 7 };
+pub static CONTEXT: crate::schema::Context = crate::schema::Context { spec_revision: "91b1e4cda0e6050e0a07e646ce2b123385c7827d", commitment_model: "logos.commitment-model.2026-10", hash_profile: "logos.hash-profile.2026-08.choice-index", hash_suite: "logos.hash-suite.blake3-256", common_root: [0x10, 0x58, 0xe9, 0xbc, 0x16, 0x4d, 0xcc, 0xb4, 0xad, 0xa7, 0x98, 0xbe, 0xd8, 0x93, 0xd9, 0xf7, 0xf0, 0xdb, 0x70, 0xed, 0x4c, 0x76, 0xfb, 0xa6, 0x09, 0xb9, 0x55, 0x89, 0xa7, 0x2f, 0x0d, 0x8f], c_mapping_revision: 8 };
 
 /// The primary contract's schema root (COMMITMENT §9.1).
 #[rustfmt::skip]
-pub const PRIMARY_ROOT: [u8; 32] = [0x7c, 0xef, 0x50, 0x97, 0xfe, 0x2d, 0xf5, 0x34, 0x02, 0xf4, 0xcc, 0x77, 0xd0, 0x16, 0x40, 0x22, 0xa6, 0x24, 0x84, 0xb4, 0xed, 0xcf, 0x41, 0x0e, 0x25, 0xf6, 0x7e, 0x93, 0x6c, 0x4d, 0xf8, 0x30];
+pub const PRIMARY_ROOT: [u8; 32] = [0x75, 0xf8, 0x63, 0xb6, 0x4a, 0x7a, 0x1f, 0xf9, 0x21, 0x8a, 0xad, 0x50, 0xd0, 0x5e, 0x13, 0xab, 0xcd, 0x3c, 0x34, 0x5f, 0x00, 0x33, 0x48, 0x0f, 0xaa, 0x56, 0x0c, 0x21, 0xe6, 0xc3, 0x80, 0x58];
 
 /// The module logos_runtime_control's exported symbols, by kind, in order (INTERFACE §2.4, §2.6).
 #[rustfmt::skip]
@@ -1067,11 +1067,10 @@ pub struct OpenAdmissionResult {
     pub admission: super::super::logos::runtime::AdmissionReference,
     pub export: super::super::logos::runtime::ExportReference,
     pub share_control_connection: bool,
-    pub valid_until: u64,
 }
-impl sdk__::typed::Encode for OpenAdmissionResult { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize); sdk__::cbor::write_text(s__, "export"); sdk__::typed::Encode::encode(&self.export, s__); sdk__::cbor::write_text(s__, "admission"); sdk__::typed::Encode::encode(&self.admission, s__); sdk__::cbor::write_text(s__, "valid_until"); sdk__::cbor::write_uint(s__, *(&self.valid_until)); sdk__::cbor::write_text(s__, "share_control_connection"); sdk__::cbor::write_bool(s__, *(&self.share_control_connection));  } }
-impl sdk__::typed::FromValid for OpenAdmissionResult { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { admission: <super::super::logos::runtime::AdmissionReference as sdk__::typed::FromValid>::from_valid(v__.get("admission")?)?, export: <super::super::logos::runtime::ExportReference as sdk__::typed::FromValid>::from_valid(v__.get("export")?)?, share_control_connection: (v__.get("share_control_connection")?).as_bool()?, valid_until: (v__.get("valid_until")?).as_u64()?, }) } }
-impl sdk__::wipe::Wipe for OpenAdmissionResult { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.admission); sdk__::wipe::Wipe::wipe(&mut self.export); sdk__::wipe::Wipe::wipe(&mut self.share_control_connection); sdk__::wipe::Wipe::wipe(&mut self.valid_until); } }
+impl sdk__::typed::Encode for OpenAdmissionResult { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize); sdk__::cbor::write_text(s__, "export"); sdk__::typed::Encode::encode(&self.export, s__); sdk__::cbor::write_text(s__, "admission"); sdk__::typed::Encode::encode(&self.admission, s__); sdk__::cbor::write_text(s__, "share_control_connection"); sdk__::cbor::write_bool(s__, *(&self.share_control_connection));  } }
+impl sdk__::typed::FromValid for OpenAdmissionResult { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { admission: <super::super::logos::runtime::AdmissionReference as sdk__::typed::FromValid>::from_valid(v__.get("admission")?)?, export: <super::super::logos::runtime::ExportReference as sdk__::typed::FromValid>::from_valid(v__.get("export")?)?, share_control_connection: (v__.get("share_control_connection")?).as_bool()?, }) } }
+impl sdk__::wipe::Wipe for OpenAdmissionResult { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.admission); sdk__::wipe::Wipe::wipe(&mut self.export); sdk__::wipe::Wipe::wipe(&mut self.share_control_connection); } }
 impl sdk__::typed::Typed for OpenAdmissionResult { fn schema() -> &'static sdk__::schema::Node { &S__OpenAdmissionResult } }
 pub static S__OpenAdmissionResult: sdk__::schema::Node = sdk__::schema::Node::Map(&F__171);
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1863,7 +1862,7 @@ static N__167: sdk__::schema::Node = sdk__::schema::Node::List(&sdk__::common::l
 static N__168: sdk__::schema::Node = sdk__::schema::Node::List(&sdk__::common::logos::S__SchemaCommitment);
 static F__169: [sdk__::schema::Field; 13] = [sdk__::schema::Field { name: "execution", optional: true, node: &S__ExecutionState }, sdk__::schema::Field { name: "extends", optional: true, node: &N__167 }, sdk__::schema::Field { name: "failure", optional: true, node: &S__FailureCode }, sdk__::schema::Field { name: "implements", optional: true, node: &N__168 }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "mode", optional: false, node: &S__Mode }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "primary_contract", optional: true, node: &sdk__::common::logos::S__SchemaCommitment }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "reason", optional: true, node: &S__Reason }, sdk__::schema::Field { name: "remote", optional: true, node: &S__RemoteProviderTarget }, sdk__::schema::Field { name: "state", optional: false, node: &S__State }, sdk__::schema::Field { name: "state_assignment", optional: true, node: &super::super::logos::runtime::S__ModuleStateAssignmentId }];
 static F__170: [sdk__::schema::Field; 7] = [sdk__::schema::Field { name: "failure", optional: true, node: &S__FailureCode }, sdk__::schema::Field { name: "instance", optional: true, node: &super::super::logos::runtime::S__ModuleInstanceId }, sdk__::schema::Field { name: "module", optional: false, node: &super::super::logos::runtime::S__ModuleName }, sdk__::schema::Field { name: "new_state", optional: false, node: &S__State }, sdk__::schema::Field { name: "old_state", optional: false, node: &S__State }, sdk__::schema::Field { name: "provider", optional: true, node: &super::super::logos::runtime::S__ModuleProviderAddress }, sdk__::schema::Field { name: "reason", optional: true, node: &S__Reason }];
-static F__171: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "admission", optional: false, node: &super::super::logos::runtime::S__AdmissionReference }, sdk__::schema::Field { name: "export", optional: false, node: &super::super::logos::runtime::S__ExportReference }, sdk__::schema::Field { name: "share_control_connection", optional: false, node: &sdk__::schema::BOOL }, sdk__::schema::Field { name: "valid_until", optional: false, node: &sdk__::schema::UINT64 }];
+static F__171: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "admission", optional: false, node: &super::super::logos::runtime::S__AdmissionReference }, sdk__::schema::Field { name: "export", optional: false, node: &super::super::logos::runtime::S__ExportReference }, sdk__::schema::Field { name: "share_control_connection", optional: false, node: &sdk__::schema::BOOL }];
 static N__172: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 1, max: 1048576 });
 static N__173: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 128 });
 static F__174: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "constraints", optional: false, node: &N__172 }, sdk__::schema::Field { name: "permission", optional: false, node: &N__173 }];
@@ -2883,7 +2882,6 @@ pub struct logos_logos_NS_runtime_control_Open_admission_result_t {
     pub admission: logos_logos_NS_runtime_Admission_reference_t,
     pub export_: logos_logos_NS_runtime_Export_reference_t,
     pub share_control_connection: bool,
-    pub valid_until: u64,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]

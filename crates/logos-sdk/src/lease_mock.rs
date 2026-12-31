@@ -1,7 +1,7 @@
 //! Test support for the lease: a Runtime Control binding on a clock that the test moves, the route handles that it
 //! makes, and prepared calls that the test completes or that complete in `submit`.
 //!
-//! A route ends at its `expires_at`, after which a renewal is refused `NOT_AUTHORISED` [SPEC RUNTIME l.3332]. A closed
+//! A route ends at its `expires_at`, after which a renewal is refused `NOT_AUTHORISED` [SPEC RUNTIME l.3342]. A closed
 //! one is refused `NOT_READY`. Each `materialize_route` makes a handle of its own, which answers a call with its own
 //! number, so that a test sees which handle served a call.
 
@@ -108,8 +108,8 @@ pub(super) struct Mock {
     pub(super) handles: Mutex<Vec<&'static MockHandle>>,
     pub(super) calls: Mutex<Vec<&'static MockCall>>,
     publishing: Publishing,
-    /// Whose binding `connect_remote` gives, and until when.
-    peer: Mutex<Option<(&'static Mock, u64)>>,
+    /// Whose binding `connect_remote` gives.
+    peer: Mutex<Option<&'static Mock>>,
 }
 
 /// While an event goes to the subscriptions there are, none of them ends. The thread that brings one may come again.
@@ -252,6 +252,16 @@ impl Mock {
         self.log.lock().unwrap().clone()
     }
 
+    /// The log of a lease whose first handle has ended. The lease releases that one as soon as it comes to it, so its
+    /// release has no place of its own: once, and before the binding goes.
+    pub(super) fn log_with_an_ended_handle(&self) -> Vec<String> {
+        let mut log = self.log();
+        let at = log.iter().position(|l| l == "release 0").expect("the handle is released");
+        assert!(at < log.len() - 1, "after the binding: {log:?}");
+        log.remove(at);
+        log
+    }
+
     pub(super) fn now(&self) -> u64 {
         self.wall.load(SeqCst)
     }
@@ -301,8 +311,16 @@ impl Mock {
         }
     }
 
-    pub(super) fn connects_to(&self, peer: &'static Mock, until: u64) {
-        *self.peer.lock().unwrap() = Some((peer, until));
+    pub(super) fn connects_to(&self, peer: &'static Mock) {
+        *self.peer.lock().unwrap() = Some(peer);
+    }
+
+    /// (R11) The Runtime ends the admission: the route is revoked, its handle ends, and a renewal and an open are
+    /// refused.
+    pub(super) fn end_admission(&self) {
+        self.revoke(1);
+        self.establish_code.store(ErrorCode::NotAuthorised.raw().0, SeqCst);
+        self.handle(0).end(ErrorCode::NotAuthorised);
     }
 
     fn record(&self, routes: &Routes, n: usize, descriptor: bool) -> RouteRecord {
@@ -799,19 +817,15 @@ unsafe extern "C" fn rc_connect_remote(
     _: usize,
     _: *const [u8; 32],
     out: *mut LogosRuntimeControlBinding,
-    out_until: *mut u64,
 ) -> LogosResult {
     // SAFETY: as in `rc_call`.
     let m = unsafe { Mock::of(binding) };
     m.connects.fetch_add(1, SeqCst);
-    let Some((peer, until)) = *m.peer.lock().unwrap() else {
+    let Some(peer) = *m.peer.lock().unwrap() else {
         return answer(LOGOS_ERR_NOT_READY.0);
     };
     // SAFETY: the SDK's output pointers.
-    unsafe {
-        out.write(peer.binding());
-        *out_until = until;
-    }
+    unsafe { out.write(peer.binding()) };
     LogosResult::OK
 }
 

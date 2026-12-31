@@ -371,9 +371,10 @@ let changes = meter.subscribe_changed_event(|ev| changed(ev), None)?;
 **Over a remote binding** (`set.connect_remote(…)`, then `RouteSet::over(&binding)`), a lease ends with the binding
 (R11) and never gets a new admission by itself: connect again, make a new lease, and read your state again.
 
-- It ends with `NOT_AUTHORISED` when the admission's deadline is reached, or when a renewal and an open were both
-  refused and the handle has ended; with `NOT_READY` when the binding is released. Each subscription's end handler
-  runs first, then `on_end`, once. Every later use answers the same code.
+- Under Open Admission it ends with `NOT_AUTHORISED` when a renewal and an open were both refused and the handle has
+  ended. The Runtimes keep an admission alive by themselves, and there is no deadline to ask for. It ends with
+  `NOT_READY` when the binding is released. Each subscription's end handler runs first, then `on_end`, once. Every
+  later use answers the same code.
 - `binding.release()` does it all before it returns: it ends the leases, closes their routes, runs those callbacks,
   closes the sets over the binding, waits for what still runs, and gives the binding back.
 - **On a confined module's thread, release with `release_async()`.** There, and inside a handler or a callback,
@@ -385,7 +386,7 @@ let changes = meter.subscribe_changed_event(|ev| changed(ev), None)?;
 - `connect_remote` waits up to 5 s for a release that still runs in the background, or it would get the admission
   that the release is about to give up. Inside a handler or a callback it does not wait: connect there when the
   future of `release_async()` has ended.
-- Under Mutual Runtime Enrollment there is no deadline: once the connection is lost each use fails with
+- Under Mutual Runtime Enrollment there is no admission: once the connection is lost each use fails with
   `TRANSPORT_ERROR`, and the lease goes on.
 
 ## 8. Packaging & Checks

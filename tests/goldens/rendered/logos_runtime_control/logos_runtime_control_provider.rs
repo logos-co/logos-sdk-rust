@@ -2464,7 +2464,6 @@ unsafe fn c_in_logos_logos_NS_runtime_control_Open_admission_result_t(f__: &mut 
         2 => { f__.pc = 3; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_logos_NS_runtime_Export_reference_t, (&raw const s__.export_).cast(), f__.depth + 1))); }
         3 => { f__.entries.push((sdk__::cbor::Value::text("export"), inc__.take().unwrap())); f__.pc = 4; }
         4 => { f__.entries.push((sdk__::cbor::Value::text("share_control_connection"), sdk__::cbor::Value::Bool(s__.share_control_connection))); f__.pc = 5; }
-        5 => { f__.entries.push((sdk__::cbor::Value::text("valid_until"), sdk__::cbor::Value::Uint(s__.valid_until))); f__.pc = 6; }
         _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
     } }
 }
@@ -2477,7 +2476,6 @@ unsafe fn c_out_logos_logos_NS_runtime_control_Open_admission_result_t<'v>(a__: 
         0 => { let fv__ = f__.v.get("admission").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Admission_reference_t, fv__, (&raw mut d__.admission).cast(), f__.depth + 1))); }
         1 => { let fv__ = f__.v.get("export").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 2; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_logos_NS_runtime_Export_reference_t, fv__, (&raw mut d__.export_).cast(), f__.depth + 1))); }
         2 => { let fv__ = f__.v.get("share_control_connection").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.share_control_connection = sdk__::convert::out_bool(fv__)?; f__.pc = 3; }
-        3 => { let fv__ = f__.v.get("valid_until").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.valid_until = sdk__::convert::out_u64(fv__)?; f__.pc = 4; }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
     } }
 }

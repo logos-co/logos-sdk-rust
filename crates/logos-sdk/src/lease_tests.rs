@@ -508,7 +508,7 @@ fn a_handle_that_cannot_be_made_is_tried_again() {
     r.done();
 }
 
-/// (R2) What a renewal says of the session [SPEC RUNTIME l.3598-3643].
+/// (R2) What a renewal says of the session [SPEC RUNTIME l.3608-3654].
 #[test]
 fn what_a_renewal_says_of_the_session() {
     for (session, handles) in
@@ -2092,7 +2092,9 @@ fn a_confined_modules_stop() {
 
 // Over a remote binding (R11) ----------------------------------------------------------------------
 
-const ADMISSION: u64 = 600_000;
+/// Endpoints of which a lease reads one thing: `admission` is there for Open Admission only. The mock reads none.
+const ENROLLED: &[u8] = &[0xA0];
+const ADMITTED: &[u8] = b"\xA1\x69admission\xA0";
 
 type Inside = Arc<Mutex<Option<Box<dyn FnOnce(&str) + Send>>>>;
 
@@ -2109,16 +2111,15 @@ struct Remote {
 }
 
 impl Remote {
-    fn new(confined: bool, until: u64) -> Remote {
-        Remote::over(if confined { Rig::confined() } else { Rig::plain() }, until)
+    fn new(confined: bool, endpoint: &[u8]) -> Remote {
+        Remote::over(if confined { Rig::confined() } else { Rig::plain() }, endpoint)
     }
 
-    fn over(r: Rig, until: u64) -> Remote {
+    fn over(r: Rig, endpoint: &[u8]) -> Remote {
         let far = Mock::new();
-        r.m.connects_to(far, until);
+        r.m.connects_to(far);
         let root = crate::provider::EXPECTED_RC_SCHEMA_ROOT;
-        let binding = r.set.connect_remote(&[0xA0], root).unwrap();
-        assert_eq!(binding.admission_valid_until(), Some(until).filter(|u| *u > 0));
+        let binding = r.set.connect_remote(endpoint, root).unwrap();
         let set = Arc::new(RouteSet::over(&binding).unwrap());
         let inside = Inside::default();
         let run = Arc::clone(&inside);
@@ -2160,29 +2161,40 @@ impl Remote {
     }
 }
 
-/// (R11) The admission's end, on either clock, ends the lease. The consumer hears it once, its subscriptions first.
+/// (R11) The Runtimes refresh their decisions by themselves [SPEC INTERFACE l.3947]: no clock ends the lease.
+#[test]
+fn no_clock_ends_a_lease_under_an_admission() {
+    for confined in [false, true] {
+        let r = Remote::new(confined, ADMITTED).open();
+        for _ in 0..20 {
+            r.far.advance(DUE);
+            read(&r.lease).unwrap();
+            assert_eq!(r.lease.left(), Some(Duration::from_millis(VALIDITY)));
+        }
+        assert_eq!(r.far.counts(), (1, 20, 1));
+        assert!(r.far.log().is_empty());
+        r.done();
+    }
+}
+
+/// (R11) The admission's end ends the lease. The consumer hears it once, its subscriptions first, and the Runtime is
+/// asked nothing more.
 #[test]
 fn an_admissions_end() {
-    for (confined, wall) in [(false, true), (false, false), (true, true), (true, false)] {
-        let r = Remote::new(confined, T0 + ADMISSION).open();
-        r.far.validity.store(2 * ADMISSION, SeqCst);
-        r.lease.renew_now().unwrap();
-        assert_eq!(r.lease.expires_at(), Some(T0 + ADMISSION), "the end is the admission's");
-        if wall {
-            r.far.advance(ADMISSION)
-        } else {
-            r.far.mono.store(ADMISSION, SeqCst)
-        }
+    for confined in [false, true] {
+        let r = Remote::new(confined, ADMITTED).open();
+        r.far.end_admission();
+        assert_eq!(code(read(&r.lease)), ErrorCode::NotAuthorised);
         let before = r.far.counts();
         assert_eq!(code(read(&r.lease)), ErrorCode::NotAuthorised);
         assert_eq!(code(r.lease.renew_now()), ErrorCode::NotAuthorised);
         until("the end", || r.ended());
-        assert_eq!(r.far.log(), ["subscription NotAuthorised", "lease NotAuthorised"]);
         assert_eq!((r.far.counts(), r.lease.left()), (before, None));
         let far = r.far;
         r.done();
         // Nobody is told twice, and the route is closed by its name before the binding goes.
-        assert_eq!(far.log()[2..], ["close 1", "release 0", "binding"]);
+        let told = ["subscription NotAuthorised", "lease NotAuthorised", "close 1", "binding"];
+        assert_eq!(far.log_with_an_ended_handle(), told);
     }
 }
 
@@ -2191,7 +2203,7 @@ fn an_admissions_end() {
 #[test]
 fn an_end_comes_after_each_end_handler() {
     for (confined, own) in [(false, false), (false, true), (true, false), (true, true)] {
-        let r = Remote::new(confined, T0 + ADMISSION);
+        let r = Remote::new(confined, ADMITTED);
         let far = r.far;
         let poster = r.r.exec.as_ref().map(|e| e.poster());
         let (begins, begun) = channel();
@@ -2210,7 +2222,7 @@ fn an_end_comes_after_each_end_handler() {
             far.handle(0).end_subscriptions(ErrorCode::Timeout);
             got(&begun);
         }
-        far.advance(ADMISSION);
+        far.end_admission();
         assert_eq!(code(read(&r.lease)), ErrorCode::NotAuthorised);
         until("the end", || r.ended());
         let first = if own { "subscription Timeout" } else { "subscription NotAuthorised" };
@@ -2221,12 +2233,12 @@ fn an_end_comes_after_each_end_handler() {
     }
 }
 
-/// (R11) Before its deadline: a renewal and an open that are both refused, with a handle that has reported its end. The
+/// (R11) A renewal and an open that are both refused, with a handle that has reported its end. The
 /// refusals alone prove nothing, and neither does a lease without an admission.
 #[test]
 fn an_admission_that_the_other_side_ends() {
     for (admission, ends) in [(true, true), (true, false), (false, true)] {
-        let r = Remote::new(false, if admission { T0 + ADMISSION } else { 0 }).open();
+        let r = Remote::new(false, if admission { ADMITTED } else { ENROLLED }).open();
         r.far.revoke(1);
         r.far.establish_code.store(ErrorCode::NotAuthorised.raw().0, SeqCst);
         if ends {
@@ -2248,7 +2260,7 @@ fn an_admission_that_the_other_side_ends() {
 #[test]
 fn a_release_in_its_order() {
     for (confined, asynchronous) in [(false, false), (false, true), (true, true)] {
-        let mut r = Remote::new(confined, 0).open();
+        let mut r = Remote::new(confined, ENROLLED).open();
         let binding = r.binding.take().unwrap();
         if asynchronous {
             let released = r.r.on(move || binding.release_async());
@@ -2268,7 +2280,7 @@ fn a_release_in_its_order() {
 #[test]
 fn a_release_where_nothing_may_wait() {
     for dropped in [false, true] {
-        let mut r = Remote::new(true, 0).open();
+        let mut r = Remote::new(true, ENROLLED).open();
         let binding = r.binding.take().unwrap();
         r.r.on(move || if dropped { drop(binding) } else { binding.release() });
         until("the release", || r.far.releases.load(SeqCst) == 1);
@@ -2300,7 +2312,7 @@ const UNHEARD: [&str; 3] = ["close 1", "release 0", "binding"];
 fn a_stop_that_finds_a_release_unfinished() {
     for confined in [false, true] {
         for case in ["ends in the stop", "ends before it", "begins late"] {
-            let mut r = Remote::new(confined, 0).open();
+            let mut r = Remote::new(confined, ENROLLED).open();
             let far = r.far;
             let binding = r.binding.take().unwrap();
             if case == "begins late" {
@@ -2340,8 +2352,9 @@ fn a_stop_that_finds_a_release_unfinished() {
 #[test]
 fn a_stop_that_another_binding_holds_up() {
     for confined in [false, true] {
-        let Remote { r, far, binding, set, lease, sub, .. } = Remote::new(confined, 0).open();
-        let mut second = Remote::over(r, 0).open();
+        let Remote { r, far, binding, set, lease, sub, .. } =
+            Remote::new(confined, ENROLLED).open();
+        let mut second = Remote::over(r, ENROLLED).open();
         let (at_first, first_gate) = hold(far, "close_route");
         let (at_second, second_gate) = hold(second.far, "close_route");
         let released = {
@@ -2392,13 +2405,13 @@ fn a_lease_calls_nothing_once_the_module_is_gone() {
         r.m.off();
         r.done();
 
-        let r = Remote::new(confined, T0 + ADMISSION).open();
+        let r = Remote::new(confined, ADMITTED).open();
         r.r.fail.bindings.after_destroy();
-        r.far.advance(ADMISSION);
+        r.far.end_admission();
         assert_eq!(code(read(&r.lease)), ErrorCode::NotAuthorised);
         let far = r.far;
         r.done();
-        assert_eq!(far.log(), UNHEARD, "confined: {confined}");
+        assert_eq!(far.log_with_an_ended_handle(), ["close 1", "binding"], "confined: {confined}");
     }
 }
 
@@ -2407,7 +2420,7 @@ fn a_lease_calls_nothing_once_the_module_is_gone() {
 #[test]
 fn what_an_end_callback_may_do() {
     for (by_release, in_sub) in [(false, true), (false, false), (true, true), (true, false)] {
-        let mut r = Remote::new(false, T0 + ADMISSION).open();
+        let mut r = Remote::new(false, ADMITTED).open();
         let l = r.lease.clone();
         *r.inside.lock().unwrap() = Some(Box::new(move |_| l.close()));
         if !in_sub {
@@ -2421,7 +2434,7 @@ fn what_an_end_callback_may_do() {
         if by_release {
             r.binding.take().unwrap().release();
         } else {
-            r.far.advance(ADMISSION);
+            r.far.end_admission();
             assert_eq!(code(read(&r.lease)), ErrorCode::NotAuthorised);
         }
         until("the close", || r.far.closes.load(SeqCst) == 1);
@@ -2432,12 +2445,12 @@ fn what_an_end_callback_may_do() {
     }
     // A release in it goes on in the background.
     for confined in [false, true] {
-        let mut r = Remote::new(confined, T0 + ADMISSION).open();
+        let mut r = Remote::new(confined, ADMITTED).open();
         let binding = r.binding.take().unwrap();
         *r.inside.lock().unwrap() = Some(Box::new(move |_| {
             drop(binding.release_async());
         }));
-        r.far.advance(ADMISSION);
+        r.far.end_admission();
         assert_eq!(code(read(&r.lease)), ErrorCode::NotAuthorised);
         until("the release", || r.far.releases.load(SeqCst) == 1);
         r.done();
@@ -2457,7 +2470,7 @@ fn a_set_close_waits_for_a_callback_elsewhere() {
     for confined in [false, true] {
         for at in [In::Hook, In::SubscriptionEnd, In::LeaseEnd] {
             for lease_first in [false, true] {
-                let r = Remote::new(confined, T0 + ADMISSION);
+                let r = Remote::new(confined, ADMITTED);
                 let far = r.far;
                 let ((began_tx, began), (gate, wait)) = (channel(), channel::<()>());
                 let over = Arc::new(AtomicBool::new(false));
@@ -2490,7 +2503,7 @@ fn a_set_close_waits_for_a_callback_elsewhere() {
                     if at == In::Hook {
                         let _ = of.renew_now();
                     } else {
-                        far.advance(ADMISSION);
+                        far.end_admission();
                         let _ = read(&of);
                     }
                 });
@@ -2523,7 +2536,7 @@ fn two_closes_of_a_set_with_one_in_a_callback() {
     let mut hung = Vec::new();
     for (confined, at_end) in [(false, false), (false, true), (true, false), (true, true)] {
         for beside in [true, false] {
-            let r = Remote::new(confined, T0 + ADMISSION);
+            let r = Remote::new(confined, ADMITTED);
             let far = r.far;
             let (began_tx, began) = channel();
             let closes = move |set: &RouteSet| {
@@ -2550,7 +2563,7 @@ fn two_closes_of_a_set_with_one_in_a_callback() {
             read(&l).unwrap();
             let used = on_a_thread(move || {
                 if at_end {
-                    far.advance(ADMISSION);
+                    far.end_admission();
                     let _ = read(&l);
                 } else {
                     let _ = l.renew_now();
@@ -2586,7 +2599,7 @@ fn two_closes_of_a_set_with_one_in_a_callback() {
 /// (R11) A release waits for an open on its way, and closes that route.
 #[test]
 fn a_release_waits_for_an_open() {
-    let mut r = Remote::new(false, 0);
+    let mut r = Remote::new(false, ENROLLED);
     let far = r.far;
     let (gate_tx, gate) = channel::<()>();
     let (gate, (began_tx, began)) = (Mutex::new(gate), channel());
@@ -2616,7 +2629,7 @@ fn a_release_waits_for_an_open() {
 /// tries no refused resubscription, although the pause is over.
 #[test]
 fn a_lease_that_is_over_tries_no_resubscription() {
-    let mut r = Remote::new(false, 0).open();
+    let mut r = Remote::new(false, ENROLLED).open();
     let far = r.far;
     far.answer_subscribe(Some(ErrorCode::NotReady));
     far.handle(0).end(ErrorCode::NotReady);
@@ -2643,7 +2656,7 @@ fn a_lease_that_is_over_tries_no_resubscription() {
 /// waits here for a renewal in the lease made first, which it ends first.
 #[test]
 fn a_lease_whose_release_has_begun_tries_no_resubscription() {
-    let mut r = Remote::new(false, 0).open();
+    let mut r = Remote::new(false, ENROLLED).open();
     let far = r.far;
     let second = r.set.lease(request()).clock(MockClock(far)).start().unwrap();
     let sub = second.subscribe(|_: Reading| {}, None).unwrap();
@@ -2675,7 +2688,7 @@ fn a_lease_whose_release_has_begun_tries_no_resubscription() {
 /// one session at a time.
 #[test]
 fn a_connect_waits_for_a_release() {
-    let mut r = Remote::new(true, 0).open();
+    let mut r = Remote::new(true, ENROLLED).open();
     let far = r.far;
     let (gate_tx, gate) = channel::<()>();
     let gate = Mutex::new(gate);
@@ -2689,7 +2702,7 @@ fn a_connect_waits_for_a_release() {
     let set = Arc::clone(&r.r.set);
     let near = r.r.m;
     let other = Mock::new();
-    near.connects_to(other, 0);
+    near.connects_to(other);
     let root = crate::provider::EXPECTED_RC_SCHEMA_ROOT;
     let connected = on_a_thread(move || {
         let binding = set.connect_remote(&[0xA0], root);
@@ -2707,7 +2720,7 @@ fn a_connect_waits_for_a_release() {
 #[test]
 fn a_stop_releases_and_tells_nothing() {
     for confined in [false, true] {
-        let r = Remote::new(confined, 0).open();
+        let r = Remote::new(confined, ENROLLED).open();
         let Remote { r, far, binding, set, lease, sub, .. } = r;
         r.end();
         assert_eq!(far.log(), ["close 1", "release 0", "binding"]);
@@ -2721,7 +2734,7 @@ fn a_stop_releases_and_tells_nothing() {
 #[test]
 fn a_lease_for_each_thread() {
     for _ in 0..if cfg!(miri) { 1 } else { 5 } {
-        let mut r = Remote::new(false, 0);
+        let mut r = Remote::new(false, ENROLLED);
         let (served, first_calls) = channel();
         let users: Vec<_> = (0..5)
             .map(|_| {

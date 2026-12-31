@@ -88,8 +88,6 @@ struct Pause {
 pub(crate) struct Term {
     /// The handle's end. None when no end is known.
     limit: Option<Limit>,
-    /// An admission's deadline, which no renewal passes [SPEC RUNTIME l.2994].
-    cap: Option<Limit>,
     /// What was left when the end was learned.
     validity: i64,
     /// An end, or that there is none, was learned.
@@ -98,18 +96,9 @@ pub(crate) struct Term {
 }
 
 impl Term {
-    /// Of a lease under an admission that ends at `cap`, if there is one.
-    pub(crate) fn capped(cap: Option<Limit>) -> Self {
-        Term { cap, ..Term::default() }
-    }
-
     /// The end that it counts to.
     pub(crate) fn limit(&self) -> Option<Limit> {
         self.limit
-    }
-
-    pub(crate) fn has_cap(&self) -> bool {
-        self.cap.is_some()
     }
 
     /// The milliseconds left, `NO_END` without a known end.
@@ -117,20 +106,9 @@ impl Term {
         self.limit.map_or(NO_END, |limit| limit.left(t))
     }
 
-    /// [ROUTE-LEASE R11] The admission's deadline has passed on one of the clocks.
-    pub(crate) fn is_over(&self, t: Time) -> bool {
-        self.cap.is_some_and(|cap| cap.left(t) <= 0)
-    }
-
-    /// The end has reached that deadline: no renewal can gain anything.
-    fn at_cap(&self) -> bool {
-        matches!((self.limit, self.cap), (Some(limit), Some(cap)) if limit.wall >= cap.wall)
-    }
-
-    /// [ROUTE-LEASE R2; G348] Never without an end [SPEC RUNTIME l.3102] or at the cap; always with a validity of
-    /// zero or less.
+    /// [ROUTE-LEASE R2; G348] Never without an end [SPEC RUNTIME l.3112]; always with a validity of zero or less.
     fn is_due(&self, t: Time, needs: u64) -> bool {
-        if self.limit.is_none() || self.at_cap() {
+        if self.limit.is_none() {
             return false;
         }
         let left = self.left(t);
@@ -157,14 +135,10 @@ impl Term {
         }
     }
 
-    /// Takes the end that an answer gave, not past the cap. `fresh`: of a new handle. True when it gained
+    /// Takes the end that an answer gave. `fresh`: of a new handle. True when it gained
     /// something: another end, with more left than before. The same end again moves nothing, so its validity
     /// stays what it was.
-    pub(crate) fn take(&mut self, end: Option<Limit>, t: Time, fresh: bool) -> bool {
-        let to = match (end, self.cap) {
-            (Some(end), Some(cap)) => Some(end.earliest(cap)),
-            (end, cap) => end.or(cap),
-        };
+    pub(crate) fn take(&mut self, to: Option<Limit>, t: Time, fresh: bool) -> bool {
         let first = !std::mem::replace(&mut self.known, true);
         let before = self.left(t);
         let same = to.map(|l| l.wall) == self.limit.map(|l| l.wall);
@@ -271,7 +245,7 @@ pub(crate) fn read_renewal(resp: &RenewRouteResponse, at: &RenewalContext) -> Pl
     plan.end = resp.route.expires_at.map(|end| Limit::at_wall(end, at.now));
     let keep_or_make = if at.gone { Do::Make } else { Do::Keep };
     match &resp.session {
-        // [SPEC RUNTIME l.3588, l.3622] The same Runtime: applied to the live handles, "without replacing
+        // [SPEC RUNTIME l.3598, l.3633] The same Runtime: applied to the live handles, "without replacing
         // either".
         None => Plan {
             what: keep_or_make,
@@ -280,7 +254,7 @@ pub(crate) fn read_renewal(resp: &RenewRouteResponse, at: &RenewalContext) -> Pl
             after_descriptor: false,
             ..plan
         },
-        // [SPEC RUNTIME l.3614-3616, l.3640-3643]
+        // [SPEC RUNTIME l.3624-3626, l.3651-3654]
         Some(RenewalSessionOutcome::LogosNsRuntimeControlRenewalSessionContinued(c)) => {
             if at.revision.is_some_and(|last| c.revision <= last) {
                 return plan.without_handle("a renewed session's revision is not newer");
@@ -304,7 +278,7 @@ pub(crate) fn read_renewal(resp: &RenewRouteResponse, at: &RenewalContext) -> Pl
             if resp.route.invocation.is_none() {
                 return plan.without_handle("the remote session was not continued");
             }
-            // [SPEC RUNTIME l.3602-3604] The Runtime answers this as long as an earlier exchange is pending: one
+            // [SPEC RUNTIME l.3612-3614] The Runtime answers this as long as an earlier exchange is pending: one
             // new handle after the first such answer, not one after each.
             if !at.gone && at.after_descriptor {
                 return plan.without_handle("the remote session was not continued again");
@@ -326,7 +300,7 @@ pub(crate) fn read_renewal(resp: &RenewRouteResponse, at: &RenewalContext) -> Pl
 
 /// The meaning of an `establish_route` that succeeded, for one route.
 pub(crate) fn read_open(resp: &EstablishRouteResponse, now: Time) -> Plan {
-    // [SPEC RUNTIME l.3236] Module-facing responses have none.
+    // [SPEC RUNTIME l.3246] Module-facing responses have none.
     if !resp.continuations.is_empty() {
         return Plan::failed(Failure::module("establish_route returned continuations"));
     }
@@ -513,28 +487,6 @@ pub(crate) mod tests {
         // A fresh handle's counts anew, the same moment or not.
         t.take(end(200_000, at(190_000)), at(190_000), true);
         assert_eq!(t.validity, 10_000);
-    }
-
-    /// (R11) [G1403]
-    #[test]
-    fn an_admission_caps_the_end() {
-        let mut t = Term::capped(end(100_000, at(0)));
-        assert!(t.take(end(60_000, at(0)), at(0), true));
-        assert!(!t.at_cap() && t.is_due(at(56_000), 0));
-        assert!(t.take(end(116_000, at(56_000)), at(56_000), false));
-        assert_eq!(t.left(at(56_000)), 44_000);
-        // At the cap nothing is due any more, whatever the deadline: no renewal can gain.
-        assert!(t.at_cap() && !t.is_due(at(99_000), 0) && !t.is_due(at(99_000), 60_000));
-        assert_eq!(t.next(at(99_000), 0), Step::Handle);
-        assert_eq!(t.next(at(99_000), 60_000), Step::Short);
-        assert!(!t.is_over(at(99_999)) && t.is_over(at(100_000)));
-        // On either clock.
-        assert!(t.is_over(Time { wall: WALL + 100_000, mono: MONO }));
-        assert!(t.is_over(Time { wall: WALL, mono: MONO + 100_000 }));
-        // A route without an end ends with the admission.
-        let mut u = Term::capped(end(100_000, at(0)));
-        assert!(u.take(None, at(0), true));
-        assert!(u.left(at(0)) == 100_000 && u.at_cap());
     }
 
     /// [G1402]

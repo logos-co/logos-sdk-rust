@@ -2085,7 +2085,6 @@ mod tests {
             _: usize,
             _: *const [u8; 32],
             _: *mut LogosRuntimeControlBinding,
-            _: *mut u64,
         ) -> LogosResult {
             LogosResult::OK
         }

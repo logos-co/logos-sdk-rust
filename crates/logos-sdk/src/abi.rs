@@ -1,6 +1,6 @@
 //! The fixed ABI types of `logos_types.h` [SPEC INTERFACE §5.2], as `repr(C)` mirrors.
 //!
-//! These are the declarations every module and every Runtime shares, at C mapping revision 7
+//! These are the declarations every module and every Runtime shares, at C mapping revision 8
 //! (`LOGOS_C_MAPPING_REVISION`). The header itself is the reference: the layout check
 //! (`tools/sdk-checks`, `layout-c` and `layout-rust`) compiles a probe from these mirrors against
 //! the header with the target's C compiler, and compares every size, alignment, member offset
@@ -19,7 +19,7 @@ use std::ffi::{CStr, c_char, c_int, c_void};
 use std::marker::{PhantomData, PhantomPinned};
 
 /// `LOGOS_C_MAPPING_REVISION`: the C mapping these declarations follow [SPEC INTERFACE §2].
-pub const LOGOS_C_MAPPING_REVISION: u32 = 7;
+pub const LOGOS_C_MAPPING_REVISION: u32 = 8;
 
 /// The commitment context the header names in its `LOGOS_C_CONTEXT_*` macros, whose suffix is the
 /// identifier's bytes in hex. The layout check derives the macro names from these.
@@ -486,7 +486,7 @@ pub struct LogosModuleInitInput {
 // -- Runtime Control binding and route handle ---------------------------------------------------
 
 /// `LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION`
-pub const LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION: u32 = 5;
+pub const LOGOS_RUNTIME_CONTROL_VTABLE_ABI_VERSION: u32 = 6;
 /// `LOGOS_ROUTE_VTABLE_ABI_VERSION`
 pub const LOGOS_ROUTE_VTABLE_ABI_VERSION: u32 = 3;
 
@@ -584,7 +584,6 @@ pub struct LogosRuntimeControlVtable {
             endpoint_cbor_len: usize,
             expected_contract_root: *const [u8; 32],
             out_binding: *mut LogosRuntimeControlBinding,
-            out_admission_valid_until: *mut u64,
         ) -> LogosResult,
     >,
     pub release: Option<unsafe extern "C" fn(binding: *mut LogosRuntimeControlBinding)>,

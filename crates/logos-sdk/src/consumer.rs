@@ -2383,7 +2383,7 @@ impl RouteSet {
         let resp: EstablishRouteResponse = self.call_rc_typed("establish_route", &req)?;
         if !resp.continuations.is_empty() {
             return Err(Failure::module(
-                "establish_route returned continuations to a module's own binding (RUNTIME l.3020)",
+                "establish_route returned continuations to a module's own binding (RUNTIME l.3030)",
             ));
         }
         for rec in &resp.routes {
@@ -2425,9 +2425,8 @@ impl RouteSet {
         self.renew_route_response(route_id).map(|resp| resp.route)
     }
 
-    /// [SPEC INTERFACE §2.5, §5.2] Acquires a remote Runtime Control binding through the 6-arg
-    /// `connect_remote` operation. `endpoint_cbor` must encode
-    /// `logos.capability_authority.remote_binding_input`.
+    /// [SPEC INTERFACE §2.5, §5.2] Acquires a remote Runtime Control binding through `connect_remote`.
+    /// `endpoint_cbor` must encode `logos.capability_authority.remote_binding_input`.
     ///
     /// It waits up to five seconds for the release of another remote binding of this instance that has begun
     /// [ROUTE-LEASE R11]: until its end the new binding could share the old one's admission. Inside a handler or a
@@ -2452,7 +2451,6 @@ impl RouteSet {
         }
         let mut out_binding =
             LogosRuntimeControlBinding { vtable: std::ptr::null(), state: std::ptr::null_mut() };
-        let mut out_admission_valid_until: u64 = 0;
         // SAFETY: `rc.raw` passed `check_runtime_control`; all outputs are initialized per
         // INTERFACE §2.5 and §5.2.
         let r = unsafe {
@@ -2464,14 +2462,10 @@ impl RouteSet {
                 endpoint_cbor.len(),
                 &expected_contract_root,
                 &mut out_binding,
-                &mut out_admission_valid_until,
             )
         };
         if r.code != ErrorCode::Ok.raw() {
-            if !out_binding.vtable.is_null()
-                || !out_binding.state.is_null()
-                || out_admission_valid_until != 0
-            {
+            if !out_binding.vtable.is_null() || !out_binding.state.is_null() {
                 return Err(Failure::module("connect_remote failed but modified outputs"));
             }
             // SAFETY: reading returned failure status.
@@ -2485,8 +2479,7 @@ impl RouteSet {
         // SAFETY: validating the returned remote Runtime Control binding and matching
         // `schema_root == expected_contract_root` without invoking `release` on rejection.
         unsafe { check_runtime_control_with_root(&out_binding, Some(&expected_contract_root))? };
-        let admission = (out_admission_valid_until > 0).then_some(out_admission_valid_until);
-        let core = RemoteBindingCore::new(out_binding, admission, &self.core);
+        let core = RemoteBindingCore::new(out_binding, asks_admission(endpoint_cbor), &self.core);
         // Register while `rc` (its `BindingUse`) is still held so `Bindings::end()` cannot
         // finish draining before seeing `core` in `remotes`.
         if !self.core.fail.bindings.add_remote(Arc::clone(&core)) {
@@ -2571,12 +2564,9 @@ impl SetCore {
         matches!(&self.rc, RcSource::Remote(remote) if !remote.is_open())
     }
 
-    /// The deadline of the admission that the set's routes are under.
-    pub(crate) fn admission(&self) -> Option<u64> {
-        match &self.rc {
-            RcSource::Own(_) => None,
-            RcSource::Remote(remote) => remote.admission,
-        }
+    /// Whether the set's routes are under Open Admission.
+    pub(crate) fn is_admitted(&self) -> bool {
+        matches!(&self.rc, RcSource::Remote(remote) if remote.admission)
     }
 
     pub(crate) fn is_silent(&self) -> bool {
@@ -3027,6 +3017,13 @@ enum Voice {
     Silent,
 }
 
+/// [IMPL] Whether the endpoint asks for Open Admission: its `admission` is absent for Mutual Runtime Enrollment
+/// [SPEC RUNTIME l.2818]. Bytes that do not decode ask for nothing; the Runtime refuses them.
+fn asks_admission(endpoint_cbor: &[u8]) -> bool {
+    crate::cbor::decode(endpoint_cbor, &crate::cbor::DecodeOptions::default())
+        .is_ok_and(|v| v.get("admission").is_some())
+}
+
 /// Shared tracking core for an acquired remote Runtime Control binding so `Bindings::end()`
 /// releases every surviving binding before `_MODULE_destroy()` or failed `_MODULE_init()` returns
 /// [SPEC INTERFACE §5.2, IFC-0503/0504/0506/0507].
@@ -3036,7 +3033,8 @@ pub(crate) struct RemoteBindingCore {
     fail: Arc<FailState>,
     poster: Option<Poster>,
     silence: Arc<AtomicBool>,
-    admission: Option<u64>,
+    /// Its endpoint asked for Open Admission, and not for Mutual Runtime Enrollment.
+    admission: bool,
 }
 
 // SAFETY: Runtime Control bindings are thread-safe per INTERFACE §2.5 and §2.8; `raw` is
@@ -3061,7 +3059,7 @@ impl Drop for RemoteUseGuard<'_> {
 
 impl RemoteBindingCore {
     /// Of a binding that `by` acquired.
-    fn new(raw: LogosRuntimeControlBinding, admission: Option<u64>, by: &SetCore) -> Arc<Self> {
+    fn new(raw: LogosRuntimeControlBinding, admission: bool, by: &SetCore) -> Arc<Self> {
         Arc::new(RemoteBindingCore {
             state: Mutex::new(RemoteBindingState {
                 raw: Box::into_raw(Box::new(raw)),
@@ -3208,8 +3206,8 @@ impl RemoteBindingCore {
     }
 
     /// The whole of it, in order, once, on a thread that may wait: the leases over the binding end, with their
-    /// routes closed by name; its route sets close; what still runs ends [SPEC INTERFACE l.3957]; then the
-    /// Runtime's release, never inside a callback of the binding [SPEC INTERFACE l.3958].
+    /// routes closed by name; its route sets close; what still runs ends [SPEC INTERFACE l.3953]; then the
+    /// Runtime's release, never inside a callback of the binding [SPEC INTERFACE l.3954].
     fn wind_down(self: &Arc<Self>, voice: Voice, at_stop: bool) {
         // Also when the release began after the module's own destroy. It has marked itself before.
         let voice = if self.fail.bindings.module_gone() { Voice::Silent } else { voice };
@@ -3290,9 +3288,7 @@ pub struct RemoteBinding {
 
 impl std::fmt::Debug for RemoteBinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("RemoteBinding")
-            .field("admission_valid_until", &self.core.admission)
-            .finish()
+        f.debug_struct("RemoteBinding").field("open_admission", &self.core.admission).finish()
     }
 }
 
@@ -3305,12 +3301,6 @@ impl RemoteBinding {
         f: impl FnOnce(*const LogosRuntimeControlBinding) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
         self.core.with_raw(f)
-    }
-
-    /// Verified admission deadline (Unix ms, `> 0`) for Open Admission bindings, or `None` for
-    /// Mutual Runtime Enrollment bindings [SPEC INTERFACE §2.5, §5.2].
-    pub fn admission_valid_until(&self) -> Option<u64> {
-        self.core.admission
     }
 
     /// Releases the binding. All of it has happened when this returns.
@@ -6432,12 +6422,11 @@ mod tests {
         assert_eq!(ran.load(Ordering::SeqCst), 0);
     }
 
-    /// [SPEC INTERFACE §2.5, §5.2] `connect_remote` uses the 6-argument ABI, returns
-    /// `admission_valid_until == None` for Mutual Enrollment (`0`) and `Some(ts)` for Open
-    /// Admission (`> 0`), rejects mismatched `schema_root` without invoking `release`, and
-    /// rejects modified outputs on failure.
+    /// [SPEC INTERFACE §2.5, §5.2] `connect_remote` passes the endpoint and the root, rejects a
+    /// mismatched `schema_root` without invoking `release`, and rejects a modified output on failure.
+    /// What the endpoint asks for is known afterwards.
     #[test]
-    fn connect_remote_checks_admission_deadline_schema_root_and_failure_outputs() {
+    fn connect_remote_checks_schema_root_and_failure_outputs() {
         const REMOTE_ROOT: [u8; 32] = [0x42; 32];
         const WRONG_ROOT: [u8; 32] = [0x99; 32];
 
@@ -6520,7 +6509,6 @@ mod tests {
             endpoint_cbor_len: usize,
             expected_contract_root: *const [u8; 32],
             out_binding: *mut LogosRuntimeControlBinding,
-            out_admission_valid_until: *mut u64,
         ) -> LogosResult {
             // SAFETY: test-owned `MockConnect` and valid caller buffers.
             let m = unsafe { &*(*binding).state.cast::<MockConnect>() };
@@ -6531,21 +6519,10 @@ mod tests {
             *m.saw_root.lock().unwrap() = unsafe { *expected_contract_root };
             match m.mode.load(Ordering::SeqCst) {
                 0 => {
-                    // Mutual Enrollment: out_admission_valid_until stays 0.
                     // SAFETY: valid out_binding pointer.
                     unsafe {
                         (*out_binding).vtable = &REMOTE_VT_GOOD;
                         (*out_binding).state = (*binding).state;
-                    }
-                    LogosResult::OK
-                }
-                1 => {
-                    // Open Admission: out_admission_valid_until > 0.
-                    // SAFETY: valid output pointers.
-                    unsafe {
-                        (*out_binding).vtable = &REMOTE_VT_GOOD;
-                        (*out_binding).state = (*binding).state;
-                        *out_admission_valid_until = 1_780_000_000_000;
                     }
                     LogosResult::OK
                 }
@@ -6559,10 +6536,10 @@ mod tests {
                     LogosResult::OK
                 }
                 3 => {
-                    // Failure that improperly modifies out_admission_valid_until.
+                    // A failure that improperly wrote half a binding.
                     // SAFETY: valid output pointer.
                     unsafe {
-                        *out_admission_valid_until = 1234;
+                        (*out_binding).state = (*binding).state;
                     }
                     LogosResult { code: ErrorCode::NotAuthorised.raw(), ..LogosResult::OK }
                 }
@@ -6589,7 +6566,7 @@ mod tests {
         static LOCAL_VT: LogosRuntimeControlVtable =
             LogosRuntimeControlVtable { schema_root: EXPECTED_RC_SCHEMA_ROOT, ..REMOTE_VT_GOOD };
 
-        // 0: Mutual Enrollment -> admission_valid_until is None; dropping releases once.
+        // 0: Mutual Enrollment; dropping releases once.
         let st = MockConnect {
             mode: AtomicU8::new(0),
             remote_releases: AtomicUsize::new(0),
@@ -6603,16 +6580,16 @@ mod tests {
         };
         let set = mock_set(&rc);
         let remote = set.connect_remote(&[0xA0], REMOTE_ROOT).expect("mutual enrollment");
-        assert_eq!(remote.admission_valid_until(), None);
+        assert!(!remote.core.admission);
         assert_eq!(*st.saw_endpoint.lock().unwrap(), vec![0xA0]);
         assert_eq!(*st.saw_root.lock().unwrap(), REMOTE_ROOT);
         drop(remote);
         assert_eq!(st.remote_releases.load(Ordering::SeqCst), 1);
 
-        // 1: Open Admission -> admission_valid_until is Some(ts).
-        st.mode.store(1, Ordering::SeqCst);
-        let remote = set.connect_remote(&[0xA0], REMOTE_ROOT).expect("open admission");
-        assert_eq!(remote.admission_valid_until(), Some(1_780_000_000_000));
+        // 1: Open Admission, by the endpoint's `admission`.
+        let endpoint = b"\xA1\x69admission\xA0";
+        let remote = set.connect_remote(endpoint, REMOTE_ROOT).expect("open admission");
+        assert!(remote.core.admission);
         remote.release();
         assert_eq!(st.remote_releases.load(Ordering::SeqCst), 2);
 
@@ -6622,7 +6599,7 @@ mod tests {
         assert_eq!(err.code(), ErrorCode::VersionMismatch);
         assert_eq!(st.remote_releases.load(Ordering::SeqCst), 2);
 
-        // 3: Failure with modified out_admission_valid_until -> Module error.
+        // 3: Failure with a modified output -> Module error.
         st.mode.store(3, Ordering::SeqCst);
         let err = set.connect_remote(&[0xA0], REMOTE_ROOT).unwrap_err();
         assert_eq!(err.code(), ErrorCode::Module);
@@ -6706,7 +6683,7 @@ mod tests {
         assert_eq!(st.remote_releases.load(Ordering::SeqCst), 7);
 
         // 8: Destroy takes such a release over, and its thread, which comes later, does nothing: the Runtime's release
-        // runs once [SPEC INTERFACE l.3955], and whoever waits for it hears the end once.
+        // runs once [SPEC INTERFACE l.3951], and whoever waits for it hears the end once.
         struct Wakes(AtomicUsize);
         impl std::task::Wake for Wakes {
             fn wake(self: Arc<Self>) {
