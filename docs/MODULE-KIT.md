@@ -375,6 +375,8 @@ let changes = meter.subscribe_changed_event(|ev| changed(ev), None)?;
   ended. The Runtimes keep an admission alive by themselves, and there is no deadline to ask for. It ends with
   `NOT_READY` when the binding is released. Each subscription's end handler runs first, then `on_end`, once. Every
   later use answers the same code.
+- It can end so while the admission lives: your own Runtime may not use the remote one for a while, and the route runs
+  out meanwhile. The lease cannot tell the two apart. Connect again: an admission that lives is shared.
 - `binding.release()` does it all before it returns: it ends the leases, closes their routes, runs those callbacks,
   closes the sets over the binding, waits for what still runs, and gives the binding back.
 - **On a confined module's thread, release with `release_async()`.** There, and inside a handler or a callback,

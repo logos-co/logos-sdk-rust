@@ -6586,9 +6586,16 @@ mod tests {
         drop(remote);
         assert_eq!(st.remote_releases.load(Ordering::SeqCst), 1);
 
-        // 1: Open Admission, by the endpoint's `admission`.
-        let endpoint = b"\xA1\x69admission\xA0";
-        let remote = set.connect_remote(endpoint, REMOTE_ROOT).expect("open admission");
+        // 1: Open Admission, by the endpoint's `admission`. Both are whole here, as the stand-in has them.
+        let at = b"\xA4\x64host\x6Fstandin.invalid\x64port\x19\x1B\x58\x67profile\x74logos.remote.tls-tcp\
+            \x69transport\x67tls-tcp";
+        let address = [b"\x67address", &at[..]].concat();
+        let runtime = b"\x73runtime_instance_id\x69runtime-b";
+        let admission =
+            [b"\x69admission\xA2\x68listener", &at[..], b"\x68provider\x67standin"].concat();
+        assert!(!asks_admission(&[b"\xA2", &address[..], runtime].concat()));
+        let endpoint = [b"\xA3", &address[..], &admission, runtime].concat();
+        let remote = set.connect_remote(&endpoint, REMOTE_ROOT).expect("open admission");
         assert!(remote.core.admission);
         remote.release();
         assert_eq!(st.remote_releases.load(Ordering::SeqCst), 2);
