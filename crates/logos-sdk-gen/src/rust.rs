@@ -97,6 +97,8 @@ pub struct Rendered {
     pub provider: Option<String>,
     /// `<stem>_client.rs`, for a module binding: the typed consumer client over `Route`.
     pub client: Option<String>,
+    /// What the description's own contract declares, if it has one.
+    pub facts: Option<crate::client_gen::Facts>,
 }
 
 struct Renderer<'a> {
@@ -182,6 +184,7 @@ pub fn render(d: &Description, settings: &Settings) -> R<Rendered> {
         module: r.module_rs()?,
         provider: crate::provider_gen::render_provider(&pctx)?,
         client: crate::client_gen::render_client(&pctx)?,
+        facts: crate::client_gen::facts(&pctx)?,
     })
 }
 

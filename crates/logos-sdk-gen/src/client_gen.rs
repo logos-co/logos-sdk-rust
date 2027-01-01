@@ -130,9 +130,100 @@ fn schema_response(d: &Description, primary: usize) -> R<Vec<u8>> {
     Ok(bytes)
 }
 
+/// What a contract declares, by its Rust names: what a host app's bridge is written from.
+#[derive(Clone, Debug)]
+pub struct Facts {
+    /// The contract's schema root.
+    pub contract: [u8; 32],
+    /// [SPEC INTERFACE §5.1] The `logos.schema_response` of a route to it.
+    pub schema_response: Vec<u8>,
+    pub methods: Vec<MethodFacts>,
+    pub events: Vec<EventFacts>,
+}
+
+/// A method of the contract. Its types' paths begin below `<stem>_types`.
+#[derive(Clone, Debug)]
+pub struct MethodFacts {
+    pub bare: String,
+    /// The declaration's qualified name.
+    pub name: String,
+    pub root: [u8; 32],
+    pub request: String,
+    pub response: String,
+    pub sensitive_request: bool,
+    pub sensitive_response: bool,
+}
+
+impl MethodFacts {
+    /// Whether it has a marked payload (DECISIONS G1421).
+    pub fn marked(&self) -> bool {
+        self.sensitive_request || self.sensitive_response
+    }
+}
+
+/// An event of the contract.
+#[derive(Clone, Debug)]
+pub struct EventFacts {
+    /// The complete event identifier.
+    pub id: String,
+    pub root: [u8; 32],
+    pub payload: String,
+}
+
+impl EventFacts {
+    /// Its name on a client.
+    pub fn bare(&self) -> &str {
+        event_name(&self.id)
+    }
+}
+
+/// What the description's own contract declares; `None` where it has none ([`no_client`] says why).
+pub fn facts(ctx: &ProviderContext<'_>) -> R<Option<Facts>> {
+    let d = ctx.d;
+    let Some(primary) = contract(d) else { return Ok(None) };
+    let its = |doc: u32| doc as usize == primary;
+    let path = |name: &str| {
+        decl_rust_path(ctx, primary, name)
+            .map(|p| p.strip_prefix("t__::").map(str::to_owned).unwrap_or(p))
+    };
+    let methods = d.surface.methods.iter().filter(|m| its(m.doc));
+    let events = d.surface.events.iter().filter(|e| its(e.doc));
+    Ok(Some(Facts {
+        contract: d.documents[primary].root,
+        schema_response: schema_response(d, primary)?,
+        methods: methods
+            .map(|m| {
+                Ok(MethodFacts {
+                    bare: m.bare.clone(),
+                    name: m.name.clone(),
+                    root: declaration_root(&d.documents[primary], &m.name)?,
+                    request: path(&m.request)?,
+                    response: path(&m.response)?,
+                    sensitive_request: m.sensitive_request,
+                    sensitive_response: m.sensitive_response,
+                })
+            })
+            .collect::<R<_>>()?,
+        events: events
+            .map(|e| {
+                Ok(EventFacts {
+                    id: e.id.clone(),
+                    root: declaration_root(&d.documents[primary], &e.id)?,
+                    payload: path(&e.id)?,
+                })
+            })
+            .collect::<R<_>>()?,
+    }))
+}
+
+fn declaration_root(doc: &Document, name: &str) -> R<[u8; 32]> {
+    let found = doc.declarations.iter().find(|x| x.name == name);
+    found.map(|x| x.subtree).ok_or_else(|| format!("{name} is not declared"))
+}
+
 /// A byte string with a new source line after each of its line feeds. The escape that joins two source
 /// lines drops the spaces before the second one's text, so a space there is written as a number.
-fn byte_string(bytes: &[u8]) -> String {
+pub(crate) fn byte_string(bytes: &[u8]) -> String {
     let mut o = String::from("b\"");
     let mut first = false;
     for (i, b) in bytes.iter().enumerate() {
@@ -149,7 +240,7 @@ fn byte_string(bytes: &[u8]) -> String {
     o
 }
 
-fn root_bytes(root: &[u8; 32]) -> String {
+pub(crate) fn root_bytes(root: &[u8; 32]) -> String {
     let bytes: Vec<String> = root.iter().map(|b| format!("0x{b:02x}")).collect();
     format!("[{}]", bytes.join(", "))
 }
@@ -159,10 +250,7 @@ fn root_bytes(root: &[u8; 32]) -> String {
 /// name from the contract's methods.
 fn asks(o: &mut String, d: &Description, primary: usize) -> R<()> {
     let doc = &d.documents[primary];
-    let subtree = |name: &str| {
-        let found = doc.declarations.iter().find(|x| x.name == name);
-        found.map(|x| root_bytes(&x.subtree)).ok_or_else(|| format!("{name} is not declared"))
-    };
+    let subtree = |name: &str| declaration_root(doc, name).map(|root| root_bytes(&root));
     let _ = writeln!(
         o,
         "/// The contract's schema root: a route or a lease is asked for by it.\n#[rustfmt::skip]\n\

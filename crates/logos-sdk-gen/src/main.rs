@@ -12,7 +12,11 @@
 //!
 //! ```text
 //! logos-sdk-gen render [--out DIR] [--sdk-path PATH] [--check] FILE.lcnbd
+//! logos-sdk-gen bridge [--out DIR] [--sdk-path PATH] [--check] --bind:ALIAS=FILE.lcnbd... FILE.bridge
 //! ```
+//!
+//! `bridge` writes a host app's bridge from its `.bridge` file (DECISIONS G1420) and the descriptions of its contracts
+//! into DIR, a module directory: `mod.rs` and a `<stem>_types.rs` for each contract (`bridge_gen.rs`).
 //!
 //! `--sdk-path` is the path the output names the SDK by (default `::logos_sdk`), for a crate
 //! that reaches it through a re-export. `--check` writes nothing: it renders and compares with
@@ -21,6 +25,11 @@
 #[rustfmt::skip]
 #[path = "generated/lcn_NS_description_types.rs"]
 mod format_types;
+#[rustfmt::skip]
+#[path = "generated/lcn_NS_bridge_types.rs"]
+mod bridge_types;
+mod bridge_gen;
+mod bridge_read;
 mod client_gen;
 mod model;
 mod names;
@@ -34,8 +43,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Mutex;
 
-const USAGE: &str =
-    "usage: logos-sdk-gen render [--out DIR] [--sdk-path PATH] [--async-api] [--check] FILE.lcnbd";
+const USAGE: &str = "\
+usage: logos-sdk-gen render [--out DIR] [--sdk-path PATH] [--async-api] [--check] FILE.lcnbd
+       logos-sdk-gen bridge [--out DIR] [--sdk-path PATH] [--check] --bind:ALIAS=FILE.lcnbd... FILE.bridge";
 
 /// The export lists of a binding: the kit's two formats (G341), symbols in the description's
 /// order.
@@ -105,10 +115,68 @@ fn client_notes(out: &Path, d: &model::Description) -> Vec<String> {
 }
 
 fn run(args: &[String]) -> Result<(), String> {
-    let mut it = args.iter();
-    if it.next().map(String::as_str) != Some("render") {
-        return Err(USAGE.into());
+    match args.split_first() {
+        Some((first, rest)) if first == "render" => run_render(rest),
+        Some((first, rest)) if first == "bridge" => run_bridge(rest),
+        _ => Err(USAGE.into()),
     }
+}
+
+/// The names of the `rendered` files that are not in `out` byte for byte.
+fn stale(out: &Path, rendered: &[(String, String)]) -> Vec<String> {
+    let differs = |name: &str, text: &str| {
+        std::fs::read(out.join(name)).ok().as_deref() != Some(text.as_bytes())
+    };
+    rendered.iter().filter(|(name, text)| differs(name, text)).map(|(n, _)| n.clone()).collect()
+}
+
+fn run_bridge(args: &[String]) -> Result<(), String> {
+    let mut it = args.iter();
+    let mut out = PathBuf::from(".");
+    let mut settings = rust::Settings::default();
+    let mut check = false;
+    let mut input = None;
+    let mut binds: Vec<(&str, &Path)> = Vec::new();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--out" => out = PathBuf::from(it.next().ok_or(USAGE)?),
+            "--sdk-path" => settings.sdk_path = it.next().ok_or(USAGE)?.clone(),
+            "--check" => check = true,
+            _ => match a.strip_prefix("--bind:").map(|b| b.split_once('=')) {
+                Some(Some((alias, file))) => binds.push((alias, Path::new(file))),
+                Some(None) => return Err(USAGE.into()),
+                None if a.starts_with("--") || input.is_some() => return Err(USAGE.into()),
+                None => input = Some(Path::new(a)),
+            },
+        }
+    }
+    let input = input.ok_or(USAGE)?;
+    let at = |path: &Path, e: String| format!("{}: {e}", path.display());
+    let bytes = |path: &Path| std::fs::read(path).map_err(|e| at(path, e.to_string()));
+    let name = |path: &Path| path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let bridge = bridge_read::read(&bytes(input)?).map_err(|e| at(input, e))?;
+    let given = binds
+        .into_iter()
+        .map(|(alias, path)| {
+            let description = read::read(&bytes(path)?).map_err(|e| at(path, e))?;
+            Ok(bridge_gen::Given { alias: alias.into(), file: name(path), description })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let rendered = refuse_panics(|| bridge_gen::render(&bridge, &name(input), &given, &settings))
+        .map_err(|e| at(input, e))?;
+    if check {
+        let stale = stale(&out, &rendered);
+        if !stale.is_empty() {
+            return Err(format!("not current in {}: {}", out.display(), stale.join(", ")));
+        }
+        return Ok(());
+    }
+    std::fs::create_dir_all(&out).map_err(|e| at(&out, e.to_string()))?;
+    rendered.iter().try_for_each(|(name, text)| write(&out.join(name), text))
+}
+
+fn run_render(args: &[String]) -> Result<(), String> {
+    let mut it = args.iter();
     let mut out = PathBuf::from(".");
     let mut settings = rust::Settings::default();
     let mut check = false;
@@ -129,13 +197,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let rendered =
         refuse_panics(|| files(&d, &settings)).map_err(|e| format!("{}: {e}", input.display()))?;
     if check {
-        let mut stale: Vec<String> = rendered
-            .iter()
-            .filter(|(name, text)| {
-                std::fs::read(out.join(name)).ok().as_deref() != Some(text.as_bytes())
-            })
-            .map(|(name, _)| name.clone())
-            .collect();
+        let mut stale = stale(&out, &rendered);
         stale.extend(old_client(&out, &d).map(|name| format!("{name} (no longer written)")));
         if !stale.is_empty() {
             return Err(format!("not current in {}: {}", out.display(), stale.join(", ")));

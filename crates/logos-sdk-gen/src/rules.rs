@@ -126,7 +126,7 @@ const LABEL: Rule = Rule { what: "an arm label, a C identifier or decimal digits
 /// One schema identifier segment [SPEC INTERFACE l.268-269]: lowercase ASCII letters, digits and
 /// underscores, beginning with a letter, ending with a letter or digit, no consecutive
 /// underscores.
-fn segment(s: &str) -> bool {
+pub(crate) fn segment(s: &str) -> bool {
     let b = s.as_bytes();
     let word = |c: &u8| c.is_ascii_lowercase() || c.is_ascii_digit();
     match b.split_first() {
@@ -160,7 +160,7 @@ fn qualified_128(s: &str) -> bool {
 }
 
 /// A flat runtime module name [SPEC RUNTIME §1.3].
-fn module_name(s: &str) -> bool {
+pub(crate) fn module_name(s: &str) -> bool {
     let b = s.as_bytes();
     (1..=64).contains(&b.len())
         && b[0].is_ascii_lowercase()

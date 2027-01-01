@@ -7,6 +7,7 @@ fetch_fake_module logos_sdk_common/testing/generated/fetch_fake_module.lcnbd
 gauge tests/kit/gauge_interface.cddl
 gauge_module tests/generated/gauge_module.lcnbd
 idle_module tests/generated/idle_module.lcnbd
+lcn_NS_bridge logos_sdk_common/codegen/lcn_NS_bridge.lcnbd
 lcn_NS_description logos_sdk_common/codegen/lcn_NS_description.lcnbd
 lcn_NS_storage_fetch logos_sdk_common/contracts/generated/lcn_NS_storage_fetch.lcnbd
 ledger_module logos_sdk_common/testing/generated/ledger_module.lcnbd

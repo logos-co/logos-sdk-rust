@@ -199,6 +199,8 @@
                 # refused-name fixtures, each refused for the field bad_names.tsv names.
                 export LOGOS_SDK_DESCRIPTIONS=${descriptions}
                 export LOGOS_SDK_BAD_NAMES=${common}/logos_sdk_common/testing/generated/bad_names
+                # [DECISIONS G1420] The example that every reader of `.bridge` files reads.
+                export LOGOS_SDK_BRIDGE=${common}/logos_sdk_common/testing/generated/app_bridge.bridge
                 # What each client carries, as logos-sdk-common has it (tests/goldens/tests/contracts.rs).
                 export LOGOS_SDK_CONTRACTS=${contracts}
                 {
@@ -322,8 +324,9 @@
               for f in watch_module_module.rs watch_module.exports watch_module.map; do
                 install -Dm644 async-watch/$f $out/async-watch/$f
               done
-              install -Dm644 $out/goldens/lcn_NS_description/lcn_NS_description_types.rs \
-                $out/gen/lcn_NS_description_types.rs
+              for f in lcn_NS_bridge lcn_NS_description; do
+                install -Dm644 $out/goldens/$f/''${f}_types.rs $out/gen/''${f}_types.rs
+              done
             ''
           );
 
@@ -352,8 +355,12 @@
               same $r/gen/lcn_NS_description_types.rs \
                 ${./crates/logos-sdk-gen/src/generated/lcn_NS_description_types.rs} \
                 "the description reader renders itself (G602)"
+              same $r/gen/lcn_NS_bridge_types.rs \
+                ${./crates/logos-sdk-gen/src/generated/lcn_NS_bridge_types.rs} "the bridge reader"
               same ${./crates/logos-sdk/src/generated/logos_common.lcnbd} \
                 ${common}/logos_sdk_common/codegen/logos_common.lcnbd "the SDK ships logos-sdk-common's common description"
+              same ${./crates/logos-sdk-gen/src/generated/logos_runtime_control.lcnbd} \
+                ${descriptions}/logos_runtime_control.lcnbd "the renderer's Runtime Control description"
               for f in ${descriptions}/*.lcnbd; do
                 if ${lcnCommon}/bin/lcn-common describe --check:$f > c.txt 2>&1; then
                   echo "ok   $(basename $f) is a current description"

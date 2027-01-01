@@ -70,6 +70,15 @@ pub mod idle_module_probe;
 
 #[allow(non_snake_case)]
 #[rustfmt::skip]
+#[path = "../../goldens/rendered/lcn_NS_bridge/lcn_NS_bridge_types.rs"]
+pub mod lcn_NS_bridge_types;
+#[allow(non_snake_case)]
+#[rustfmt::skip]
+#[path = "../../goldens/rendered/lcn_NS_bridge/lcn_NS_bridge_probe.rs"]
+pub mod lcn_NS_bridge_probe;
+
+#[allow(non_snake_case)]
+#[rustfmt::skip]
 #[path = "../../goldens/rendered/lcn_NS_description/lcn_NS_description_types.rs"]
 pub mod lcn_NS_description_types;
 #[allow(non_snake_case)]

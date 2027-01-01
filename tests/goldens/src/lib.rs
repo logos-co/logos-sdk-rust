@@ -42,6 +42,7 @@ pub const DESCRIPTIONS: &[(&str, &str)] = &[
     ("gauge", "tests/kit/gauge_interface.cddl"),
     ("gauge_module", "sdk/tests/generated/gauge_module.lcnbd"),
     ("idle_module", "sdk/tests/generated/idle_module.lcnbd"),
+    ("lcn_NS_bridge", "logos_sdk_common/codegen/lcn_NS_bridge.lcnbd"),
     ("lcn_NS_description", "sdk/src/logos_sdk/codegen/lcn_NS_description.lcnbd"),
     ("lcn_NS_storage_fetch", "sdk/src/logos_sdk/contracts/generated/lcn_NS_storage_fetch.lcnbd"),
     ("ledger_module", "sdk/src/logos_sdk/testing/generated/ledger_module.lcnbd"),
@@ -77,6 +78,7 @@ pub fn golden(stem: &str) -> Option<Golden> {
         "gauge" => (gauge_probe::layout, gauge_probe::DECLARATIONS),
         "gauge_module" => (gauge_module_probe::layout, gauge_module_probe::DECLARATIONS),
         "idle_module" => (idle_module_probe::layout, idle_module_probe::DECLARATIONS),
+        "lcn_NS_bridge" => (lcn_NS_bridge_probe::layout, lcn_NS_bridge_probe::DECLARATIONS),
         "lcn_NS_description" => {
             (lcn_NS_description_probe::layout, lcn_NS_description_probe::DECLARATIONS)
         }
@@ -172,6 +174,15 @@ pub mod idle_module_types;
 #[rustfmt::skip]
 #[path = "../rendered/idle_module/idle_module_probe.rs"]
 pub mod idle_module_probe;
+
+#[allow(non_snake_case)]
+#[rustfmt::skip]
+#[path = "../rendered/lcn_NS_bridge/lcn_NS_bridge_types.rs"]
+pub mod lcn_NS_bridge_types;
+#[allow(non_snake_case)]
+#[rustfmt::skip]
+#[path = "../rendered/lcn_NS_bridge/lcn_NS_bridge_probe.rs"]
+pub mod lcn_NS_bridge_probe;
 
 #[allow(non_snake_case)]
 #[rustfmt::skip]
