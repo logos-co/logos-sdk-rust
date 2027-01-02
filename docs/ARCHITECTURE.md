@@ -4,7 +4,7 @@
 >
 > **Specification baseline:** logos-lips `draft/logos-core-module-specs` at `91b1e4cd` plus the provisional `[D32]` `shared-module-host` overlay (`98328ef0` rebased onto `91b1e4cd`, awaiting spec-owner acceptance) — C mapping revision 8, Runtime Control vtable ABI v6, Invocation Context ABI v2. The SDK takes that revision from the binding descriptions of `logos-sdk-common`; every rendered file names it in its `CONTEXT` (`spec_revision`).
 >
-> **Companion documents:** [MODULE-KIT.md](MODULE-KIT.md) (the author's guide), [R1.md](R1.md) and [R2.md](R2.md) (records of the first two build steps, as they were then), and `logos-sdk-common`'s `docs/ROUTE-LEASE.md`.
+> **Companion documents:** [MODULE-KIT.md](MODULE-KIT.md) (the author's guide), [HOST-APP.md](HOST-APP.md) (the guide for an app that contains the Runtime), [R1.md](R1.md) and [R2.md](R2.md) (records of the first two build steps, as they were then), and `logos-sdk-common`'s `docs/ROUTE-LEASE.md`.
 
 ---
 
@@ -26,12 +26,13 @@
 
 ### What This Repository Is
 
-`logos-sdk-rust` lets a module author write a Logos module in Rust alone. The module is a `cdylib` that exports the module lifecycle symbols of LOGOS-MODULE-INTERFACE §2.6 itself, with no Nim runtime inside it. It has two crates:
+`logos-sdk-rust` lets a module author write a Logos module in Rust alone. The module is a `cdylib` that exports the module lifecycle symbols of LOGOS-MODULE-INTERFACE §2.6 itself, with no Nim runtime inside it. It also lets an app in Rust contain the Logos Core Runtime and call modules. It has three crates:
 
 - **`logos-sdk`** (`crates/logos-sdk`): the runtime every module links. It holds the ABI mirror of `logos_types.h`, a Logos deterministic CBOR codec, a schema validator, failures and per-thread diagnostics, response allocation and call arenas, the wipe and `Sensitive<T>`, the panic policy, the two provider modes (shared and confined), the confined executor, blocking lanes, a service thread, and the consumer (`RouteSet`, `Route`, typed calls and subscriptions).
-- **`logos-sdk-gen`** (`crates/logos-sdk-gen`): a command-line renderer. It reads a binding description (`.lcnbd`) and writes Rust source: types and codecs, the provider traits and dispatch, a typed client, the exported C symbols, and the export lists.
+- **`logos-sdk-gen`** (`crates/logos-sdk-gen`): a command-line renderer. It reads a binding description (`.lcnbd`) and writes Rust source: types and codecs, the provider traits and dispatch, a typed client, the exported C symbols, and the export lists. From a `.bridge` file it writes a host app's bridge.
+- **`logos-runtime`** (`crates/logos-runtime`): a safe wrapper of the six Host Embedding functions of `liblogos_runtime` [SPEC RUNTIME §13]. Only an app links it.
 
-The repository also holds `lib.mkLogosRustModule`, a Nix function that builds and checks a module in the author's own flake, for the host or for Android and iOS.
+The repository also holds two Nix functions: `lib.mkLogosRustModule`, which builds and checks a module in the author's own flake, for the host or for Android and iOS, and `lib.mkLogosRustHostBridge`, which makes an app's bridge.
 
 ### What It Is Not
 
@@ -132,17 +133,23 @@ Section numbers are those of the specifications at `91b1e4cd`.
 | `crates/logos-sdk/src/consumer.rs` | `RouteSet`, `Route`, `Subscription`, `PreparedCall`, `AsyncCall<T>`, `RemoteBinding`, request keys. |
 | `crates/logos-sdk/src/lease_term.rs` | A route lease's decisions as plain values, without I/O: what is left on two clocks, when a renewal is due, the pause, what an answer means. |
 | `crates/logos-sdk/src/lease.rs` | `RouteLease`, its futures and its subscriptions. `lease_mock.rs` and `lease_tests.rs` are its tests, against a mock Runtime. |
+| `crates/logos-sdk/src/host.rs`, `host/` | What a host app's bridge stands on. `host.rs`: the builder, the states, what may not wait, the module's symbols. `run.rs`: one run of the bridge's module, its routes and their threads. `call.rs` and `event.rs`: calls and subscriptions. `tests.rs`: its tests, against the lease's mock Runtime. |
+| `crates/logos-runtime/src/` | `lib.rs`: the wrapper of the six functions. `stand_in.rs` and `tests.rs`: its tests, with functions of their own under the six names. |
 | `crates/logos-sdk/src/generated/` | The vendored common description and the rendered common and Runtime Control types. |
 | `crates/logos-sdk/tests/` | Both modes entered through their ABI hooks against a mock Runtime; the panic-hook tests and their abort probe (`examples/panic_abort.rs`). |
-| `crates/logos-sdk-gen/src/` | `main.rs` (CLI), `read.rs` and `reader.rs` (the description reader, itself rendered into `generated/`), `rules.rs` (the rule for each name), `model.rs`, `rust.rs`, `provider_gen.rs`, `client_gen.rs`, `names.rs`. |
+| `crates/logos-sdk-gen/src/` | `main.rs` (CLI), `read.rs` and `reader.rs` (the description reader, itself rendered into `generated/`), `rules.rs` (the rule for each name), `model.rs`, `rust.rs`, `provider_gen.rs`, `client_gen.rs`, `names.rs`; `bridge_read.rs` and `bridge_gen.rs` for a host app's bridge. |
 | `tests/modules/*` | Ten test modules, each a `cdylib`: shared mode `meter`, `shapes`, `tuner` (live configuration), `metrics-only`, `idle`, `coverage`, `watch` (a consumer, with a route lease); confined mode with `_MODULE_async_api` `sensor`, `conform-probe` and `watch-confined` (a route lease on a module's thread). |
 | `tests/goldens`, `tests/goldens-2021`, `tests/sdk-path`, `tests/sdk-reexport` | The renderer's output for every packaged description, compiled in editions 2024 and 2021 and under `--sdk-path`. |
 | `tests/abi-probe`, `tests/c` | A test library with C entries over the runtime, and C hosts (`abi_host.c`, `exports_host.c`). |
 | `tests/hosted/test_hosted.py` | The end-to-end run under `logosd`, `logosctl` and `logos-module-host`. |
+| `tests/host-bridge` | A generated bridge and one with awkward names (`rendered/`), and the first one's tests against the mock Runtime. |
+| `tests/host-rows` | A generated bridge in the real core, with its authority. Each row is a process (`rows/src/main.rs`). |
+| `examples/host-app` | The guide's app, with a flake of its own. |
 | `tools/sdk-checks` | Layout probes, oracle vectors, decoder and validator differential runs. |
 | `tools/logos-module-check.py`, `tools/logos-rust-lint.py` | Checks of a built library and of an author's sources. |
 | `nix/mkLogosRustModule.nix`, `nix/mobile.nix`, `nix/build-ios-module.sh` | The packaging helper; Android (a derivation) and iOS (an app that runs Xcode). |
 | `nix/cbor_verdicts.nim`, `nix/desc_tools.nim` | The Nim side of the differential runs and the C headers of rendered contracts, built inside common's `lcn-common` derivation. |
+| `nix/host-bridge.nix` | `lib.mkLogosRustHostBridge`. |
 | `template/` | A module skeleton (not a workspace member). |
 
 ---
@@ -151,7 +158,7 @@ Section numbers are those of the specifications at `91b1e4cd`.
 
 ### Cargo Workspace
 
-The workspace (`Cargo.toml`, resolver 3) has 18 members: the two crates, `tools/sdk-checks`, the four golden crates, `tests/abi-probe`, and the ten test modules. Shared settings:
+The workspace (`Cargo.toml`, resolver 3) has 20 members: the three crates, `tools/sdk-checks`, `tests/host-bridge`, the four golden crates, `tests/abi-probe`, and the ten test modules. Shared settings:
 
 - Edition 2024; `rust-version = "1.85"` (edition 2024's first release); licence `MIT OR Apache-2.0`; every crate has the version of the last release tag.
 - `panic = "unwind"` in both the release and dev profiles, so the SDK's catch can keep the failed state (§7.3).
@@ -164,10 +171,11 @@ The flake defines `x86_64-linux`, `aarch64-linux` and `aarch64-darwin`. Toolchai
 
 | Output | Contents |
 |---|---|
-| `packages` | `default` (the workspace built and tested on 1.100.0), `msrv` (the same on 1.85.0), `logos-sdk-gen`, `logos-module-check`, `logos-rust-lint`, `descriptions`, `rendered`, `desc-tools`, `kit-verdicts`, `abort-probe`, `nim-fixtures`; on x86_64 Linux also `meter-module-android-x86_64` and `-arm64`. |
+| `packages` | `default` (the workspace built and tested on 1.100.0), `msrv` (the same on 1.85.0), `logos-sdk-gen`, `logos-module-check`, `logos-rust-lint`, `descriptions`, `rendered`, `desc-tools`, `kit-verdicts`, `abort-probe`, `nim-fixtures`, `host-rows`; on x86_64 Linux also `meter-module-android-x86_64` and `-arm64`. |
 | `apps` | `build-ios-meter-module` (aarch64-darwin only). |
 | `lib.mkLogosRustModule` | The packaging helper (below). |
-| `checks` | `test-1.100.0`, `test-1.85.0`, `fmt`, `clippy`, `rustLint`, `goldensCurrent`, `layout-*`, `golden-layout-*`, `exports-*`, `oracle`, `differential`, `validators`, `abi-host-*`, `conform-*`, `module-check-*`, `hosted`, and the planted-symbol and Android builds (§7.8). |
+| `lib.mkLogosRustHostBridge` | A host app's bridge: the Rust sources, and the `.bridge` file for its rules ([HOST-APP.md](HOST-APP.md)). |
+| `checks` | `test-1.100.0`, `test-1.85.0`, `fmt`, `clippy`, `rustLint`, `goldensCurrent`, `layout-*`, `golden-layout-*`, `exports-*`, `oracle`, `differential`, `validators`, `abi-host-*`, `conform-*`, `module-check-*`, `hosted`, `guide`, `hostExample`, `hostRows`, and the planted-symbol and Android builds (§7.8). |
 | `devShells.default` | The lint toolchain. |
 
 CI (`.github/workflows/ci.yml`) runs `nix flake check` on `ubuntu-latest` (x86_64-linux) and `macos-latest` (aarch64-darwin), and `cargo miri test -p logos-sdk` on a pinned nightly. `aarch64-linux` has no CI job.
@@ -398,6 +406,8 @@ Each phone library gets common's `mobile-audit` instead of `logos-module-check`:
 | `layout-*`, `golden-layout-*`, `abi-host-*`, `exports-*` | C layout against `logos_types.h`; C hosts driving the library across threads; exact exports through `dlopen`. |
 | `conform-*`, `module-check-*` | `lcn-conform check` on the test modules, and `consumer` on the two watch modules, with every lease row; the built-library check. |
 | `hosted` | Real `logosd`, `logosctl` and `logos-module-host`: direct and hosted lifecycle, sync and async calls, declared errors, the panic policy with restart disabled and with backoff, abort isolation, and routes Rust ↔ Rust, Rust ↔ Nim and Nim ↔ Rust. |
+| `hostRows` | A generated bridge in the real core with its real authority: starts, late providers, renewals, calls that are given up, ends while a call is under way, and a provider on a second Runtime that goes and comes back. |
+| `guide`, `hostExample` | The guide's code is the example's, and the example runs. |
 | Planted-symbol and Android checks | Export control under a stray `#[no_mangle]`; the Android builds and their audits. |
 | Miri (CI) | `cargo miri test -p logos-sdk` on a pinned nightly; process-spawning tests are skipped under Miri. |
 
@@ -415,6 +425,7 @@ No sanitizer runs in the flake or CI.
 - **Closing a `RouteSet` from its own handlers** is deferred, refused or undefined depending on where it happens (MODULE-KIT §7).
 - **Typed subscriptions** end with `MODULE_ERROR` at an event that does not decode.
 - **Panics** on author threads and under hooks installed later are not covered until `guard_thread` or `reinstall_panic_hook`; abort builds lose answers, reports, teardown and wipes.
+- **Host apps.** The bridge and `logos-runtime` are proven on Linux and macOS, not on phones or Windows. A bridge reaches no public provider (Open Admission).
 - **Phones.** Android builds only on x86_64 Linux; iOS needs an unpinned Xcode and is not built in CI; no x86_64 simulator; frameworks are not built yet (plain dylibs only).
 - **Platforms.** The flake defines no Windows system, and CI builds none.
 - **Sanitizers.** None run in the flake or CI; Miri covers the `logos-sdk` crate.
@@ -435,6 +446,7 @@ These disagree with the code and are left for a separate change:
 | Document | Topic |
 |---|---|
 | [MODULE-KIT.md](MODULE-KIT.md) | The author's guide: toolchain, generating bindings, shared and confined modes, lanes, the destroy order, the panic policy and process placement, consumers, packaging and checks, phones. |
+| [HOST-APP.md](HOST-APP.md) | An app in Rust that contains the Runtime: its bridge, the start and the end, threads, the configuration, building it. |
 | [R1.md](R1.md), [R2.md](R2.md) | Records of the runtime pieces and the renderer as first built. |
 | [`../template/README.md`](../template/README.md) | Starting a module from the template. |
 | `logos-sdk-common`: `docs/ROUTE-LEASE.md` | The route-lease rules every SDK follows. |

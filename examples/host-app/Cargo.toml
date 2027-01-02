@@ -1,0 +1,9 @@
+[workspace]
+resolver = "3"
+members = ["app", "counter"]
+# A workspace of its own.
+exclude = ["logos-sdk-rust"]
+
+# The modules' failures are kept at the C ABI, which a panic that aborts would skip.
+[profile.release]
+panic = "unwind"

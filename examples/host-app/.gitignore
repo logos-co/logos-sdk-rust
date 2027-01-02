@@ -1,0 +1,6 @@
+# What `nix develop` puts here.
+/logos-sdk-rust
+/app/src/generated
+/counter/src/generated
+/target
+/result

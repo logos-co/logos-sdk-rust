@@ -1,7 +1,8 @@
 # Logos Rust Module Kit (`MODULE-KIT`) Guide
 
 This guide explains how to author, build, test, and package Logos modules using `logos-sdk-rust`
-(stepSDK-plan §3, §6, §7.1 R6).
+(stepSDK-plan §3, §6, §7.1 R6). For an app that contains the Runtime and calls modules, read
+[HOST-APP.md](HOST-APP.md).
 
 ## 1. Toolchain & Dependencies
 

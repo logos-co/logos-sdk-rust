@@ -4,7 +4,9 @@
 > **Provisional Spec Overlay (`D32` — `shared-module-host`):** `master` (`v0.2.0-rc`) builds on `logos-sdk-common` with published specs at `91b1e4cd` (C mapping revision 8, Runtime Control vtable ABI v6 with `schema_root`, Invocation Context ABI v2 with tagged-union `logos_caller_view_t` / `LOGOS_CALLER_ADMISSION`, and `logos.value_commitment`) plus `spec/overlay/shared-module-host.patch` (proposed amendment `logos-lips` `98328ef0` rebased onto `91b1e4cd`, awaiting spec-owner acceptance). Because the overlay extends the Runtime Control schema (`EXPECTED_RC_SCHEMA_ROOT`), builds from `master` do **not** conform to the un-overlaid `91b1e4cd` contracts until the amendment is accepted. Conformant `6cac8335` releases live on `release/v0.1.x`.
 
 The Rust SDK for Logos modules: a crate set that lets a module author write a Logos module in Rust
-alone, exporting the INTERFACE §2.6 symbols of logos-core-nim's C ABI with no Nim runtime inside.
+alone, exporting the INTERFACE §2.6 symbols of logos-core-nim's C ABI with no Nim runtime inside. An
+app in Rust that contains the Logos Core Runtime calls modules through a bridge that the SDK
+generates: [`docs/HOST-APP.md`](docs/HOST-APP.md).
 
 Licensed under either of MIT (`LICENSE-MIT`) or Apache 2.0 (`LICENSE-APACHE-v2`), at your option.
 
@@ -20,6 +22,12 @@ What a module author uses, described in [`docs/MODULE-KIT.md`](docs/MODULE-KIT.m
 - `lib.mkLogosRustModule` builds and checks a module in its own flake, for this host or, with a
   `target`, for Android and iOS (MODULE-KIT §8).
 
+What the author of an app uses, described in [`docs/HOST-APP.md`](docs/HOST-APP.md) (Linux and macOS):
+
+- `lib.mkLogosRustHostBridge` makes the app's bridge, and the file that its rules are made from, out of
+  one list of contracts, methods and events.
+- The crate `logos-runtime` starts and ends the Runtime, without `unsafe` in the app.
+
 The steps are those of `tier5-plans/stepSDK-plan.md` §7.1. [`docs/R1.md`](docs/R1.md) and
 [`docs/R2.md`](docs/R2.md) are the records of the first two, the runtime pieces and the renderer, as
 they were then.
@@ -28,16 +36,22 @@ they were then.
 
 | Path | What |
 |---|---|
-| `crates/logos-sdk` | the SDK's runtime: `abi` (the `logos_types.h` mirror), `cbor`, `failure`, `diag`, `alloc`, `arena`, `wipe`, `panic`; what rendered code stands on: `schema` (the validator), `typed` (the codec traits, bounded strings), `convert`, `module`, `common` and `runtime_control` (rendered types); the providers: `provider` (shared mode), `async_provider` (confined mode), `executor`, `lanes`, `service`, `report` (`report_failure`, prepared calls' releases); the consumer: `consumer`, and `lease`, which keeps a route usable. No dependency beyond `std` |
+| `crates/logos-sdk` | the SDK's runtime: `abi` (the `logos_types.h` mirror), `cbor`, `failure`, `diag`, `alloc`, `arena`, `wipe`, `panic`; what rendered code stands on: `schema` (the validator), `typed` (the codec traits, bounded strings), `convert`, `module`, `common` and `runtime_control` (rendered types); the providers: `provider` (shared mode), `async_provider` (confined mode), `executor`, `lanes`, `service`, `report` (`report_failure`, prepared calls' releases); the consumer: `consumer`, and `lease`, which keeps a route usable; and `host`, which an app's bridge stands on. No dependency beyond `std` |
+| `crates/logos-runtime` | the Runtime in an app: a safe wrapper of the six Host Embedding functions |
 | `crates/logos-sdk-gen` | the renderer, with its generated description reader |
 | `crates/logos-sdk/tests` | instances of both modes entered through their ABI hooks, against a mock Runtime |
 | `tests/modules` | the test modules, each a `cdylib` |
 | `tests/hosted` | the end-to-end run of those modules and the Nim ones under `logosd` |
+| `tests/host-bridge` | a generated bridge, against a stand-in for the Runtime |
+| `tests/host-rows` | a generated bridge in the real core: starts, renewals, ends, and a provider on another Runtime |
+| `examples/host-app` | the guide's app |
 | `tests/goldens`, `tests/goldens-2021`, `tests/sdk-path`, `tests/sdk-reexport` | the renderer's output for every packaged description, compiled in both editions and under `--sdk-path` |
 | `tools/sdk-checks` | the checks that need inputs from outside the crates: the C layout probes, logos-sdk-common's oracle vectors, the decoder and validator differential runs |
 | `tools/logos-module-check.py`, `tools/logos-rust-lint.py` | the checks of a built module and of an author's sources (stepSDK-plan §4.4, §3.7) |
 | `tests/abi-probe`, `tests/c` | a test library with C entries over the runtime, and the C hosts that drive it and a module's exports through `logos_types.h` |
 | `nix/mkLogosRustModule.nix`, `template` | the packaging helper, and a module to start from |
+| `nix/host-bridge.nix` | `lib.mkLogosRustHostBridge` |
+| `tools/doc-code.py` | the code in the guide against the example's |
 | `nix/mobile.nix`, `nix/build-ios-module.sh` | the helper's builds for Android (a derivation) and iOS (an app that runs Xcode) |
 | `nix/cbor_verdicts.nim`, `nix/desc_tools.nim` | the Nim side of the differential runs and the contract headers, built inside logos-sdk-common's `lcn-common` derivation |
 
@@ -61,6 +75,8 @@ Each check is also an attribute, for example `nix build '.#checks.x86_64-linux."
 | `oracle`, `differential`, `validators` | the codec and the validators against logos-sdk-common's vectors and code |
 | `conform-*`, `module-check-*` | `lcn-conform` and `logos-module-check` on the test modules |
 | `hosted` | the test modules under `logosd` |
+| `guide`, `hostExample` | the code in `docs/HOST-APP.md` against the example's, and a run of the example |
+| `hostRows` | `tests/host-rows`, in the real core |
 | `meter-module-android-x86_64`, `meter-module-android-arm64` | `meter_module` built for Android by `mkLogosRustModule`, and its audit (x86_64 Linux only) |
 | `meter-module-android-x86_64-planted` | the same with a `#[no_mangle]` function planted in the SDK crate, which it must not export |
 | `meter-module-host-planted` | `meter_module` built for this host by `mkLogosRustModule` with that planted function, and `logos-module-check`'s exact exports (Linux and macOS) |

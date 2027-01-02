@@ -1,0 +1,26 @@
+; -- metadata --
+_module = "counter_module"
+
+counter.increment_request = {
+  key: tstr .size (1..64),
+  step: uint64,
+}
+
+counter.increment_response = {
+  key: tstr .size (1..64),
+  total: uint64,
+}
+
+counter.get_request = {
+  key: tstr .size (1..64),
+}
+
+counter.get_response = {
+  key: tstr .size (1..64),
+  total: uint64,
+}
+
+counter.ticked_event = {
+  key: tstr .size (1..64),
+  total: uint64,
+}

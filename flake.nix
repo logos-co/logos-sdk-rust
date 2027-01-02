@@ -957,6 +957,45 @@
             inherit (logosd-nim.inputs) logos-core-nim;
           };
 
+          # The guide's app (docs/HOST-APP.md), from its own flake with this tree as the SDK. In a Nix build on Linux the
+          # store's files belong to `nobody`, and the Runtime refuses such a Module Host [G264]: so it runs from a copy.
+          exampleApp = ((import ./examples/host-app/flake.nix).outputs {
+            inherit nixpkgs;
+            logos-sdk-rust = self;
+          }).packages.${system}.default;
+          hostExample = pkgs.runCommand "logos-sdk-rust-host-example" { } ''
+            set -o pipefail
+            cp -rL ${exampleApp} app
+            chmod -R u+w app
+            app/bin/host-app state 2>&1 | tee report.txt
+            diff - report.txt <<'EOF'
+            orders + 10 = 10, and the event says 10
+            orders + 25 = 35, and the event says 35
+            orders + 5 = 40, and the event says 40
+            orders = 40
+            EOF
+            mkdir -p $out
+            cp report.txt $out/
+          '';
+
+          # The guide's code is the example's, and the sources outside the workspace are formatted too.
+          guide =
+            pkgs.runCommand "logos-sdk-rust-guide"
+              {
+                nativeBuildInputs = [
+                  pkgs.python3
+                  lintToolchain
+                ];
+              }
+              ''
+                python3 ${./tools/doc-code.py} ${./.} ${./docs/HOST-APP.md} | tee $out
+                # From the standard input, which does not look for the generated modules.
+                find ${./examples/host-app} ${./tests/host-rows} -name '*.rs' | while read -r file; do
+                  rustfmt --check --edition 2024 --config-path ${./rustfmt.toml} < "$file" ||
+                    { echo "$file" >&2; exit 1; }
+                done
+              '';
+
           fmt = cargoDerivation {
             name = "logos-sdk-rust-fmt";
             toolchain = lintToolchain;
@@ -1001,6 +1040,8 @@
               validators
               rustLint
               hosted
+              guide
+              hostExample
               ;
             hostRows = hostRows.check;
             "test-1.100.0" = built."1.100.0";
