@@ -41,7 +41,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let bridge = AppBridge::builder()
         .on_state(|_, binding, state| {
             if let BindingState::Failing { failure, .. } = state {
-                println!("[bridge] {binding} fails: {}", why(failure.clone()));
+                eprintln!("[bridge] {binding} fails: {}", why(failure.clone()));
             }
         })
         .build()
@@ -63,7 +63,7 @@ fn use_the_module(app: &AppBridge) -> Result<(), Box<dyn Error>> {
         move |tick| {
             let _ = tell.send(tick);
         },
-        |code| println!("[bridge] no more ticks: {code}"),
+        |code| eprintln!("[bridge] no more ticks: {code}"),
     );
     subscription.wait_made(Duration::from_secs(5)).map_err(why)?;
 

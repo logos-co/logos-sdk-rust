@@ -105,7 +105,7 @@ Without `#[rustfmt::skip]` your next `cargo fmt` rewrites the generated files.
     let bridge = AppBridge::builder()
         .on_state(|_, binding, state| {
             if let BindingState::Failing { failure, .. } = state {
-                println!("[bridge] {binding} fails: {}", why(failure.clone()));
+                eprintln!("[bridge] {binding} fails: {}", why(failure.clone()));
             }
         })
         .build()
@@ -159,7 +159,7 @@ error is the simplest form.
         move |tick| {
             let _ = tell.send(tick);
         },
-        |code| println!("[bridge] no more ticks: {code}"),
+        |code| eprintln!("[bridge] no more ticks: {code}"),
     );
     subscription.wait_made(Duration::from_secs(5)).map_err(why)?;
 

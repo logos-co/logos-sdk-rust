@@ -967,7 +967,7 @@
             set -o pipefail
             cp -rL ${exampleApp} app
             chmod -R u+w app
-            app/bin/host-app state 2>&1 | tee report.txt
+            app/bin/host-app state | tee report.txt
             diff - report.txt <<'EOF'
             orders + 10 = 10, and the event says 10
             orders + 25 = 35, and the event says 35
