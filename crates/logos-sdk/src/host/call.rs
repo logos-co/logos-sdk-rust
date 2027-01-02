@@ -89,7 +89,8 @@ impl<R: Typed + Wipe + 'static> Call<Sensitive<R>> {
 
 impl<R: 'static> Call<R> {
     /// The call's deadline at the Runtime, from when it is sent: `TIMEOUT` after it. The route that it is sent on lives
-    /// at least that long, or is renewed first. Without one the Runtime decides.
+    /// at least that long, or is renewed first. So one that is longer than a route's validity can never be met, and the
+    /// call is not sent: `NOT_READY`. Without one the Runtime decides.
     pub fn timeout(mut self, timeout: Duration) -> Self {
         if let Ok(ask) = &mut self.ask {
             // Not less than was asked for.

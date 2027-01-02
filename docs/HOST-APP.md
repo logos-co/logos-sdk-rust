@@ -184,6 +184,8 @@ of three ways:
 - No call holds up another, and a long one holds up no subscription.
 - While the route is renewed, a call waits for that in the background and is then sent. Its deadline begins when it is
   sent.
+- **Keep a deadline below the time that a route lives.** That is `decision_validity_ms` in your rules, 10 minutes in the
+  example. A longer one can never be met: the call is not sent and answers `NOT_READY`, each time.
 - A call that was given up, or that ended with `TIMEOUT` or `CANCELLED`, may have reached the provider all the same.
 - At most 1,024 calls are under way at a time. The next one answers `NOT_READY`.
 - **A marked payload** is erased wherever the bridge had a copy of it, however the call ends. A marked answer comes as

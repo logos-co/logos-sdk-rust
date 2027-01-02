@@ -1417,6 +1417,16 @@ fn a_call_waits_for_its_route_in_the_background() {
     drop((early, call, late));
 }
 
+/// No route lives that long, and none is sent that could outlive its route.
+#[test]
+fn a_timeout_past_a_routes_validity_is_not_met() {
+    let app = app!(Calls).runs();
+    let f = app.b().read(0).timeout(Duration::from_millis(VALIDITY + 1)).wait().unwrap_err();
+    assert_eq!(f.code(), ErrorCode::NotReady);
+    assert_eq!(f.message(), Some("no handle of the route lease has the time left"));
+    assert!(app.m.reads().is_empty());
+}
+
 #[test]
 fn a_call_is_awaited_on_any_executor() {
     let app = app!(Calls).runs();
