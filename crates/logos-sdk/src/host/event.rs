@@ -1,7 +1,7 @@
 //! A subscription of the app's, and the thread of a binding that subscribes and unsubscribes, which may wait.
 
 use super::run::{LONGEST_WAIT, Shared};
-use super::{may_wait, no_wait_thread, not_ready};
+use super::{may_wait, not_ready};
 use crate::failure::{ErrorCode, Failure};
 use crate::lease::{LeaseSubscription, RouteLease};
 use crate::panic;
@@ -193,12 +193,10 @@ pub(super) fn subscribe<E: Event + 'static>(
     let on_event = Mutex::new(on_event);
     let handler = move |event: E| {
         if !over.is_over() {
-            let _mark = no_wait_thread();
             (on_event.lock().unwrap_or_else(|p| p.into_inner()))(event);
         }
     };
     let ended: crate::consumer::SubscriptionEndCallback = Box::new(move |code| {
-        let _mark = no_wait_thread();
         ending.end(code).into_iter().for_each(|tell| tell());
     });
     let make = move |lease: &RouteLease| lease.subscribe::<E>(handler, Some(ended));

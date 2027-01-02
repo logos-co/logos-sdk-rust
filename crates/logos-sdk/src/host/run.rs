@@ -14,7 +14,7 @@ use crate::panic::{self, FailState};
 use crate::runtime_control::logos::runtime_control::RouteAccess;
 use crate::threads;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::thread::{JoinHandle, ThreadId};
 use std::time::{Duration, Instant};
@@ -67,6 +67,8 @@ pub(super) struct Run {
     subscribers: Vec<Option<Subscriber>>,
     under_way: Arc<AtomicUsize>,
     threads: Mutex<Vec<JoinHandle<()>>>,
+    /// Its stop has begun.
+    over: AtomicBool,
 }
 
 impl Run {
@@ -345,6 +347,10 @@ impl Shared {
                         if ticket.is_over() {
                             return;
                         }
+                        // It came beside the stop, and is not sent: as if it had come after it.
+                        if run.over.load(Ordering::SeqCst) {
+                            return reply.give(Err(not_running()));
+                        }
                         let call = run.submit(target, ask);
                         spawn_local(super::call::running(call, ticket, reply, one));
                     });
@@ -409,6 +415,7 @@ impl Shared {
             subscribers: self.specs.iter().map(subscriber).collect(),
             under_way: Arc::default(),
             threads: Mutex::default(),
+            over: AtomicBool::new(false),
         });
         {
             let mut g = self.lock();
@@ -475,6 +482,7 @@ impl Shared {
     /// At the module's stop, on its thread. When it returns nothing of the run is on any other thread, and every event
     /// handler has returned. A call that is under way has its answer, or gets it as the module's tasks are dropped.
     pub(super) fn finish(&self, run: &Arc<Run>) {
+        run.over.store(true, Ordering::SeqCst);
         {
             let mut g = self.lock();
             if g.of(run.id).is_some() {
@@ -565,13 +573,8 @@ impl Shared {
         let owner = self.owner.clone();
         self.tell(move || {
             let Some(owner) = owner.upgrade() else { return };
-            let told = panic::catch(|| {
-                let mut f = f.lock().unwrap_or_else(|p| p.into_inner());
-                f(Bridge { owner }, alias, &state);
-            });
-            if told.is_err() {
-                panic::log_line("a panic in the app's on_state: the bridge goes on");
-            }
+            let mut f = f.lock().unwrap_or_else(|p| p.into_inner());
+            f(Bridge { owner }, alias, &state);
         });
     }
 }
@@ -593,6 +596,11 @@ impl Shared {
     /// Runs `f` on the module's thread, and waits for nothing.
     pub(super) fn on_module(&self, f: impl FnOnce() + Send + 'static) {
         assert!(self.run().unwrap().poster.post_internal(f));
+    }
+
+    /// How many calls are under way.
+    pub(super) fn calls(&self) -> usize {
+        self.run().unwrap().under_way.load(Ordering::SeqCst)
     }
 
     /// The instance that runs, for whoever wants to know that it goes.
@@ -709,6 +717,7 @@ impl Teller {
         loop {
             if let Some(job) = g.waiting.pop_front() {
                 drop(g);
+                // The hook has told where. One that is an instance's failure was caught before.
                 let _ = panic::catch(job);
                 g = self.lock();
                 g.done += 1;

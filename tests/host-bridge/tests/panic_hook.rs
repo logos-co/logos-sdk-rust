@@ -69,9 +69,11 @@ fn every_panic_that_is_not_the_bridges_comes_to_the_apps_hook() {
 #[test]
 #[ignore = "another process: it is run by the next one"]
 fn sets_its_hook_right_after() {
-    let _bridge = AppBridge::builder().build().unwrap();
+    let bridge = AppBridge::builder().build().unwrap();
     set_hook(Box::new(hook("the app's")));
-    thread::sleep(Duration::from_millis(20));
+    // Were the SDK's set later, by a thread of the bridge's, it would be over the app's here and keep this to itself.
+    panics_in_a_callback(&bridge);
+    assert_eq!(seen(), [("the app's", "the app's secret at panic_hook.rs".to_owned())]);
     panics("four");
     assert_eq!(seen(), [("the app's", "four at panic_hook.rs".to_owned())]);
 }

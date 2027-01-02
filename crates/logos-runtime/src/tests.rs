@@ -164,6 +164,20 @@ fn a_shutdown_that_fails_keeps_everything() {
 }
 
 #[test]
+fn a_shutdown_that_cannot_be_asked_for_keeps_everything() {
+    let script = Script::of(b"unasked");
+    script.fails("request", ErrorCode::Module, "no more threads");
+    let bridge = a_bridge::<14>().unwrap();
+    let mut runtime = Runtime::builder(b"unasked").bridge(&bridge).start().unwrap();
+    drop(bridge);
+    let e = runtime.shutdown().unwrap_err();
+    assert_eq!((e.code(), e.must_exit()), (ErrorCode::Module, true));
+    drop(runtime);
+    assert!(!is_gone::<14>());
+    assert_eq!(script.log(), [CREATED, REGISTERED, "start", "request"]);
+}
+
+#[test]
 fn a_runtime_that_cannot_be_destroyed_is_kept() {
     let script = Script::of(b"destroy");
     let bridge = a_bridge::<6>().unwrap();

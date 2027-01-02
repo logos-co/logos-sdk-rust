@@ -655,15 +655,19 @@ fn a_wait_is_refused_where_nothing_may_wait() {
     let (b, to) = (app.b(), refused.clone());
     app.shared().on_module(move || to.push(both(&b)));
     refused.reaches(3);
-    // In an answer's callback and in an event's handler.
+    // In an answer's callback, in an event's handler and in its end.
     let (b, to) = (app.b(), refused.clone());
     app.b().read(0).start(move |_| to.push(both(&b))).detach();
     refused.reaches(4);
     let (b, to) = (app.b(), refused.clone());
-    let _sub = app.b().0.bound(0).subscribe(move |_: Reading| to.push(both(&b)), |_| {});
+    let (c, end) = (app.b(), refused.clone());
+    let on_end = move |_| end.push(both(&c));
+    let _sub = app.b().0.bound(0).subscribe(move |_: Reading| to.push(both(&b)), on_end);
     app.m.listened(1).deliver(1);
     refused.reaches(5);
-    assert_eq!(refused.all(), [(ErrorCode::NotReady, ErrorCode::NotReady); 5]);
+    app.m.listened(1).end_subscriptions(ErrorCode::NotAuthorised);
+    refused.reaches(6);
+    assert_eq!(refused.all(), [(ErrorCode::NotReady, ErrorCode::NotReady); 6]);
     // The mark goes with its value, and marks add up.
     let (one, two) = (no_wait_thread(), no_wait_thread());
     drop(one);
@@ -717,6 +721,31 @@ fn a_binding_that_never_had_a_route_fails_with_the_count_0() {
     assert_eq!(failing(&app.last()), (0, ErrorCode::NotAuthorised));
     store(&app.m.establish_code, None);
     app.told.reaches(2);
+    assert_eq!(app.last(), ready(1, false));
+}
+
+/// Before its first `Ready` the app has read nothing that could be out of date.
+#[test]
+fn what_was_lost_before_the_first_ready_is_not_told() {
+    let mut app = app!(Both);
+    let gate = Gate::default();
+    let held = gate.clone();
+    app.m.on(move |what| {
+        if what == "establish_route" && thread::current().name() == Some("lcn-route-0") {
+            held.hold();
+        }
+    });
+    app.start();
+    gate.reached();
+    until("the events' route", || app.m.routes(true).len() == 1);
+    let events = app.m.routes(true)[0];
+    app.m.revoke(events.route);
+    events.end(ErrorCode::NotAuthorised);
+    until("its next route", || app.m.routes(true).len() == 2);
+    app.shared().looked(1);
+    assert_eq!(app.told.len(), 0);
+    gate.open();
+    app.told.reaches(1);
     assert_eq!(app.last(), ready(1, false));
 }
 
@@ -1090,6 +1119,23 @@ fn a_refused_subscribe_is_told_once_on_the_thread_of_the_callbacks() {
     window(move || drop(sub));
     some_looks();
     assert_eq!(ends.all(), [(ErrorCode::NotAuthorised, Some("lcn-app-calls".to_owned()))]);
+}
+
+/// Its `on_end` waits behind another callback, and the app lets go of it meanwhile.
+#[test]
+fn an_end_that_waits_to_be_told_is_silent_once_the_app_let_go() {
+    let app = app!(Both).runs();
+    let (gate, ends) = (Gate::default(), Seen::new());
+    let held = gate.clone();
+    app.b().read(0).start(move |_| held.hold()).detach();
+    gate.reached();
+    app.m.answer_subscribe(Some(ErrorCode::NotAuthorised));
+    let sub = app.b().listen(&Seen::new(), &ends);
+    assert_eq!(sub.wait_made(HUNG).unwrap_err().code(), ErrorCode::NotAuthorised);
+    window(move || drop(sub));
+    gate.open();
+    app.shared().flush();
+    assert_eq!(ends.len(), 0);
 }
 
 #[test]
@@ -1555,6 +1601,48 @@ fn a_stop_answers_the_calls_that_are_under_way() {
     assert_eq!(answers.all(), [Err(ErrorCode::Cancelled)]);
     assert!(!started.is_pending());
     assert_eq!((got(&waits), got(&awaits)), (Err(ErrorCode::Cancelled), Err(ErrorCode::Cancelled)));
+}
+
+/// A call that the module's thread comes to after its stop has begun. What it is told does not depend on how far the end
+/// of that thread is.
+#[test]
+fn a_call_beside_the_stop_is_not_sent_and_says_so() {
+    for ends_later in [true, false] {
+        let mut app = app!(Calls).runs();
+        let stands = |gate: &Gate| {
+            let held = gate.clone();
+            app.shared().on_module(move || held.hold());
+        };
+        let (first, second) = (Gate::default(), Gate::default());
+        stands(&first);
+        first.reached();
+        let (b, shared) = (app.b(), app.shared());
+        let stop = app.stops();
+        some_looks(); // the stop waits behind the first gate
+        if !ends_later {
+            let held = second.clone();
+            shared.on_module(move || held.hold());
+        }
+        let answers = Seen::new();
+        let started = start_read(&b.0.bound(0), &answers);
+        let (waits, awaits) = (b.clone(), b.clone());
+        let waits = on_a_thread(move || waits.read(0).wait());
+        let awaits = on_a_thread(move || block_on(awaits.read(0).into_future()));
+        until("three calls are under way", || shared.calls() == 3);
+        first.open();
+        if !ends_later {
+            second.reached();
+            some_looks(); // the executor's end is behind the calls now
+            second.open();
+        }
+        got(&stop);
+        assert_eq!(answers.all(), [Err(ErrorCode::NotReady)]);
+        for answer in [got(&waits), got(&awaits)] {
+            assert_eq!(text(answer.map(drop)), "the bridge's module is not running");
+        }
+        drop(started);
+        assert_eq!(app.m.reads().len(), 0);
+    }
 }
 
 /// The Runtime cancels such an operation at the stop, and the stand-in here is a provider that does not react.
