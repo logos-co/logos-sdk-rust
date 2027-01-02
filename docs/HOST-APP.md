@@ -8,7 +8,8 @@ To write a *module* in Rust, read [MODULE-KIT.md](MODULE-KIT.md). How the same a
 another machine, is in
 [STANDALONE-APP.md](https://github.com/logos-co/logos-core-nim/blob/master/docs/STANDALONE-APP.md) of logos-core-nim.
 
-**Where it works.** Linux (x86_64, aarch64) and macOS on Apple silicon. Not tried on Windows or on phones.
+**Where it works.** Linux on x86_64 and macOS on Apple silicon. The flake has Linux on aarch64 too, but nobody has tried it
+there yet, nor on Windows or on phones.
 
 1. [What an app has](#1-what-an-app-has)
 2. [The bridge: what the app may call](#2-the-bridge-what-the-app-may-call)
