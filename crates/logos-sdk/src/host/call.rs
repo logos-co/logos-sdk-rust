@@ -225,9 +225,10 @@ impl<R: 'static> Future for CallFuture<R> {
 impl<R> Drop for CallFuture<R> {
     fn drop(&mut self) {
         if let Stage::UnderWay { answer, ticket, .. } = &self.0 {
-            ticket.give_up();
-            // The executor's waker ends here too, and not on the module's thread.
+            // The executor's waker ends here too, and not on the module's thread. It is out before that thread hears of this,
+            // or it would be woken for a future that is gone.
             let left = std::mem::take(&mut *lock(answer));
+            ticket.give_up();
             drop(left);
         }
     }
@@ -280,7 +281,15 @@ impl Ticket {
         // The task of the module's executor: this queues it.
         let waker = lock(&self.waker).take();
         waker.into_iter().for_each(Waker::wake);
+        #[cfg(test)]
+        std::thread::sleep(SLOWLY.get());
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How long this thread stands still once it has given a call up: long enough for the module's thread to come to it.
+    pub(super) static SLOWLY: std::cell::Cell<Duration> = const { std::cell::Cell::new(Duration::ZERO) };
 }
 
 #[derive(Default)]

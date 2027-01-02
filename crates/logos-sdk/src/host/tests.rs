@@ -1508,6 +1508,29 @@ fn an_executors_waker_runs_and_ends_on_the_apps_threads() {
     }
 }
 
+/// The module's thread comes to the call while the future is still going.
+#[test]
+fn a_future_that_goes_wakes_nobody() {
+    struct Counts(AtomicUsize);
+    impl Wake for Counts {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, SeqCst);
+        }
+    }
+    let app = app!(Calls).runs();
+    app.m.manual.store(true, SeqCst);
+    let (b, woken) = (app.b(), Arc::new(Counts(AtomicUsize::new(0))));
+    let mut f = b.read(0).into_future();
+    let waker = Waker::from(Arc::clone(&woken));
+    assert!(Pin::new(&mut f).poll(&mut Context::from_waker(&waker)).is_pending());
+    app.m.the_read(0);
+    super::call::SLOWLY.set(Duration::from_millis(40));
+    drop(f);
+    until("it is over", || app.shared().calls() == 0);
+    app.shared().flush();
+    assert_eq!(woken.0.load(SeqCst), 0);
+}
+
 /// The Runtime's own methods go past every binding.
 #[test]
 fn the_runtimes_own_methods_are_called() {
