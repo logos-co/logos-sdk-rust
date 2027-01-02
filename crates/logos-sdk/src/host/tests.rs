@@ -1466,9 +1466,11 @@ fn an_executors_waker_runs_and_ends_on_the_apps_threads() {
     let here = thread::current().name().map(str::to_owned);
     let callbacks = Some("lcn-app-calls".to_owned());
     let (b, seen) = (app.b(), Seen::new());
-    let under_way = |gate: Option<Gate>| {
+    let under_way = |gate: Option<Gate>, others: usize| {
         let waker = Waker::from(Arc::new(Noted { seen: seen.clone(), bridge: b.0.clone(), gate }));
         let mut f = b.read(0).into_future();
+        // What another waker started has to be over, or it is taken for this call.
+        until("the other calls", || app.shared().calls() == others);
         let before = app.m.reads().len();
         app.m.manual.store(true, SeqCst);
         assert!(Pin::new(&mut f).poll(&mut Context::from_waker(&waker)).is_pending());
@@ -1479,7 +1481,7 @@ fn an_executors_waker_runs_and_ends_on_the_apps_threads() {
     };
     // Woken, and it stands still.
     let gate = Gate::default();
-    let (mut f, its) = under_way(Some(gate.clone()));
+    let (mut f, its) = under_way(Some(gate.clone()), 0);
     its.finish(None);
     gate.reached();
     b.read(0).wait().unwrap();
@@ -1488,15 +1490,15 @@ fn an_executors_waker_runs_and_ends_on_the_apps_threads() {
     seen.reaches(2);
     assert_eq!(seen.all(), [("woken", callbacks.clone()), ("dropped", callbacks.clone())]);
     // Given up: it ends where the future does, and the module's thread has nothing of it.
-    let (f, its) = under_way(None);
+    let (f, its) = under_way(None, 0);
     drop(f);
     assert_eq!(seen.all()[2..], [("dropped", here)]);
     until("it is released", || its.released.load(SeqCst));
     // Another waker takes its place, and the stop.
-    let (mut f, _) = under_way(None);
+    let (mut f, _) = under_way(None, 0);
     assert!(Pin::new(&mut f).poll(&mut Context::from_waker(Waker::noop())).is_pending());
     assert_eq!(seen.len(), 4);
-    let (g, _) = under_way(None);
+    let (g, _) = under_way(None, 1);
     app.stop();
     // Before the stop is over, as every callback.
     assert_eq!(seen.all()[4..], [("woken", callbacks.clone()), ("dropped", callbacks)]);
