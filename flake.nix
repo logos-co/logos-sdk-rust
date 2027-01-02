@@ -73,14 +73,22 @@
 
           src = lib.fileset.toSource {
             root = ./.;
-            fileset = lib.fileset.difference (lib.fileset.unions [
-              ./Cargo.toml
-              ./Cargo.lock
-              ./rustfmt.toml
-              ./crates
-              ./tools
-              ./tests
-            ]) ./tests/hosted;
+            fileset =
+              lib.fileset.difference
+                (lib.fileset.unions [
+                  ./Cargo.toml
+                  ./Cargo.lock
+                  ./rustfmt.toml
+                  ./crates
+                  ./tools
+                  ./tests
+                ])
+                (
+                  lib.fileset.unions [
+                    ./tests/hosted
+                    ./tests/host-rows
+                  ]
+                );
           };
 
           common = logos-sdk-common;
@@ -933,6 +941,22 @@
             cp report.txt $out/
           '';
 
+          # A generated bridge in the real core.
+          hostRows = import ./tests/host-rows {
+            inherit
+              pkgs
+              lcnCommon
+              gen
+              mkLogosRustModule
+              mkLogosRustHostBridge
+              logos-sdk-nim
+              logos-sdk-common
+              ;
+            toolchain = lintToolchain;
+            sdk = src;
+            inherit (logosd-nim.inputs) logos-core-nim;
+          };
+
           fmt = cargoDerivation {
             name = "logos-sdk-rust-fmt";
             toolchain = lintToolchain;
@@ -963,6 +987,7 @@
             mkLogosRustHostBridge
             abortProbe
             nimFixtures
+            hostRows
             meterModuleAndroid
             buildIosMeterModule
             ;
@@ -977,6 +1002,7 @@
               rustLint
               hosted
               ;
+            hostRows = hostRows.check;
             "test-1.100.0" = built."1.100.0";
             "test-1.85.0" = built."1.85.0";
             "layout-1.100.0" = layout "1.100.0";
@@ -1013,6 +1039,7 @@
         rendered = bySystem.${system}.rendered;
         abort-probe = bySystem.${system}.abortProbe;
         nim-fixtures = bySystem.${system}.nimFixtures;
+        host-rows = bySystem.${system}.hostRows.app;
       }
       // bySystem.${system}.meterModuleAndroid);
 

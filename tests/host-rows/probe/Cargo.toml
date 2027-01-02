@@ -1,0 +1,12 @@
+[package]
+name = "probe-module"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "probe_module"
+crate-type = ["cdylib"]
+
+[dependencies]
+logos-sdk = { path = "../logos-sdk-rust/crates/logos-sdk" }

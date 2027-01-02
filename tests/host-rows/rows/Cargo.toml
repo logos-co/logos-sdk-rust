@@ -1,0 +1,13 @@
+[package]
+name = "rows"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+# The provider is in another Runtime, behind the facade.
+far = []
+
+[dependencies]
+logos-runtime = { path = "../logos-sdk-rust/crates/logos-runtime" }
+logos-sdk = { path = "../logos-sdk-rust/crates/logos-sdk" }

@@ -1,0 +1,5 @@
+[workspace]
+resolver = "3"
+members = ["probe", "rows"]
+# A workspace of its own.
+exclude = ["logos-sdk-rust"]
