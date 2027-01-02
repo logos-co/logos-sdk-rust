@@ -2,8 +2,9 @@
 
 use super::mock::*;
 use super::*;
-use crate::consumer::RemoteBinding;
-use crate::executor::ConfinedExecutor;
+use crate::abi::LogosRuntimeControlBinding;
+use crate::consumer::{RcSource, RemoteBinding};
+use crate::executor::{ConfinedExecutor, Poster};
 use crate::failure::RefusedHere;
 use crate::panic::FailState;
 use crate::report::ReleaseSet;
@@ -12,6 +13,10 @@ use crate::threads;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::mpsc::{Receiver, Sender, channel};
+
+impl crate::provider::Event for Reading {
+    const EVENT_ID: &'static std::ffi::CStr = c"meter.changed_event";
+}
 
 const HUNG: Duration = Duration::from_secs(20);
 /// Past the margin of a renewal, before the route's end.
@@ -58,6 +63,16 @@ fn block_on<F: Future>(f: F) -> F::Output {
         assert!(Instant::now() < end, "a future hung");
         std::thread::park_timeout(Duration::from_secs(1));
     }
+}
+
+/// A module instance's sets over `m`, plain or, with `poster`, confined.
+fn new_set(m: &'static Mock, fail: &Arc<FailState>, poster: Option<Poster>) -> Arc<RouteSet> {
+    let service = Arc::new(ServiceThread::new("mock"));
+    let to = Arc::clone(&service);
+    let handoff = Arc::new(move |t| to.post(t).is_ok());
+    let rc: &'static LogosRuntimeControlBinding = leak(m.binding());
+    let source = RcSource::Own(&raw const *rc as usize);
+    Arc::new(RouteSet::with(source, poster, service, handoff, Arc::clone(fail)))
 }
 
 /// One module instance over a mock Runtime.
@@ -140,19 +155,6 @@ impl Rig {
     }
 }
 
-impl Mock {
-    #[track_caller]
-    fn clean(&self) {
-        assert_eq!(self.late.load(SeqCst), 0, "an operation after a release");
-        for h in self.handles.lock().unwrap().iter() {
-            assert_eq!(h.released.load(SeqCst), 1, "the releases of handle {}", h.index);
-        }
-        for c in self.calls.lock().unwrap().iter() {
-            assert!(c.released.load(SeqCst), "a {} was not released", c.name);
-        }
-    }
-}
-
 fn code<T: std::fmt::Debug>(r: Result<T, Failure>) -> ErrorCode {
     r.unwrap_err().code()
 }
@@ -189,6 +191,60 @@ fn try_replace(l: &RouteLease) -> Result<(), Failure> {
             Ok(())
         }
     })
+}
+
+/// R10, and the bridge's: what tells of a lease cannot take it from `renew_if_due` alone, which answers OK in the pause
+/// after a failed renewal and to a use that did not run it.
+#[test]
+fn a_failed_renewal_is_told_until_one_succeeds() {
+    let r = Rig::plain();
+    let (m, l) = (r.m, r.lease());
+    let told = || l.renewal_failure().map(|f| f.code());
+    assert_eq!((told(), m.counts()), (None, (0, 0, 0)), "nothing was asked yet");
+    l.route_for(ANY).unwrap();
+    assert_eq!(told(), None);
+
+    m.renew_code.store(ErrorCode::NotReady.raw().0, SeqCst);
+    m.advance(VALIDITY - 4_000);
+    l.route_for(ANY).unwrap(); // the handle still fits, so this use hears of no failure
+    assert_eq!((told(), m.counts().1), (Some(ErrorCode::NotReady), 1));
+    m.advance(500);
+    l.renew_if_due().unwrap(); // in the pause nothing is asked
+    assert_eq!((told(), m.counts().1), (Some(ErrorCode::NotReady), 1));
+
+    m.renew_code.store(ErrorCode::Transport.raw().0, SeqCst);
+    m.advance(500);
+    assert_eq!(
+        (told(), m.counts().1),
+        (Some(ErrorCode::NotReady), 1),
+        "due, and telling asks nothing"
+    );
+    assert_eq!(code(l.renew_if_due()), ErrorCode::Transport);
+    assert_eq!((told(), m.counts().1), (Some(ErrorCode::Transport), 2));
+
+    m.renew_code.store(0, SeqCst);
+    m.advance(1_000);
+    l.renew_if_due().unwrap();
+    assert_eq!((told(), m.counts()), (None, (1, 3, 1)));
+    r.done();
+}
+
+#[test]
+fn a_failed_open_is_told_and_so_is_the_end_of_a_lease() {
+    let r = Rig::plain();
+    let l = r.lease();
+    r.m.establish_code.store(ErrorCode::NotAuthorised.raw().0, SeqCst);
+    assert_eq!(code(l.route_for(ANY)), ErrorCode::NotAuthorised);
+    assert_eq!(l.renewal_failure().map(|f| f.code()), Some(ErrorCode::NotAuthorised));
+    r.m.establish_code.store(0, SeqCst);
+    l.route_for(ANY).unwrap();
+    assert!(l.renewal_failure().is_none());
+    // A closed lease tells what each use of it answers, not that all is well.
+    l.close();
+    let use_of_it = code(l.route_for(ANY));
+    assert_eq!(l.renewal_failure().map(|f| f.code()), Some(use_of_it));
+    assert_eq!(r.m.counts().1, 0);
+    r.done();
 }
 
 fn seen<T: Send + 'static>() -> (Arc<Mutex<Vec<T>>>, impl Fn(T) + Send + Sync + Clone) {

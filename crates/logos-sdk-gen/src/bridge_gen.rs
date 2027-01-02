@@ -293,7 +293,7 @@ fn bound_type(o: &mut String, x: &Bound<'_>, source: &str) {
         let _ = writeln!(
             body,
             "\n    /// The event `{}`. It returns at once: `on_end` tells a refusal as well as a later end.\n    \
-             pub fn {}(&self, on_event: impl ::core::ops::FnMut({types}::{}) + Send + 'static, on_end: impl ::core::ops::FnOnce(sdk__::failure::ErrorCode) + Send + 'static) -> sdk__::host::Subscription {{\n        \
+             pub fn {}(&self, on_event: impl ::core::ops::FnMut({types}::{}) + ::core::marker::Send + 'static, on_end: impl ::core::ops::FnOnce(sdk__::failure::ErrorCode) + ::core::marker::Send + 'static) -> sdk__::host::Subscription {{\n        \
              self.0.subscribe(on_event, on_end)\n    }}",
             e.id,
             ident(&format!("subscribe_{}", e.bare())),
@@ -420,7 +420,11 @@ pub fn render(
     let symbols = ["name", "init", "destroy"].map(|s| format!("logos_{c}_MODULE_{s}"));
     let entries: String = symbols
         .iter()
-        .map(|s| format!("    sdk__::host::NativeSymbol::new(c\"{s}\", {s} as *const ()),\n"))
+        .map(|s| {
+            format!(
+                "    unsafe {{ sdk__::host::NativeSymbol::new(c\"{s}\", {s} as *const ()) }},\n"
+            )
+        })
         .collect();
     let exports: Vec<String> = ["name", "init", "destroy"]
         .iter()
@@ -434,14 +438,15 @@ pub fn render(
          static SLOT: sdk__::host::Slot = sdk__::host::Slot::new();\n\n\
          // [SPEC INTERFACE §2.6] The symbols of the bridge's module, which the Runtime gets by their addresses: no library\n\
          // exports them, and two bridges in one app do not meet.\n\
-         type Hooks = sdk__::host::Hooks<{own}>;\n\n\
+         type Hooks__ = sdk__::host::Hooks<{own}>;\n\n\
          #[rustfmt::skip]\nextern \"C\" fn {name}() -> *const ::core::ffi::c_char {{ MODULE.module.as_ptr() }}\n\n\
          #[rustfmt::skip]\nunsafe extern \"C\" fn {init}(input: *const sdk__::abi::c::logos_module_init_input_t, out_context: *mut *mut sdk__::abi::c::logos_module_context_t) -> sdk__::abi::c::logos_result_t {{\n    \
          // SAFETY: the Runtime's arguments, passed on unchanged.\n    \
-         unsafe {{ <Hooks as sdk__::module::Hooks>::init(&MODULE, input, out_context) }}\n}}\n\n\
+         unsafe {{ <Hooks__ as sdk__::module::Hooks>::init(&MODULE, input, out_context) }}\n}}\n\n\
          #[rustfmt::skip]\nunsafe extern \"C\" fn {destroy}(module: *mut sdk__::abi::c::logos_module_context_t) {{\n    \
          // SAFETY: the Runtime's argument, passed on unchanged.\n    \
-         unsafe {{ <Hooks as sdk__::module::Hooks>::destroy(&MODULE, module) }}\n}}\n\n\
+         unsafe {{ <Hooks__ as sdk__::module::Hooks>::destroy(&MODULE, module) }}\n}}\n\n\
+         // SAFETY: the three functions above, which have their symbols' signatures.\n\
          static SYMBOLS: [sdk__::host::NativeSymbol; 3] = [\n{entries}];\n\n\
          static TABLE: sdk__::host::NativeBinding = sdk__::host::NativeBinding::new(c{}, &SYMBOLS);\n\n\
          #[rustfmt::skip]\nimpl sdk__::host::HostBridge for {own} {{\n    \

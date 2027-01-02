@@ -174,8 +174,8 @@ pub fn reinstall_panic_hook(scope: HookScope) {
 }
 
 /// Installs the SDK's hook once. The first guarded entry is `_MODULE_init`'s, before any code of
-/// the author's.
-fn install_hook() {
+/// the author's; in a host app it is the making of its bridge.
+pub(crate) fn install_hook() {
     static INSTALL: Once = Once::new();
     if !INSTALL.is_completed() && !std::thread::panicking() {
         INSTALL.call_once(|| reinstall_panic_hook(HookScope::Guarded));

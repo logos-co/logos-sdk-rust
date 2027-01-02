@@ -4,27 +4,26 @@
 //! A route ends at its `expires_at`, after which a renewal is refused `NOT_AUTHORISED` [SPEC RUNTIME l.3342]. A closed
 //! one is refused `NOT_READY`. Each `materialize_route` makes a handle of its own, which answers a call with its own
 //! number, so that a test sees which handle served a call.
+//!
+//! A test of another crate includes this file too (`tests/host-bridge`), so it uses what the SDK shows, as `super::sdk`.
 
-use crate::abi::*;
-use crate::consumer::{RcSource, RouteSet, decode_checked_response};
-use crate::executor::Poster;
-use crate::failure::ErrorCode;
-use crate::lease::{LeaseClock, RouteRequest};
-use crate::panic::FailState;
-use crate::provider::{EXPECTED_RC_SCHEMA_ROOT, Event};
-use crate::runtime_control::logos::runtime::{
+use super::leak;
+use super::sdk::abi::*;
+use super::sdk::consumer::decode_checked_response;
+use super::sdk::failure::ErrorCode;
+use super::sdk::lease::{LeaseClock, RouteRequest};
+use super::sdk::provider::EXPECTED_RC_SCHEMA_ROOT;
+use super::sdk::runtime_control::logos::runtime::{
     ConsumerReference, ModuleInstanceAddress, ModuleInstanceId, ModuleName, ModuleProviderAddress,
     ModuleProviderId, RouteId, RuntimeInstanceId,
 };
-use crate::runtime_control::logos::runtime_control::{
+use super::sdk::runtime_control::logos::runtime_control::{
     CloseRouteRequest, CloseRouteResponse, EstablishRouteRequest, EstablishRouteResponse,
     InvocationDescriptor, InvocationDescriptor_Arm0, Path, RenewRouteRequest, RenewRouteResponse,
     RenewalSessionContinued, RenewalSessionNotContinued, RenewalSessionOutcome,
     RenewalSessionUnconfirmed, RouteAccess, RouteRecord, RouteState,
 };
-use crate::service::ServiceThread;
-use crate::tests::leak;
-use crate::typed::{BoundedText, to_cbor};
+use super::sdk::typed::{BoundedText, to_cbor};
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Condvar, Mutex};
@@ -32,23 +31,19 @@ use std::thread::ThreadId;
 use std::time::Duration;
 
 /// 2026-01-01, Unix milliseconds.
-pub(super) const T0: u64 = 1_767_225_600_000;
-pub(super) const VALIDITY: u64 = 60_000;
-pub(super) const ROOT: [u8; 32] = [7; 32];
+pub(crate) const T0: u64 = 1_767_225_600_000;
+pub(crate) const VALIDITY: u64 = 60_000;
+pub(crate) const ROOT: [u8; 32] = [7; 32];
 
 /// What a route's calls answer and its events carry: `revision` is the handle's number, or the event's.
-pub(super) type Reading = RenewalSessionContinued;
-
-impl Event for Reading {
-    const EVENT_ID: &'static CStr = c"meter.changed_event";
-}
+pub(crate) type Reading = RenewalSessionContinued;
 
 fn reading(n: usize) -> Vec<u8> {
     to_cbor(&Reading { expires_at: 0, revision: n as u64, valid_for_ms: 0 })
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub(super) enum Session {
+pub(crate) enum Session {
     /// The renewed route only.
     #[default]
     None,
@@ -64,6 +59,8 @@ type Hook = Arc<dyn Fn(&str) + Send + Sync>;
 #[derive(Default)]
 struct Routes {
     opened: Vec<EstablishRouteRequest>,
+    /// By route number: what it was opened with.
+    request: Vec<usize>,
     /// By route number, from 1: `expires_at`, 0 for none.
     expiry: Vec<u64>,
     closed: Vec<usize>,
@@ -72,41 +69,47 @@ struct Routes {
 }
 
 #[derive(Default)]
-pub(super) struct Mock {
-    pub(super) wall: AtomicU64,
+pub(crate) struct Mock {
+    pub(crate) wall: AtomicU64,
     /// The monotonic clock is this and `wall - T0`.
-    pub(super) mono: AtomicU64,
+    pub(crate) mono: AtomicU64,
     /// 0: routes without `expires_at`.
-    pub(super) validity: AtomicU64,
+    pub(crate) validity: AtomicU64,
     /// Renewals do not move the end.
-    pub(super) stuck: AtomicBool,
-    pub(super) session: Mutex<Session>,
-    pub(super) establish_code: AtomicI32,
-    pub(super) renew_code: AtomicI32,
-    /// What preparing a call answers.
-    pub(super) prepare_code: AtomicI32,
-    pub(super) materialize_code: AtomicI32,
+    pub(crate) stuck: AtomicBool,
+    pub(crate) session: Mutex<Session>,
+    pub(crate) establish_code: AtomicI32,
+    pub(crate) renew_code: AtomicI32,
+    /// What preparing a Runtime Control call answers, and a route's.
+    pub(crate) prepare_code: AtomicI32,
+    pub(crate) route_prepare_code: AtomicI32,
+    pub(crate) materialize_code: AtomicI32,
+    /// The contract whose handles are refused, if any.
+    pub(crate) refused: Mutex<Option<[u8; 32]>>,
+    /// The answer to a Runtime Control method that is no route's.
+    pub(crate) other: Mutex<Option<Vec<u8>>>,
     /// What the calls and the `subscribe` of a new handle answer.
-    pub(super) handle_code: AtomicI32,
-    pub(super) subscribe_code: AtomicI32,
-    pub(super) opens: AtomicUsize,
-    pub(super) renews: AtomicUsize,
-    pub(super) closes: AtomicUsize,
-    pub(super) materializing: AtomicUsize,
-    pub(super) connects: AtomicUsize,
-    pub(super) releases: AtomicUsize,
+    pub(crate) handle_code: AtomicI32,
+    pub(crate) subscribe_code: AtomicI32,
+    pub(crate) opens: AtomicUsize,
+    pub(crate) renews: AtomicUsize,
+    pub(crate) closes: AtomicUsize,
+    pub(crate) materializing: AtomicUsize,
+    pub(crate) connects: AtomicUsize,
+    pub(crate) releases: AtomicUsize,
     /// Operations after the release of the binding or of the route handle.
-    pub(super) late: AtomicUsize,
+    pub(crate) late: AtomicUsize,
     /// Prepared calls wait for [`MockCall::finish`]. Else they complete in `submit`.
-    pub(super) manual: AtomicBool,
-    /// Before a call is answered (its name), a handle made ("materialize"), a route's call answered ("route"), a handle
+    pub(crate) manual: AtomicBool,
+    /// Before a call is answered (its name), a handle made ("materialize"), a route's call answered ("route"), a
+    /// subscription made or ended ("subscribe", "unsubscribe"), a prepared call released ("call release"), a handle
     /// released ("route release") and the binding released ("release").
     hook: Mutex<Option<Hook>>,
     /// What was closed and released, in order.
     log: Mutex<Vec<String>>,
     routes: Mutex<Routes>,
-    pub(super) handles: Mutex<Vec<&'static MockHandle>>,
-    pub(super) calls: Mutex<Vec<&'static MockCall>>,
+    pub(crate) handles: Mutex<Vec<&'static MockHandle>>,
+    pub(crate) calls: Mutex<Vec<&'static MockCall>>,
     publishing: Publishing,
     /// Whose binding `connect_remote` gives.
     peer: Mutex<Option<&'static Mock>>,
@@ -146,20 +149,22 @@ struct MockSub {
 }
 
 #[derive(Default)]
-pub(super) struct MockHandle {
+pub(crate) struct MockHandle {
     rc: Option<&'static Mock>,
-    pub(super) index: usize,
+    pub(crate) index: usize,
+    /// The number of its route.
+    pub(crate) route: usize,
     /// What its calls answer, and its `subscribe` and `unsubscribe`.
-    pub(super) code: AtomicI32,
-    pub(super) subscribe_code: AtomicI32,
-    pub(super) unsubscribe_code: AtomicI32,
-    pub(super) calls: AtomicUsize,
-    pub(super) released: AtomicUsize,
+    pub(crate) code: AtomicI32,
+    pub(crate) subscribe_code: AtomicI32,
+    pub(crate) unsubscribe_code: AtomicI32,
+    pub(crate) calls: AtomicUsize,
+    pub(crate) released: AtomicUsize,
     /// How often one was asked for, and how many it ended.
-    pub(super) subscribes: AtomicUsize,
+    pub(crate) subscribes: AtomicUsize,
     /// The thread that asked last.
-    pub(super) subscribed_on: Mutex<Option<ThreadId>>,
-    pub(super) unsubscribes: AtomicUsize,
+    pub(crate) subscribed_on: Mutex<Option<ThreadId>>,
+    pub(crate) unsubscribes: AtomicUsize,
     subs: Mutex<Vec<MockSub>>,
     last_sub: AtomicU64,
     end: Mutex<Option<(LogosRouteEndHandler, usize)>>,
@@ -167,16 +172,18 @@ pub(super) struct MockHandle {
 }
 
 #[derive(Default)]
-pub(super) struct MockCall {
+pub(crate) struct MockCall {
     rc: Option<&'static Mock>,
     /// None: a Runtime Control call.
-    handle: Option<&'static MockHandle>,
-    pub(super) name: String,
-    params: Vec<u8>,
+    pub(crate) handle: Option<&'static MockHandle>,
+    pub(crate) name: String,
+    pub(crate) params: Vec<u8>,
+    /// Its deadline, as the SDK gave it.
+    pub(crate) timeout_ms: Option<u64>,
     callbacks: Mutex<Option<(LogosAsyncCompleteFn, usize)>>,
-    submitted: AtomicBool,
-    pub(super) completed: AtomicBool,
-    pub(super) released: AtomicBool,
+    pub(crate) submitted: AtomicBool,
+    pub(crate) completed: AtomicBool,
+    pub(crate) released: AtomicBool,
     completing: Mutex<Option<ThreadId>>,
     done: Condvar,
 }
@@ -206,7 +213,10 @@ fn give(b: Vec<u8>) -> (*mut u8, usize) {
 
 unsafe fn free(p: *mut u8, n: usize) {
     // SAFETY: a buffer of `give`.
-    drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(p, n)) });
+    let mut b = unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(p, n)) };
+    // It may have been a marked one.
+    b.fill(0);
+    std::hint::black_box(&b);
 }
 
 fn number_of(route: &str) -> usize {
@@ -214,7 +224,7 @@ fn number_of(route: &str) -> usize {
 }
 
 impl Mock {
-    pub(super) fn new() -> &'static Mock {
+    pub(crate) fn new() -> &'static Mock {
         let m = Mock::default();
         m.wall.store(T0, SeqCst);
         m.validity.store(VALIDITY, SeqCst);
@@ -225,15 +235,15 @@ impl Mock {
         (&raw const *self).cast_mut().cast()
     }
 
-    pub(super) fn binding(&'static self) -> LogosRuntimeControlBinding {
+    pub(crate) fn binding(&'static self) -> LogosRuntimeControlBinding {
         LogosRuntimeControlBinding { vtable: &RC, state: self.state() }
     }
 
-    pub(super) fn on(&self, hook: impl Fn(&str) + Send + Sync + 'static) {
+    pub(crate) fn on(&self, hook: impl Fn(&str) + Send + Sync + 'static) {
         *self.hook.lock().unwrap() = Some(Arc::new(hook));
     }
 
-    pub(super) fn off(&self) {
+    pub(crate) fn off(&self) {
         *self.hook.lock().unwrap() = None;
     }
 
@@ -244,17 +254,17 @@ impl Mock {
         }
     }
 
-    pub(super) fn note(&self, what: impl Into<String>) {
+    pub(crate) fn note(&self, what: impl Into<String>) {
         self.log.lock().unwrap().push(what.into());
     }
 
-    pub(super) fn log(&self) -> Vec<String> {
+    pub(crate) fn log(&self) -> Vec<String> {
         self.log.lock().unwrap().clone()
     }
 
     /// The log of a lease whose first handle has ended. The lease releases that one as soon as it comes to it, so its
     /// release has no place of its own: once, and before the binding goes.
-    pub(super) fn log_with_an_ended_handle(&self) -> Vec<String> {
+    pub(crate) fn log_with_an_ended_handle(&self) -> Vec<String> {
         let mut log = self.log();
         let at = log.iter().position(|l| l == "release 0").expect("the handle is released");
         assert!(at < log.len() - 1, "after the binding: {log:?}");
@@ -262,62 +272,68 @@ impl Mock {
         log
     }
 
-    pub(super) fn now(&self) -> u64 {
+    pub(crate) fn now(&self) -> u64 {
         self.wall.load(SeqCst)
     }
 
-    pub(super) fn advance(&self, ms: u64) {
+    pub(crate) fn advance(&self, ms: u64) {
         self.wall.fetch_add(ms, SeqCst);
     }
 
-    pub(super) fn set_session(&self, s: Session) {
+    pub(crate) fn set_session(&self, s: Session) {
         *self.session.lock().unwrap() = s;
     }
 
     /// `(opens, renewals, handles)`.
-    pub(super) fn counts(&self) -> (usize, usize, usize) {
+    pub(crate) fn counts(&self) -> (usize, usize, usize) {
         (self.opens.load(SeqCst), self.renews.load(SeqCst), self.handles.lock().unwrap().len())
     }
 
-    pub(super) fn handle(&self, i: usize) -> &'static MockHandle {
+    pub(crate) fn handle(&self, i: usize) -> &'static MockHandle {
         self.handles.lock().unwrap()[i]
     }
 
     /// What every `subscribe` answers from now on.
-    pub(super) fn answer_subscribe(&self, code: Option<ErrorCode>) {
+    pub(crate) fn answer_subscribe(&self, code: Option<ErrorCode>) {
         let code = code.map_or(0, |c| c.raw().0);
         self.subscribe_code.store(code, SeqCst);
         self.handles.lock().unwrap().iter().for_each(|h| h.subscribe_code.store(code, SeqCst));
     }
 
     /// How often one was asked for, on all handles.
-    pub(super) fn subscribes(&self) -> usize {
+    pub(crate) fn subscribes(&self) -> usize {
         self.handles.lock().unwrap().iter().map(|h| h.subscribes.load(SeqCst)).sum()
     }
 
-    pub(super) fn opened(&self, i: usize) -> EstablishRouteRequest {
+    pub(crate) fn opened(&self, i: usize) -> EstablishRouteRequest {
         self.routes.lock().unwrap().opened[i].clone()
     }
 
+    /// What the route was opened with.
+    pub(crate) fn request_of(&self, route: usize) -> EstablishRouteRequest {
+        let g = self.routes.lock().unwrap();
+        g.opened[g.request[route]].clone()
+    }
+
     /// Ends the route at the Runtime.
-    pub(super) fn revoke(&self, route: usize) {
+    pub(crate) fn revoke(&self, route: usize) {
         self.routes.lock().unwrap().revoked.push(route);
     }
 
-    pub(super) fn a_provider(&self) -> ModuleProviderAddress {
+    pub(crate) fn a_provider(&self) -> ModuleProviderAddress {
         ModuleProviderAddress {
             provider: ModuleProviderId(text_of("meter")),
             runtime_instance_id: None,
         }
     }
 
-    pub(super) fn connects_to(&self, peer: &'static Mock) {
+    pub(crate) fn connects_to(&self, peer: &'static Mock) {
         *self.peer.lock().unwrap() = Some(peer);
     }
 
     /// (R11) The Runtime ends the admission: the route is revoked, its handle ends, and a renewal and an open are
     /// refused.
-    pub(super) fn end_admission(&self) {
+    pub(crate) fn end_admission(&self) {
         self.revoke(1);
         self.establish_code.store(ErrorCode::NotAuthorised.raw().0, SeqCst);
         self.handle(0).end(ErrorCode::NotAuthorised);
@@ -389,6 +405,8 @@ impl Mock {
                 refused(&self.establish_code)?;
                 g.expiry.resize(g.expiry.len().max(1), 0);
                 g.expiry.push(expires());
+                g.request.resize(g.expiry.len() - 1, 0);
+                g.request.push(g.opened.len() - 1);
                 let routes = vec![self.record(g, g.expiry.len() - 1, false)];
                 Ok(to_cbor(&EstablishRouteResponse {
                     continuations: Vec::new(),
@@ -421,7 +439,7 @@ impl Mock {
                 g.closed.push(n);
                 Ok(to_cbor(&CloseRouteResponse { route: r.route, state: RouteState::Closed }))
             }
-            _ => Err(LOGOS_ERR_METHOD_NOT_FOUND.0),
+            _ => self.other.lock().unwrap().clone().ok_or(LOGOS_ERR_METHOD_NOT_FOUND.0),
         }
     }
 
@@ -430,14 +448,17 @@ impl Mock {
         handle: Option<&'static MockHandle>,
         name: String,
         params: Vec<u8>,
+        options: Option<&LogosAsyncOptions>,
         callbacks: &LogosAsyncCallbacks,
     ) -> LogosAsyncCall {
+        let timeout_ms = options.filter(|o| o.has_timeout).map(|o| o.timeout_ms);
         let to = (callbacks.complete.unwrap(), callbacks.user_data as usize);
         let c = leak(MockCall {
             rc: Some(self),
             handle,
             name,
             params,
+            timeout_ms,
             callbacks: Mutex::new(Some(to)),
             ..MockCall::default()
         });
@@ -446,19 +467,31 @@ impl Mock {
     }
 
     /// The oldest call of `name` that was submitted and has not completed.
-    pub(super) fn pending(&self, name: &str) -> Option<&'static MockCall> {
+    pub(crate) fn pending(&self, name: &str) -> Option<&'static MockCall> {
         let g = self.calls.lock().unwrap();
         g.iter()
             .copied()
             .find(|c| c.name == name && c.submitted.load(SeqCst) && !c.completed.load(SeqCst))
     }
 
-    pub(super) fn prepared(&self, name: &str) -> usize {
+    pub(crate) fn prepared(&self, name: &str) -> usize {
         self.calls.lock().unwrap().iter().filter(|c| c.name == name).count()
     }
 
+    /// Nothing is left at the Runtime, and nothing was done after its release.
+    #[track_caller]
+    pub(crate) fn clean(&self) {
+        assert_eq!(self.late.load(SeqCst), 0, "an operation after a release");
+        for h in self.handles.lock().unwrap().iter() {
+            assert_eq!(h.released.load(SeqCst), 1, "the releases of handle {}", h.index);
+        }
+        for c in self.calls.lock().unwrap().iter() {
+            assert!(c.released.load(SeqCst), "a {} was not released", c.name);
+        }
+    }
+
     /// An event of the provider, to each subscription there is on any handle.
-    pub(super) fn publish(&self, value: usize) {
+    pub(crate) fn publish(&self, value: usize) {
         let _one = self.publishing.begin();
         let handles = self.handles.lock().unwrap().clone();
         handles.iter().for_each(|h| h.deliver(value));
@@ -475,7 +508,16 @@ fn text_of<const MIN: u64, const MAX: u64>(s: &str) -> BoundedText<MIN, MAX> {
 
 impl MockCall {
     /// Completes the call on this thread, answered now, or with `code`.
-    pub(super) fn finish(&self, code: Option<ErrorCode>) {
+    pub(crate) fn finish(&self, code: Option<ErrorCode>) {
+        self.finish_with(|| match (code, self.handle) {
+            (Some(code), _) => Err(code.raw().0),
+            (None, None) => self.rc.unwrap().answer(&self.name, &self.params),
+            (None, Some(h)) => h.answer(),
+        });
+    }
+
+    /// The same with this answer, once.
+    pub(crate) fn finish_with(&self, answered: impl FnOnce() -> Result<Vec<u8>, c_int>) {
         let (complete, user) = {
             let mut by = self.completing.lock().unwrap();
             let Some(to) = self.callbacks.lock().unwrap().take() else { return };
@@ -483,12 +525,7 @@ impl MockCall {
             to
         };
         self.completed.store(true, SeqCst);
-        let answered = match (code, self.handle) {
-            (Some(code), _) => Err(code.raw().0),
-            (None, None) => self.rc.unwrap().answer(&self.name, &self.params),
-            (None, Some(h)) => h.answer(),
-        };
-        let (result, buffer, n) = match answered {
+        let (result, buffer, n) = match answered() {
             Err(code) => (answer(code), std::ptr::null_mut(), 0),
             Ok(b) => {
                 let (p, n) = give(b);
@@ -528,10 +565,14 @@ unsafe extern "C" fn call_cancel(call: *mut LogosAsyncCall) {
     }
 }
 
-/// It waits for the completion to return [SPEC INTERFACE l.2005].
+/// It cancels a submitted call without an outcome, and waits for the completion to return [SPEC INTERFACE l.2041].
 unsafe extern "C" fn call_release(call: *mut LogosAsyncCall) {
     // SAFETY: as in `call_submit`.
     let c = unsafe { MockCall::of(call) };
+    c.rc.unwrap().at("call release");
+    if c.submitted.load(SeqCst) {
+        c.finish(Some(ErrorCode::Cancelled));
+    }
     let g = c.completing.lock().unwrap();
     c.callbacks.lock().unwrap().take();
     assert_ne!(*g, Some(std::thread::current().id()), "a call released in its own completion");
@@ -557,25 +598,26 @@ impl MockHandle {
         }
     }
 
-    pub(super) fn subscriptions(&self) -> usize {
+    pub(crate) fn subscriptions(&self) -> usize {
         self.subs.lock().unwrap().len()
     }
 
     /// An event to each subscription, on this thread, as the binding delivers one.
-    pub(super) fn deliver(&self, value: usize) {
+    pub(crate) fn deliver(&self, value: usize) {
+        self.deliver_as(c"meter.changed_event", &reading(value));
+    }
+
+    pub(crate) fn deliver_as(&self, event: &CStr, b: &[u8]) {
         let _one = self.rc.unwrap().publishing.begin();
         let to: Vec<_> = self.subs.lock().unwrap().iter().map(|s| (s.handler, s.user)).collect();
-        let b = reading(value);
         for (handler, user) in to {
             // SAFETY: the SDK's callback of a subscription that has not ended.
-            unsafe {
-                handler(Reading::EVENT_ID.as_ptr(), b.as_ptr(), b.len(), user as *mut c_void)
-            };
+            unsafe { handler(event.as_ptr(), b.as_ptr(), b.len(), user as *mut c_void) };
         }
     }
 
     /// The handle's end, its own only [SPEC INTERFACE l.1477]: its subscriptions hear nothing more.
-    pub(super) fn end(&self, reason: ErrorCode) {
+    pub(crate) fn end(&self, reason: ErrorCode) {
         self.subs.lock().unwrap().clear();
         let (handler, user) = self.end.lock().unwrap().unwrap();
         // SAFETY: the SDK's callback, before the handle's release.
@@ -583,7 +625,7 @@ impl MockHandle {
     }
 
     /// Each subscription's own end.
-    pub(super) fn end_subscriptions(&self, reason: ErrorCode) {
+    pub(crate) fn end_subscriptions(&self, reason: ErrorCode) {
         let ended = std::mem::take(&mut *self.subs.lock().unwrap());
         let (handler, user) = self.sub_end.lock().unwrap().unwrap();
         for s in ended {
@@ -647,6 +689,7 @@ unsafe extern "C" fn route_subscribe(
 ) -> LogosResult {
     // SAFETY: as in `route_call`.
     let h = unsafe { MockHandle::of(route) };
+    h.rc.unwrap().at("subscribe");
     *h.subscribed_on.lock().unwrap() = Some(std::thread::current().id());
     h.subscribes.fetch_add(1, SeqCst);
     let code = h.subscribe_code.load(SeqCst);
@@ -663,6 +706,7 @@ unsafe extern "C" fn route_subscribe(
 unsafe extern "C" fn route_unsubscribe(route: *mut LogosRouteHandle, id: u64) -> LogosResult {
     // SAFETY: as in `route_call`.
     let h = unsafe { MockHandle::of(route) };
+    h.rc.unwrap().at("unsubscribe");
     let code = h.unsubscribe_code.load(SeqCst);
     if code == 0 {
         h.unsubscribes.fetch_add(1, SeqCst);
@@ -691,7 +735,7 @@ unsafe extern "C" fn route_prepare(
     method: *const c_char,
     params: *const u8,
     params_len: usize,
-    _: *const LogosAsyncOptions,
+    options: *const LogosAsyncOptions,
     callbacks: *const LogosAsyncCallbacks,
     out: *mut LogosAsyncCall,
 ) -> LogosResult {
@@ -699,7 +743,12 @@ unsafe extern "C" fn route_prepare(
     unsafe {
         let h = MockHandle::of(route);
         let rc = h.rc.unwrap();
-        out.write(rc.prepare(Some(h), text(method), bytes(params, params_len), &*callbacks));
+        let code = rc.route_prepare_code.load(SeqCst);
+        if code != 0 {
+            return answer(code);
+        }
+        let params = bytes(params, params_len);
+        out.write(rc.prepare(Some(h), text(method), params, options.as_ref(), &*callbacks));
     }
     LogosResult::OK
 }
@@ -786,21 +835,24 @@ unsafe extern "C" fn rc_unsubscribe(_: *const LogosRuntimeControlBinding, _: u64
 
 unsafe extern "C" fn rc_materialize(
     binding: *const LogosRuntimeControlBinding,
-    _: *const c_char,
+    route: *const c_char,
     root: *const [u8; 32],
     _: *const u8,
     _: usize,
     out: *mut LogosRouteHandle,
 ) -> LogosResult {
     // SAFETY: as in `rc_call`.
-    let (m, root) = unsafe { (Mock::of(binding), *root) };
-    assert_eq!(root, ROOT);
+    let (m, root, route) = unsafe { (Mock::of(binding), *root, number_of(&text(route))) };
+    assert_eq!(root, m.request_of(route).contract.schema_root);
     m.materializing.fetch_add(1, SeqCst);
     m.at("materialize");
-    let code = m.materialize_code.load(SeqCst);
+    let code = match *m.refused.lock().unwrap() {
+        Some(refused) if refused == root => LOGOS_ERR_NOT_AUTHORISED.0,
+        _ => m.materialize_code.load(SeqCst),
+    };
     if code == 0 {
         let mut g = m.handles.lock().unwrap();
-        let h = leak(MockHandle { rc: Some(m), index: g.len(), ..MockHandle::default() });
+        let h = leak(MockHandle { rc: Some(m), index: g.len(), route, ..MockHandle::default() });
         h.code.store(m.handle_code.load(SeqCst), SeqCst);
         h.subscribe_code.store(m.subscribe_code.load(SeqCst), SeqCst);
         g.push(h);
@@ -842,7 +894,7 @@ unsafe extern "C" fn rc_prepare(
     method: *const c_char,
     params: *const u8,
     params_len: usize,
-    _: *const LogosAsyncOptions,
+    options: *const LogosAsyncOptions,
     callbacks: *const LogosAsyncCallbacks,
     out: *mut LogosAsyncCall,
 ) -> LogosResult {
@@ -853,7 +905,8 @@ unsafe extern "C" fn rc_prepare(
         if code != 0 {
             return answer(code);
         }
-        out.write(m.prepare(None, text(method), bytes(params, params_len), &*callbacks));
+        let params = bytes(params, params_len);
+        out.write(m.prepare(None, text(method), params, options.as_ref(), &*callbacks));
     }
     LogosResult::OK
 }
@@ -883,7 +936,7 @@ static RC: LogosRuntimeControlVtable = LogosRuntimeControlVtable {
 
 // An instance over it ------------------------------------------------------------------------------
 
-pub(super) struct MockClock(pub(super) &'static Mock);
+pub(crate) struct MockClock(pub(crate) &'static Mock);
 
 impl LeaseClock for MockClock {
     fn wall_ms(&self) -> u64 {
@@ -895,20 +948,6 @@ impl LeaseClock for MockClock {
     }
 }
 
-pub(super) fn request() -> RouteRequest {
+pub(crate) fn request() -> RouteRequest {
     RouteRequest::new(ROOT, [0xA0])
-}
-
-/// A module instance's sets over `m`, plain or, with `poster`, confined.
-pub(super) fn new_set(
-    m: &'static Mock,
-    fail: &Arc<FailState>,
-    poster: Option<Poster>,
-) -> Arc<RouteSet> {
-    let service = Arc::new(ServiceThread::new("mock"));
-    let to = Arc::clone(&service);
-    let handoff = Arc::new(move |t| to.post(t).is_ok());
-    let rc: &'static LogosRuntimeControlBinding = leak(m.binding());
-    let source = RcSource::Own(&raw const *rc as usize);
-    Arc::new(RouteSet::with(source, poster, service, handoff, Arc::clone(fail)))
 }

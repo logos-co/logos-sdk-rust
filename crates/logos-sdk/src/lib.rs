@@ -25,6 +25,10 @@
 //! - [`service`] and [`report`]: handed-off releases, and the report of a failure;
 //! - [`consumer`] and [`runtime_control`]: routes, prepared calls and subscriptions.
 //!
+//! And for an app that contains the Runtime (`docs/HOST-APP.md`):
+//!
+//! - [`host`]: what a bridge that `logos-sdk-gen bridge` writes stands on.
+//!
 //! The SDK depends on nothing but `std` [IMPL]. Its own code needs `unsafe` at the ABI; a
 //! module's code does not (G621).
 
@@ -39,6 +43,7 @@ pub mod convert;
 pub mod diag;
 pub mod executor;
 pub mod failure;
+pub mod host;
 pub mod lanes;
 pub mod lease;
 mod lease_term;

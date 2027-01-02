@@ -2243,6 +2243,19 @@ impl RouteSet {
         Ok(Self::with(own, Some(poster), service, handoff, Arc::clone(fail)))
     }
 
+    /// [IMPL] For a host app's bridge, a confined module whose routes are used on threads of its own: what their leases
+    /// have to tell is told on the thread that found it, and not on the module's.
+    pub(crate) fn new_for_host(services: &ConfinedServices) -> Result<Self, Failure> {
+        let fail = services.fail_state();
+        let binding = fail.bindings.begin_use()?;
+        let rc = services.runtime_control_in(&binding);
+        // SAFETY: validating Runtime Control binding.
+        unsafe { check_runtime_control(rc)? };
+        let service = Arc::new(ServiceThread::new("routeset-host"));
+        let handoff = handoff_to(None, &service);
+        Ok(Self::with(RcSource::Own(rc as usize), None, service, handoff, Arc::clone(fail)))
+    }
+
     /// Creates a `RouteSet` over a remote Runtime Control binding [ROUTE-LEASE R11]. Each operation holds the
     /// binding only while it runs. The binding's release closes the set, which from then on answers `NOT_READY`.
     pub fn over(binding: &RemoteBinding) -> Result<Self, Failure> {
@@ -2299,6 +2312,27 @@ impl RouteSet {
         let req_bytes = encode_checked_request(req, false)?;
         let resp_bytes = self.call_rc_raw(method, &req_bytes)?;
         decode_checked_response::<Resp>(&resp_bytes, false)
+    }
+
+    /// An asynchronous Runtime Control call of a request that is encoded already, submitted. `marked`: the response is.
+    pub(crate) fn call_rc_encoded<Resp>(
+        &self,
+        method: &str,
+        params: &[u8],
+        timeout_ms: Option<u64>,
+        marked: bool,
+        decode: fn(&[u8]) -> Result<Resp, Failure>,
+    ) -> AsyncCall<Resp> {
+        let waiter = AsyncWaiter::new(marked);
+        let on_done = OnDone::Task(Arc::clone(&waiter));
+        let core = &self.core;
+        match core.prepare_rc(method, params, timeout_ms, &core.releases, on_done) {
+            Ok(call) => {
+                call.submit();
+                AsyncCall::begun(Some((call, waiter)), None, decode, marked)
+            }
+            Err(f) => AsyncCall::immediate_err(f),
+        }
     }
 
     /// Prepares an asynchronous raw Runtime Control call, tracked by this `RouteSet`.

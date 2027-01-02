@@ -1575,6 +1575,14 @@ impl RouteLease {
         LeaseFuture { take: self.later(Need::of(NeedKind::Now)), give: drop }
     }
 
+    /// [IMPL] The failure of the last renewal or open, until one succeeds. [`renew_if_due`](Self::renew_if_due) alone does
+    /// not tell it: in the pause after a failed renewal that answers OK. Of a lease that is closed or over, what every use
+    /// of it answers. It asks the Runtime nothing.
+    pub fn renewal_failure(&self) -> Option<Failure> {
+        let g = self.core().lock();
+        self.core().refusal(&g).or_else(|| g.last.failure.clone())
+    }
+
     /// [ROUTE-LEASE R2; G1411] How long the current handle still lives as far as the lease knows: [`Duration::MAX`] when
     /// it has no known end, `None` when there is no live handle. It asks the Runtime nothing.
     pub fn left(&self) -> Option<Duration> {
@@ -1781,22 +1789,34 @@ impl LeaseSubscription {
 
 // The generated client's calls (R7, R9) ------------------------------------------------------------
 
-/// A request's bytes, for both attempts. A marked one is wiped after the last.
-struct Params {
-    bytes: Vec<u8>,
-    marked: bool,
+/// A call's request or answer, encoded. A marked one is wiped at its end.
+pub(crate) struct Payload {
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) marked: bool,
 }
 
-impl Params {
-    fn of<Req: Typed>(request: &Req, marked: bool) -> Result<Self, Failure> {
-        Ok(Params { bytes: encode_checked_request(request, marked)?, marked })
+/// The marked ones that are not erased yet.
+#[cfg(test)]
+pub(crate) static MARKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+impl Payload {
+    pub(crate) fn new(bytes: Vec<u8>, marked: bool) -> Self {
+        #[cfg(test)]
+        MARKED.fetch_add(usize::from(marked), Ordering::SeqCst);
+        Payload { bytes, marked }
+    }
+
+    pub(crate) fn of<Req: Typed>(request: &Req, marked: bool) -> Result<Self, Failure> {
+        Ok(Payload::new(encode_checked_request(request, marked)?, marked))
     }
 }
 
-impl Drop for Params {
+impl Drop for Payload {
     fn drop(&mut self) {
         if self.marked {
             self.bytes.wipe();
+            #[cfg(test)]
+            MARKED.fetch_sub(1, Ordering::SeqCst);
         }
     }
 }
@@ -1805,7 +1825,8 @@ impl Drop for Params {
 pub(crate) struct LeasedCall {
     take: Take,
     method: String,
-    params: Params,
+    /// For both attempts.
+    params: Payload,
     timeout_ms: Option<u64>,
     marked: bool,
     /// The handle of the attempt that runs.
@@ -1874,10 +1895,21 @@ impl RouteLease {
         marked: bool,
         decode: fn(&[u8]) -> Result<Resp, Failure>,
     ) -> AsyncCall<Resp> {
-        let params = match Params::of(request, sensitive_req) {
-            Ok(params) => params,
-            Err(f) => return AsyncCall::immediate_err(f),
-        };
+        match Payload::of(request, sensitive_req) {
+            Ok(params) => self.call_encoded(method, params, timeout_ms, marked, decode),
+            Err(f) => AsyncCall::immediate_err(f),
+        }
+    }
+
+    /// The same of a request that is encoded already. `marked`: the response is.
+    pub(crate) fn call_encoded<Resp>(
+        &self,
+        method: &str,
+        params: Payload,
+        timeout_ms: Option<u64>,
+        marked: bool,
+        decode: fn(&[u8]) -> Result<Resp, Failure>,
+    ) -> AsyncCall<Resp> {
         let mut leased = Box::new(LeasedCall {
             take: self.later(Need::handle(timeout_ms.unwrap_or(0))),
             method: method.to_owned(),
@@ -1916,7 +1948,7 @@ impl Callee for RouteLease {
         if is_on_any_module_thread() {
             return Err(may_not_block("call through a route lease"));
         }
-        let params = Params::of(request, sensitive_req)?;
+        let params = Payload::of(request, sensitive_req)?;
         let mut answer =
             self.call(Duration::ZERO, |route| route.call_raw(method, &params.bytes))?;
         let decoded = decode_checked_response(&answer, sensitive_resp);
@@ -1974,8 +2006,10 @@ impl Callee for RouteLease {
 }
 
 #[cfg(test)]
+use crate::{self as sdk, tests::leak};
+#[cfg(test)]
 #[path = "lease_mock.rs"]
-mod mock;
+pub(crate) mod mock;
 #[cfg(test)]
 #[path = "lease_tests.rs"]
 mod tests;
