@@ -635,13 +635,14 @@ fn quit(app: &mut App, row: &Row, q: Quit) {
         expect!(took >= secs(9) && took < secs(20), "after the grace of 10 s: {ms} ms");
     }
     match answers.recv_timeout(secs(1)) {
-        Ok((Some(ErrorCode::Cancelled), Some(after))) => {
+        // The bridge gives it up. The Runtime ends the routes of what it stops, too, and tells the provider. If that one
+        // returns, this end can be the first, and then it counts [SPEC INTERFACE l.2034; RUNTIME l.1281].
+        Ok((Some(code), Some(after)))
+            if code == ErrorCode::Cancelled || q.clean && code == ErrorCode::Transport =>
+        {
             let soon = after < secs(5) && after <= took + Duration::from_millis(50);
-            expect!(
-                soon,
-                "the call ended with CANCELLED, {} ms after the app quit",
-                after.as_millis()
-            );
+            let ms = after.as_millis();
+            expect!(soon, "the call ended with {code:?}, {ms} ms after the app quit");
         }
         other => drop(expect!(false, "the call has ended: {other:?}")),
     }

@@ -42,8 +42,9 @@ pub(super) fn copy_of(marked: bool) -> fn(&[u8]) -> Answer {
 ///
 /// The bridge erases its copies of a marked request or response, however the call ends. The request's value is the app's.
 ///
-/// A call that was given up may have reached the provider all the same. One that is under way when the module stops is
-/// answered `CANCELLED`, before the stop is over.
+/// A call that was given up may have reached the provider all the same. One that is under way when the module stops has
+/// its answer before the stop is over: `CANCELLED`, for the bridge gives it up, or `TRANSPORT_ERROR`, if the Runtime has
+/// ended its route first.
 #[must_use = "a call is made once it is awaited, waited for or started"]
 pub struct Call<R> {
     shared: Arc<Shared>,

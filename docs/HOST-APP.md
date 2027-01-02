@@ -120,9 +120,11 @@ Without `#[rustfmt::skip]` your next `cargo fmt` rewrites the generated files.
 - **The bridge comes first**, and one of a kind is in a process at a time: `build` answers `NOT_READY` while there is
   another `AppBridge`. It is a handle. A clone is the same bridge, and any thread may use it.
 - **`start` returns** when the Runtime's authority and orchestrator are ready. The modules may come later.
-- **`shutdown` ends everything in the right order**: calls that are under way are answered `CANCELLED`, the modules stop,
-  and only then is anything freed. You can drop bridges, calls and subscriptions whenever you like. The Runtime holds
-  what it still uses.
+- **`shutdown` ends everything in the right order**: calls that are under way end, the modules stop, and only then is
+  anything freed. You can drop bridges, calls and subscriptions whenever you like. The Runtime holds what it still uses.
+- **A call under way answers `CANCELLED` or `TRANSPORT_ERROR`** when the Runtime shuts down: the bridge gives it up, the
+  Runtime ends its route, and the first of the two counts. So do not take `CANCELLED` as the one sign of your own
+  shutdown.
 - **Dropping the `Runtime`** shuts it down too, and can only print what went wrong. Where nothing may wait, as on a marked
   window's thread, the drop asks for the shutdown and returns, and a thread of its own waits and frees. If the process ends
   before that thread is done, the modules are cut off. So call `shutdown`.
@@ -187,7 +189,8 @@ of three ways:
   sent.
 - **Keep a deadline below the time that a route lives.** That is `decision_validity_ms` in your rules, 10 minutes in the
   example. A longer one can never be met: the call is not sent and answers `NOT_READY`, each time.
-- A call that was given up, or that ended with `TIMEOUT` or `CANCELLED`, may have reached the provider all the same.
+- A call that was given up, or that ended with `TIMEOUT`, `CANCELLED` or `TRANSPORT_ERROR`, may have reached the provider
+  all the same.
 - At most 1,024 calls are under way at a time. The next one answers `NOT_READY`.
 - **A marked payload** is erased wherever the bridge had a copy of it, however the call ends. A marked answer comes as
   `Sensitive<…>`, which erases it when you drop it. The request that you made is yours: call `wipe()` on it, or make it in
