@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/logos-runtime",
     "crates/logos-sdk",
     "crates/logos-sdk-gen",
     "tools/sdk-checks",

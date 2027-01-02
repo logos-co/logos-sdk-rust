@@ -53,6 +53,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "logos-runtime"
+version = "0.2.0"
+dependencies = [
+ "logos-sdk",
+]
+
+[[package]]
 name = "logos-sdk"
 version = "0.2.0"
 
