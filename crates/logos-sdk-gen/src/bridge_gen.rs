@@ -214,7 +214,7 @@ fn docs(o: &mut String, indent: &str, text: &str) {
     let mut line = String::new();
     for word in text.split(' ') {
         if !line.is_empty() && line.len() + word.len() > 105 {
-            let _ = writeln!(o, "{indent}/// {line}");
+            let _ = writeln!(o, "{}", format!("{indent}/// {line}").trim_end());
             line.clear();
         }
         if !line.is_empty() {
@@ -222,7 +222,7 @@ fn docs(o: &mut String, indent: &str, text: &str) {
         }
         line.push_str(word);
     }
-    let _ = writeln!(o, "{indent}/// {line}");
+    let _ = writeln!(o, "{}", format!("{indent}/// {line}").trim_end());
 }
 
 /// A method that makes a call: `on` takes it, and the types' paths begin with `types`.

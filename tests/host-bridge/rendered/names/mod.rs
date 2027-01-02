@@ -136,7 +136,7 @@ impl Send {
 
 /// The binding `type`: the contract of `meter_module`, in this Runtime. It stays usable: each use finds the
 /// present run of the bridge's module.
-/// 
+///
 /// Not here, since names.bridge leaves them out: `read`.
 #[derive(Clone, Debug)]
 pub struct Type(sdk__::host::Bound);

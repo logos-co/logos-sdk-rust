@@ -66,7 +66,7 @@ impl Meter {
 
 /// The binding `probe`: the contract of `conform_probe`, in this Runtime. It stays usable: each use finds the
 /// present run of the bridge's module.
-/// 
+///
 /// Not here, since app_bridge.bridge leaves them out: `capabilities`, `hold_gate`, `lane_job`,
 /// `publish_burst`, `release_gate`, `trigger_panic`, `conform_probe.burst_event`.
 #[derive(Clone, Debug)]
@@ -82,7 +82,7 @@ impl Probe {
 
 /// The binding `ledger`: the contract of `ledger_module`, on another Runtime behind the facade. It stays
 /// usable: each use finds the present run of the bridge's module.
-/// 
+///
 /// Not here, since their marked payloads may not leave this Runtime: `seal`.
 #[derive(Clone, Debug)]
 pub struct Ledger(sdk__::host::Bound);
