@@ -1200,6 +1200,53 @@ fn an_ended_subscription_is_silent_before_its_thread_comes_to_it() {
     drop(other);
 }
 
+/// The lease refuses it when the route gets a new handle at that moment: then the subscription is on that one. No other
+/// subscription ends here, which would have it asked for too.
+#[test]
+fn an_end_that_is_refused_is_asked_for_again() {
+    let mut app = app!(Listens).runs();
+    let (m, asked) = (app.m, Arc::new(AtomicUsize::new(0)));
+    let (ends, count) = (Seen::new(), Arc::clone(&asked));
+    m.on(move |what| {
+        if what == "unsubscribe" {
+            let code =
+                if count.fetch_add(1, SeqCst) < 2 { ErrorCode::Transport.raw().0 } else { 0 };
+            m.handle(0).unsubscribe_code.store(code, SeqCst);
+        }
+    });
+    let sub = app.b().listen(&Seen::new(), &ends);
+    sub.wait_made(HUNG).unwrap();
+    drop(sub);
+    until("the Runtime still has it", || m.handle(0).subscriptions() == 0);
+    some_looks();
+    assert_eq!((asked.load(SeqCst), ends.len()), (3, 0));
+    app.stop();
+}
+
+/// Neither as fast as it can, nor after the module's stop.
+#[test]
+fn an_end_that_stays_refused_is_asked_for_with_pauses() {
+    let mut app = app!(Listens).runs();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&asked);
+    app.m.on(move |what| {
+        count.fetch_add(usize::from(what == "unsubscribe"), SeqCst);
+    });
+    app.m.handle(0).unsubscribe_code.store(ErrorCode::Transport.raw().0, SeqCst);
+    let sub = app.b().listen(&Seen::new(), &Seen::new());
+    sub.wait_made(HUNG).unwrap();
+    let begun = Instant::now();
+    drop(sub);
+    until("it is asked for again", || asked.load(SeqCst) >= 4);
+    let times = asked.load(SeqCst) as u128;
+    let most = 1 + begun.elapsed().as_millis() / 50;
+    assert!(times <= most, "{times} times, and {most} at most");
+    app.stop();
+    let at_the_stop = asked.load(SeqCst);
+    thread::sleep(millis(120));
+    assert_eq!(asked.load(SeqCst), at_the_stop);
+}
+
 /// A subscription that the app gave up before the Runtime was asked is never made.
 #[test]
 fn a_subscription_that_was_given_up_early_is_not_made() {

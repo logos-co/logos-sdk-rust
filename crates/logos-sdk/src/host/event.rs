@@ -11,7 +11,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 type OnEnd = Box<dyn FnOnce(ErrorCode) + Send>;
 
@@ -224,6 +224,10 @@ pub(super) struct Subscriber {
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
+/// The pauses between the tries to end what the Runtime has not ended yet: each is twice the one before, up to the last.
+const FIRST_PAUSE: Duration = Duration::from_millis(50);
+const LAST_PAUSE: Duration = Duration::from_secs(5);
+
 #[derive(Default)]
 struct Queue {
     asked: Mutex<Asked>,
@@ -252,12 +256,28 @@ impl Queue {
     fn work(&self, lease: &RouteLease) {
         panic::guard_thread();
         let mut live: Vec<(Arc<Part>, LeaseSubscription)> = Vec::new();
+        // The pause that runs, and its end, while `live` has one that is over and was refused its end.
+        let mut again: Option<(Duration, Instant)> = None;
         let mut g = self.lock();
         while !g.closed {
-            if std::mem::take(&mut g.sweep) {
+            let due = again.is_some_and(|(_, at)| Instant::now() >= at);
+            if std::mem::take(&mut g.sweep) || due {
                 drop(g);
-                // It waits for a handler that runs, and the app is not held up by that.
-                live.retain(|(part, sub)| !part.is_over() || sub.unsubscribe().is_err());
+                // It waits for a handler that runs, and the app is not held up by that. What is refused goes on at the
+                // Runtime, and nobody else asks again. The lease does so when its route gets a new handle at that moment.
+                let mut refused = false;
+                live.retain(|(part, sub)| {
+                    if !part.is_over() {
+                        return true;
+                    }
+                    let stays = sub.unsubscribe().is_err();
+                    refused |= stays;
+                    stays
+                });
+                again = refused.then(|| {
+                    let pause = again.map_or(FIRST_PAUSE, |(pause, _)| LAST_PAUSE.min(2 * pause));
+                    (pause, Instant::now() + pause)
+                });
                 g = self.lock();
             } else if let Some(Make { part, make, refused }) = g.makes.pop_front() {
                 drop(g);
@@ -276,6 +296,9 @@ impl Queue {
                     }
                 }
                 g = self.lock();
+            } else if let Some((_, at)) = again {
+                let left = at.saturating_duration_since(Instant::now());
+                g = self.changed.wait_timeout(g, left).unwrap_or_else(|p| p.into_inner()).0;
             } else {
                 g = self.changed.wait(g).unwrap_or_else(|p| p.into_inner());
             }
