@@ -7,6 +7,10 @@ on:
     branches: [main, master]
   pull_request:
 
+# (A429-SC-09) The jobs only read the repository: the token they get can write nothing.
+permissions:
+  contents: read
+
 jobs:
   # A red night has to be seen: then only its cure is pushed. This only shows it, and the push goes on. A night that had
   # nothing to do is green only after one that passed on the same commit, so the last one's colour is enough.
@@ -36,6 +40,8 @@ jobs:
           fi
 
   nix-checks:
+    # A normal run takes up to 40 minutes; one that hangs is ended long before GitHub's 6 hours.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
