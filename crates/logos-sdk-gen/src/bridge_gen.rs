@@ -65,6 +65,18 @@ impl Bound<'_> {
         let its = move |e: &&EventFacts| self.binding.events.contains(&e.root) == listed;
         self.facts.events.iter().filter(its)
     }
+
+    /// The names of its functions, each with what it is in the contract.
+    fn functions(&self) -> impl Iterator<Item = (String, String)> {
+        let method =
+            |m: &MethodFacts| (method_ident(&m.bare, BOUND_OWN), format!("the method {}", m.bare));
+        let event = |e: &EventFacts| (event_ident(e), format!("the event {}", e.bare()));
+        self.methods(true).map(method).chain(self.events(true).map(event))
+    }
+}
+
+fn event_ident(e: &EventFacts) -> String {
+    ident(&format!("subscribe_{}", e.bare()))
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -151,6 +163,15 @@ fn bind<'a>(
                 "the method {} has a marked payload, which may not leave this Runtime",
                 m.bare
             ));
+        }
+        // [IMPL] The compiler would refuse it too, but in code that nobody wrote.
+        let mut functions = HashMap::new();
+        for (name, what) in bound.functions() {
+            if let Some(other) = functions.insert(name.clone(), what.clone()) {
+                return refuse(format!(
+                    "{other} and {what} would both be the function {name}; {source} can name only one of them"
+                ));
+            }
         }
         if let Some(other) = stems.insert(stem, alias) {
             return Err(format!(
@@ -296,7 +317,7 @@ fn bound_type(o: &mut String, x: &Bound<'_>, source: &str) {
              pub fn {}(&self, on_event: impl ::core::ops::FnMut({types}::{}) + ::core::marker::Send + 'static, on_end: impl ::core::ops::FnOnce(sdk__::failure::ErrorCode) + ::core::marker::Send + 'static) -> sdk__::host::Subscription {{\n        \
              self.0.subscribe(on_event, on_end)\n    }}",
             e.id,
-            ident(&format!("subscribe_{}", e.bare())),
+            event_ident(e),
             e.payload
         );
     }
@@ -601,6 +622,18 @@ mod tests {
                 at(b, "ledger").methods.push(marked_root(&given[2].description, "seal"));
             },
         );
+        // By renaming a method: no contract of ours has such names.
+        let twice = "the binding meter: the method subscribe_changed_event and the event changed_event \
+                     would both be the function subscribe_changed_event; app.bridge can name only one of them";
+        rule("a method that is called as an event's function", twice, &|b, given| {
+            let facts = rust::render(&given[0].description, &Settings::default()).unwrap().facts;
+            let (facts, its) = (facts.unwrap(), at(b, "meter"));
+            let event = facts.events.iter().find(|e| its.events.contains(&e.root)).unwrap().bare();
+            let method = facts.methods.iter().find(|m| its.methods.contains(&m.root)).unwrap();
+            let methods = &mut given[0].description.surface.methods;
+            methods.iter_mut().find(|m| m.name == method.name).unwrap().bare =
+                format!("subscribe_{event}");
+        });
         // Two versions of one module's contract.
         let types = "have types of one name, meter_module_types, for two contracts";
         rule("two contracts of one module", types, &|b, given| {
