@@ -21,8 +21,14 @@ use std::task::{Context, Poll, Wake, Waker};
 use std::thread;
 use std::time::Instant;
 
-const HUNG: Duration = Duration::from_secs(20);
-const OFTEN: Duration = Duration::from_millis(2);
+/// A time on the real clock. Miri's goes on with each step of the program, so a few milliseconds of it are over before
+/// any thread has come to its work. It jumps past a time in which all of them sleep, so longer ones cost nothing there.
+const fn millis(n: u64) -> Duration {
+    Duration::from_millis(if cfg!(miri) { 50 * n } else { n })
+}
+
+const HUNG: Duration = millis(20_000);
+const OFTEN: Duration = millis(2);
 /// The bridge's own next look is far away.
 const SELDOM: Duration = Duration::from_secs(3600);
 /// Past the margin of a renewal, before the route's end.
@@ -308,7 +314,7 @@ impl<K: Kind, const LINE: usize> App<K, LINE> {
                 if done() {
                     return gone;
                 }
-                thread::sleep(Duration::from_millis(1));
+                thread::sleep(millis(1));
             }
             self.m.advance(1000);
         }
@@ -352,7 +358,7 @@ fn store(code: &std::sync::atomic::AtomicI32, to: Option<ErrorCode>) {
 
 /// Long enough for several looks at each route.
 fn some_looks() {
-    thread::sleep(Duration::from_millis(40));
+    thread::sleep(millis(40));
 }
 
 fn on_a_thread<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Receiver<T> {
@@ -373,7 +379,7 @@ fn until(what: &str, done: impl Fn() -> bool) {
     let end = Instant::now() + HUNG;
     while !done() {
         assert!(Instant::now() < end, "{what}");
-        thread::sleep(Duration::from_millis(1));
+        thread::sleep(millis(1));
     }
 }
 
@@ -385,7 +391,7 @@ fn window<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
         let _mark = no_wait_thread();
         let _ = tx.send(f());
     });
-    rx.recv_timeout(Duration::from_secs(5)).expect("the app's window waited")
+    rx.recv_timeout(millis(5_000)).expect("the app's window waited")
 }
 
 /// Holds the threads that come to it until it is opened.
@@ -623,7 +629,7 @@ fn it_waits_for_what_may_come_later() {
     store(&app.m.establish_code, Some(ErrorCode::NotReady));
     app.start();
     let b = app.b();
-    let f = b.0.wait_ready(Duration::from_millis(50)).unwrap_err();
+    let f = b.0.wait_ready(millis(50)).unwrap_err();
     assert_eq!(f.code(), ErrorCode::NotReady);
     assert!(f.message().unwrap().starts_with("a: "), "{f:?}");
     assert!(app.m.counts().0 >= 2);
@@ -1009,6 +1015,7 @@ fn a_failure_of_the_events_route_is_told_and_calls_go_on() {
 // Subscriptions ------------------------------------------------------------------------------------
 
 #[test]
+#[cfg_attr(miri, ignore = "its 1,024 events take Miri minutes")]
 fn a_subscription_that_overflows_ends_and_says_so() {
     let (gate, ends) = (Gate::default(), Seen::new());
     let app = app!(Listens).runs();
@@ -1524,7 +1531,7 @@ fn a_future_that_goes_wakes_nobody() {
     let waker = Waker::from(Arc::clone(&woken));
     assert!(Pin::new(&mut f).poll(&mut Context::from_waker(&waker)).is_pending());
     app.m.the_read(0);
-    super::call::SLOWLY.set(Duration::from_millis(40));
+    super::call::SLOWLY.set(millis(40));
     drop(f);
     until("it is over", || app.shared().calls() == 0);
     app.shared().flush();
@@ -1560,6 +1567,7 @@ fn answers_come_in_order_on_one_thread() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "its 1,024 calls take Miri minutes")]
 fn one_call_more_than_may_be_under_way_is_refused() {
     let app = app!(Calls).runs();
     app.m.manual.store(true, SeqCst);
@@ -1589,6 +1597,7 @@ fn one_call_more_than_may_be_under_way_is_refused() {
 
 /// As one in any module's handler does. The bridge answers what it owes, and the Runtime may start its module again.
 #[test]
+#[cfg_attr(miri, ignore = "a failed instance reads the system's clock, which Miri keeps from it")]
 fn a_panic_in_an_answers_callback_fails_the_module() {
     let mut app = app!(Calls).runs();
     app.m.manual.store(true, SeqCst);
@@ -1873,7 +1882,7 @@ fn a_stop_ends_a_wait_and_an_open_that_is_under_way() {
     app.start(); // it does not wait for the route
     gate.reached();
     let b = app.b();
-    let waits = on_a_thread(move || text(b.0.wait_ready(Duration::from_millis(200))));
+    let waits = on_a_thread(move || text(b.0.wait_ready(millis(200))));
     let stop = app.stops();
     assert_eq!(got(&waits), "the bridge's module is not running");
     gate.open();
@@ -1914,7 +1923,7 @@ fn many_threads_use_it_while_its_module_stops() {
         threads.push(thread::spawn(move || {
             while !enough.load(SeqCst) {
                 f();
-                thread::sleep(Duration::from_millis(1));
+                thread::sleep(millis(1));
             }
         }));
     };
@@ -1948,7 +1957,7 @@ fn many_threads_use_it_while_its_module_stops() {
         b.read(0).start(move |r| n(r.is_ok())).detach();
     }));
     for _ in 0..12 {
-        thread::sleep(Duration::from_millis(10));
+        thread::sleep(millis(10));
         app.stop();
         app.start();
     }
