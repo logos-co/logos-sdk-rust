@@ -178,7 +178,7 @@ The flake defines `x86_64-linux`, `aarch64-linux` and `aarch64-darwin`. Toolchai
 | `checks` | `test-1.100.0`, `test-1.85.0`, `fmt`, `clippy`, `rustLint`, `goldensCurrent`, `layout-*`, `golden-layout-*`, `exports-*`, `oracle`, `differential`, `validators`, `abi-host-*`, `conform-*`, `module-check-*`, `hosted`, `guide`, `hostExample`, `hostRows`, and the planted-symbol and Android builds (§7.8). |
 | `devShells.default` | The lint toolchain. |
 
-CI (`.github/workflows/ci.yml`) runs `nix flake check` on `ubuntu-latest` (x86_64-linux) and `macos-latest` (aarch64-darwin), and `cargo miri test -p logos-sdk` on a pinned nightly. `aarch64-linux` has no CI job.
+CI runs `nix flake check` for every push (`.github/workflows/ci.yml`), on `ubuntu-latest` (x86_64-linux) and `macos-latest` (aarch64-darwin). At night, and on demand, it runs `cargo miri test -p logos-sdk` on a pinned nightly Rust (`nightly.yml`), on `master`'s newest commit unless a nightly has passed there. Each push's run shows a warning when the last night was not green. `aarch64-linux` has no CI job.
 
 ### `lib.mkLogosRustModule`
 
@@ -409,7 +409,7 @@ Each phone library gets common's `mobile-audit` instead of `logos-module-check`:
 | `hostRows` | A generated bridge in the real core with its real authority: starts, late providers, renewals, calls that are given up, ends while a call is under way, and a provider on a second Runtime that goes and comes back. |
 | `guide`, `hostExample` | The guide's code is the example's, and the example runs. |
 | Planted-symbol and Android checks | Export control under a stray `#[no_mangle]`; the Android builds and their audits. |
-| Miri (CI) | `cargo miri test -p logos-sdk` on a pinned nightly; process-spawning tests are skipped under Miri. |
+| Miri (CI, at night) | `cargo miri test -p logos-sdk` on a pinned nightly Rust; process-spawning tests are skipped under Miri. |
 
 No sanitizer runs in the flake or CI.
 
@@ -428,7 +428,7 @@ No sanitizer runs in the flake or CI.
 - **Host apps.** The bridge and `logos-runtime` are proven on Linux and macOS, not on phones or Windows. A bridge reaches no public provider (Open Admission).
 - **Phones.** Android builds only on x86_64 Linux; iOS needs an unpinned Xcode and is not built in CI; no x86_64 simulator; frameworks are not built yet (plain dylibs only).
 - **Platforms.** The flake defines no Windows system, and CI builds none.
-- **Sanitizers.** None run in the flake or CI; Miri covers the `logos-sdk` crate.
+- **Sanitizers.** None run in the flake or CI; Miri covers the `logos-sdk` crate, at night.
 
 ### Documentation Drift Noticed While Writing This Guide
 

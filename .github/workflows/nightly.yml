@@ -1,0 +1,51 @@
+name: Nightly
+
+# What takes too long for every push: Miri. It runs at night on master's newest commit, and on demand:
+#   gh workflow run nightly.yml
+# A night starts no job when a nightly has passed on that commit; after a red one the next night runs again.
+# So the last run's colour is the state of the last commit that had a nightly.
+on:
+  schedule:
+    - cron: "43 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+
+jobs:
+  new:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.new.outputs.run }}
+    steps:
+      - name: Has a nightly passed on this commit?
+        id: new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?head_sha=$GITHUB_SHA&status=success" -q .total_count || echo 0)
+          echo "nightlies that passed on ${GITHUB_SHA:0:8}: $passed"
+          if [ "$EVENT" = schedule ] && [ "$passed" -gt 0 ]; then run=no; else run=yes; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  miri:
+    needs: new
+    if: ${{ needs.new.outputs.run == 'yes' }}
+    # About half an hour.
+    timeout-minutes: 90
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The nightly is pinned, for a newer one may fail the job without a change here.
+      - name: Install nightly Rust with Miri
+        run: |
+          rustup toolchain install nightly-2026-12-03 --component miri
+          rustup override set nightly-2026-12-03
+      - name: Run Miri on logos-sdk unit tests
+        run: cargo miri test -p logos-sdk --offline --locked
