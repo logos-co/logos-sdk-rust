@@ -38,6 +38,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "host-bridge"
+version = "0.2.0"
+dependencies = [
+ "goldens",
+ "logos-sdk",
+]
+
+[[package]]
 name = "idle-module"
 version = "0.2.0"
 dependencies = [

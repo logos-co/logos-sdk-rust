@@ -1,0 +1,18 @@
+[package]
+name = "host-bridge"
+description = "Host apps' bridges as `lib.mkLogosRustHostBridge` writes them, and their tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+logos-sdk = { path = "../../crates/logos-sdk" }
+
+# The roots that each contract's own client has.
+[dev-dependencies]
+goldens = { path = "../goldens" }
+
+[lints]
+workspace = true

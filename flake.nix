@@ -294,6 +294,98 @@
             install = "install -Dm755 target/release/logos-sdk-gen $out/bin/logos-sdk-gen";
           };
 
+          # A host app's bridge, from descriptions to sources.
+          inherit (import ./nix/host-bridge.nix { inherit pkgs lcnCommon gen; }) mkLogosRustHostBridge;
+
+          # [IMPL] The bridges of the tests (tests/host-bridge): common's own example
+          # (`testing/generated/app_bridge.bridge`), without the binding whose reach this SDK has not yet; and one whose
+          # aliases are Rust keywords or names of the type's own, with bindings that have events only and no Runtime
+          # Control method.
+          testBridges =
+            let
+              of = name: { description = "${descriptions}/${name}.lcnbd"; };
+            in
+            {
+              app_bridge = mkLogosRustHostBridge {
+                moduleName = "app_bridge";
+                bindings = {
+                  meter = of "meter_module";
+                  probe = of "conform_probe" // {
+                    methods = [ "counts" ];
+                    events = [ ];
+                  };
+                  ledger = of "ledger_module" // {
+                    reach = "facade";
+                  };
+                  sensor = of "sensor_module";
+                };
+                runtimeControl = [
+                  "list_modules"
+                  "set_provider_export"
+                ];
+              };
+              names = mkLogosRustHostBridge {
+                moduleName = "names";
+                bindings = {
+                  type = of "meter_module" // {
+                    methods = [ ];
+                  };
+                  self = of "sensor_module";
+                  async = of "shapes_module";
+                  builder = of "ledger_module";
+                  clone = of "tuner_module";
+                  runtime_control = of "coverage_module";
+                  wait_ready = of "conform_probe";
+                  wake = of "beacon_module";
+                  bridge = of "metrics_provider";
+                  hooks = of "lcn_NS_storage_fetch";
+                  send = of "gauge";
+                  call = of "fetch_fake_module";
+                };
+              };
+            };
+
+          # What the function itself refuses.
+          hostBridgeRefusals =
+            let
+              meter = extra: {
+                bindings.meter = {
+                  description = "${descriptions}/meter_module.lcnbd";
+                }
+                // extra;
+              };
+              refused =
+                args:
+                !(builtins.tryEval
+                  (mkLogosRustHostBridge (
+                    {
+                      moduleName = "app_bridge";
+                      bindings = { };
+                    }
+                    // args
+                  )).drvPath
+                ).success;
+              cases = {
+                "a module name with a space" = {
+                  moduleName = "app bridge";
+                };
+                "an alias with a comma" = {
+                  bindings."a,b".description = "x";
+                };
+                "another reach" = meter { reach = "remote"; };
+                "a method with a comma" = meter { methods = [ "read,x" ]; };
+                "an event with a quote" = meter { events = [ "a'b" ]; };
+                "a key that it does not know" = meter { method = [ "read" ]; };
+                "a Runtime Control method with a comma" = {
+                  runtimeControl = [ "a,b" ];
+                };
+              };
+              taken = lib.attrNames (lib.filterAttrs (_: args: !refused args) cases);
+            in
+            assert lib.assertMsg (taken == [ ]) "mkLogosRustHostBridge takes ${lib.concatStringsSep ", " taken}";
+            assert lib.assertMsg (!refused (meter { })) "mkLogosRustHostBridge refuses a plain binding";
+            "ok   mkLogosRustHostBridge refuses ${toString (lib.length (lib.attrNames cases))} wrong calls";
+
           # Everything the renderer writes from the packaged descriptions: the goldens, the
           # --sdk-path golden, the SDK's common types and the generated description reader.
           rendered = pkgs.runCommand "logos-sdk-rust-rendered" { } (
@@ -324,6 +416,12 @@
               for f in watch_module_module.rs watch_module.exports watch_module.map; do
                 install -Dm644 async-watch/$f $out/async-watch/$f
               done
+              ${lib.concatStrings (
+                lib.mapAttrsToList (name: b: ''
+                  mkdir -p $out/host-bridge/${name}
+                  cp ${b}/${name}.bridge ${b}/${name}/*.rs $out/host-bridge/${name}/
+                '') testBridges
+              )}
               for f in lcn_NS_bridge lcn_NS_description; do
                 install -Dm644 $out/goldens/$f/''${f}_types.rs $out/gen/''${f}_types.rs
               done
@@ -355,6 +453,8 @@
               same $r/gen/lcn_NS_description_types.rs \
                 ${./crates/logos-sdk-gen/src/generated/lcn_NS_description_types.rs} \
                 "the description reader renders itself (G602)"
+              same $r/host-bridge ${./tests/host-bridge/rendered} "the host apps' bridges"
+              echo ${lib.escapeShellArg hostBridgeRefusals}
               same $r/gen/lcn_NS_bridge_types.rs \
                 ${./crates/logos-sdk-gen/src/generated/lcn_NS_bridge_types.rs} "the bridge reader"
               same ${./crates/logos-sdk/src/generated/logos_common.lcnbd} \
@@ -860,6 +960,7 @@
             logosModuleCheck
             logosRustLint
             mkLogosRustModule
+            mkLogosRustHostBridge
             abortProbe
             nimFixtures
             meterModuleAndroid
@@ -930,6 +1031,12 @@
             ...
           }@args:
           bySystem.${system}.mkLogosRustModule (builtins.removeAttrs args [ "system" ]);
+        mkLogosRustHostBridge =
+          {
+            system,
+            ...
+          }@args:
+          bySystem.${system}.mkLogosRustHostBridge (builtins.removeAttrs args [ "system" ]);
       };
 
       devShells = forAllSystems (system: {
