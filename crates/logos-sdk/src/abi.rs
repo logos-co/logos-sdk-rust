@@ -673,6 +673,53 @@ pub struct LogosRouteVtable {
     >,
 }
 
+/// The data of `logos_runtime.h` [SPEC RUNTIME §13.3]: what an app that contains the Runtime gives to it. The layout
+/// check compares it with that header.
+pub mod host {
+    use std::ffi::c_char;
+
+    /// `LOGOS_RUNTIME_HOST_ABI_VERSION`
+    pub const LOGOS_RUNTIME_HOST_ABI_VERSION: u32 = 1;
+
+    /// `logos_runtime_symbol_address_t`: a function, whose signature its symbol's name says.
+    pub type LogosRuntimeSymbolAddress = unsafe extern "C" fn();
+
+    /// `logos_runtime_config_t`
+    #[repr(C)]
+    #[derive(Debug)]
+    #[allow(missing_docs)]
+    pub struct LogosRuntimeConfig {
+        pub abi_version: u32,
+        pub struct_size: usize,
+        pub configuration_format: *const c_char,
+        pub configuration: *const u8,
+        pub configuration_len: usize,
+    }
+
+    /// `logos_runtime_native_symbol_t`
+    #[repr(C)]
+    #[derive(Debug)]
+    #[allow(missing_docs)]
+    pub struct LogosRuntimeNativeSymbol {
+        pub name: *const c_char,
+        /// A [`LogosRuntimeSymbolAddress`], as a plain address: a constant cannot hold the cast of one function type to
+        /// another.
+        pub address: *const (),
+    }
+
+    /// `logos_runtime_native_binding_t`
+    #[repr(C)]
+    #[derive(Debug)]
+    #[allow(missing_docs)]
+    pub struct LogosRuntimeNativeBinding {
+        pub abi_version: u32,
+        pub struct_size: usize,
+        pub binding: *const c_char,
+        pub symbols: *const LogosRuntimeNativeSymbol,
+        pub symbol_count: usize,
+    }
+}
+
 /// The C names of `logos_types.h`, as aliases of the types above: what a rendered contract's C
 /// mirror names for a type it does not declare itself (stepSDK-plan §6.4). The rendered common
 /// schema has its own mirror of the common types, checked against the same header; these are

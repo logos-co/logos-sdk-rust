@@ -520,6 +520,7 @@
                 if diff c.txt rust.txt; then echo "ok   C and Rust agree on $(wc -l < c.txt) figures"; \
                   else echo "FAIL C and Rust differ"; fi
                 $b layout-coverage ${header}/logos_types.h
+                $b layout-coverage ${header}/logos_runtime.h
               } 2>&1 | tee report.txt
               if grep -q '^FAIL' report.txt; then exit 1; fi
               grep -q '^PASSED' report.txt

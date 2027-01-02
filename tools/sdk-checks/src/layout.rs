@@ -1,5 +1,5 @@
-//! The layout leg (stepSDK-plan §2.2, §6.4): Rust's mirrors of `logos_types.h` against the C
-//! compiler of the target.
+//! The layout leg (stepSDK-plan §2.2, §6.4): Rust's mirrors of `logos_types.h`, and of `logos_runtime.h`'s
+//! data, against the C compiler of the target.
 //!
 //! `layout-c` writes a C program from Rust's own `size_of`, `align_of`, `offset_of!` and
 //! constants. Each figure is a `_Static_assert` against the header, so the program compiles only
@@ -8,6 +8,7 @@
 //! name in the header is among those checked, so a member or constant Rust lacks cannot pass
 //! unseen (a missing member also changes the size).
 
+use logos_sdk::abi::host::*;
 use logos_sdk::abi::*;
 use logos_sdk::failure::{ErrorCode, InvalidParamsReason};
 use std::collections::BTreeSet;
@@ -259,8 +260,24 @@ fn checks() -> Vec<Check> {
             observe_subscription_end
         ]
     );
+    // The Runtime in an app.
+    scalar!(c, Option<LogosRuntimeSymbolAddress>, "logos_runtime_symbol_address_t");
+    layout!(
+        c,
+        LogosRuntimeConfig,
+        "logos_runtime_config_t",
+        [abi_version, struct_size, configuration_format, configuration, configuration_len]
+    );
+    layout!(c, LogosRuntimeNativeSymbol, "logos_runtime_native_symbol_t", [name, address]);
+    layout!(
+        c,
+        LogosRuntimeNativeBinding,
+        "logos_runtime_native_binding_t",
+        [abi_version, struct_size, binding, symbols, symbol_count]
+    );
     // Integer constants.
-    let ints: [(&str, usize); 18] = [
+    let ints: [(&str, usize); 19] = [
+        ("LOGOS_RUNTIME_HOST_ABI_VERSION", LOGOS_RUNTIME_HOST_ABI_VERSION as usize),
         ("LOGOS_C_MAPPING_REVISION", LOGOS_C_MAPPING_REVISION as usize),
         ("LOGOS_ERROR_MESSAGE_MAX_LEN", LOGOS_ERROR_MESSAGE_MAX_LEN),
         ("LOGOS_ERROR_DETAIL_MAX_LEN", LOGOS_ERROR_DETAIL_MAX_LEN),
@@ -364,7 +381,7 @@ pub fn c_program() -> String {
         " * C compiler checks. It compiles only if they all agree; main prints C's own. */\n",
     );
     out.push_str("#include <stddef.h>\n#include <stdio.h>\n#include <string.h>\n");
-    out.push_str("#include \"logos_types.h\"\n\n");
+    out.push_str("#include \"logos_types.h\"\n#include \"logos_runtime.h\"\n\n");
     for m in context_macros() {
         out.push_str(&format!("#ifndef {m}\n#error \"{m} is not defined\"\n#endif\n"));
     }
@@ -438,8 +455,8 @@ pub fn uncovered(header: &str) -> Vec<String> {
             i += 1;
         }
     }
-    // The include guard, and the opaque context, which has no layout.
-    let exempt = ["LOGOS_TYPES_H", "logos_module_context_t"];
+    // The include guards, and the two opaque types, which have no layout.
+    let exempt = ["LOGOS_TYPES_H", "LOGOS_RUNTIME_H", "logos_module_context_t", "logos_runtime_t"];
     names
         .into_iter()
         .filter(|n| !exempt.contains(&n.as_str()))
