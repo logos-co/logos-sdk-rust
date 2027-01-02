@@ -129,7 +129,12 @@ impl Error {
     }
 
     /// The Runtime did not end, and something in the process may still run that nobody can end. It and its bridges are
-    /// kept as they are, for ever. The app saves what it has to, and calls [`exit_at_once`].
+    /// kept as they are. The app saves what it has to, and calls [`exit_at_once`].
+    ///
+    /// After [`Runtime::shutdown`] and a start that failed, that is so for ever. After the two that take `&self` the drop
+    /// of the [`Runtime`] still asks for the shutdown, as it always does, and waits. It frees the bridges only if the
+    /// Runtime has ended then: after a request that failed it may, and a wait answers as the one before
+    /// [SPEC RUNTIME l.4267].
     pub fn must_exit(&self) -> bool {
         self.must_exit
     }

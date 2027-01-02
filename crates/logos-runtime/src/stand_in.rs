@@ -42,6 +42,11 @@ impl Script {
         self.state.lock().unwrap().answers.insert(function, (code, message));
     }
 
+    /// `function` works again.
+    pub fn works(&self, function: &'static str) {
+        self.state.lock().unwrap().answers.remove(function);
+    }
+
     /// The wait for the shutdown stands still from now on, or goes on.
     pub fn holds(&self, held: bool) {
         self.state.lock().unwrap().held = held;

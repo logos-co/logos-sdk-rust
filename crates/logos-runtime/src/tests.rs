@@ -13,7 +13,7 @@ extern "C" fn symbol() {}
 #[derive(Clone)]
 struct TestBridge<const N: usize>(Bridge);
 
-static SLOTS: [Slot; 16] = [const { Slot::new() }; 16];
+static SLOTS: [Slot; 20] = [const { Slot::new() }; 20];
 // SAFETY: nobody calls them.
 static SYMBOLS: [NativeSymbol; 2] = unsafe {
     [
@@ -175,6 +175,39 @@ fn a_shutdown_that_cannot_be_asked_for_keeps_everything() {
     drop(runtime);
     assert!(!is_gone::<14>());
     assert_eq!(script.log(), [CREATED, REGISTERED, "start", "request"]);
+}
+
+/// [SPEC RUNTIME l.4267] A wait answers as the one before, and only a shutdown that succeeded ends the Runtime.
+#[test]
+fn a_wait_that_failed_frees_nothing_then_or_at_the_drop() {
+    let script = Script::of(b"waited");
+    script.fails("wait", ErrorCode::Module, "a module is held");
+    let bridge = a_bridge::<17>().unwrap();
+    let runtime = Runtime::builder(b"waited").bridge(&bridge).start().unwrap();
+    drop(bridge);
+    runtime.request_shutdown().unwrap();
+    let e = runtime.wait_for_shutdown().unwrap_err();
+    assert_eq!((e.code(), e.must_exit()), (ErrorCode::Module, true));
+    assert!(!is_gone::<17>());
+    drop(runtime);
+    assert!(!is_gone::<17>());
+    assert_eq!(script.log()[2..], ["start", "request", "wait", "request", "wait"]);
+}
+
+#[test]
+fn a_drop_ends_what_a_failed_request_left() {
+    let script = Script::of(b"asked twice");
+    script.fails("request", ErrorCode::Module, "no more threads");
+    let bridge = a_bridge::<18>().unwrap();
+    let runtime = Runtime::builder(b"asked twice").bridge(&bridge).start().unwrap();
+    drop(bridge);
+    let e = runtime.request_shutdown().unwrap_err();
+    assert_eq!((e.code(), e.must_exit()), (ErrorCode::Module, true));
+    assert!(!is_gone::<18>());
+    script.works("request");
+    drop(runtime);
+    assert!(is_gone::<18>());
+    assert_eq!(script.log()[2..], ["start", "request", "request", "wait", "destroy"]);
 }
 
 #[test]
